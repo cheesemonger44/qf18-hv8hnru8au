@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detachment line-up</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #8a9299; overflow: hidden; font: 13px system-ui, sans-serif; }
+  #bar { position: fixed; left: 8px; top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  #bar button { padding: 4px 9px; border: 0; border-radius: 4px; background: #222c; color: #eee; cursor: pointer; }
+  #bar button.on { background: #b58a3a; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="bar">
+  <button data-season="1916" class="on">Summer kit</button>
+  <button data-season="1917">Spring kit</button>
+  <button data-turn="0" class="on">Front</button>
+  <button data-turn="1.5708">Side</button>
+  <button data-turn="3.1416">Back</button>
+</div>
+<script type="module">
+// A line-up of the detachment, the officer and the telephonist, in their rest pose, for looking at the
+// uniforms and equipment close to. Not part of the demonstration.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { soldierGeometry, soldierMaterials, makeSkeleton, HELPERS } from './src/soldier.js';
+import { KINDS } from './src/crew.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8a9299);
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
+sun.position.set(-3, 6, -4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 4, bottom: -1 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.01;
+scene.add(sun, new THREE.HemisphereLight(0xbfd3e6, 0x4a4030, 0.7));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5a5240, roughness: 1 }));
+ground.receiveShadow = true;
+scene.add(ground);
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 100);
+camera.position.set(0, 1.3, -7.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.0, 0);
+controls.update();
+
+const ORDER = ['no1', 'no2', 'no3', 'no4', 'no5', 'no6', 'off', 'tel'];
+const mats = soldierMaterials();
+const group = new THREE.Group();
+scene.add(group);
+let season = 1916, turn = 0;
+function build() {
+  group.clear();
+  const kinds = KINDS(season === 1916);
+  ORDER.forEach((r, i) => {
+    const geo = soldierGeometry(kinds[r]);
+    const sk = makeSkeleton();
+    const m = new THREE.SkinnedMesh(geo, mats);
+    m.add(sk.bones[0]); m.bind(sk);
+    m.castShadow = m.receiveShadow = true;
+    m.position.x = (ORDER.length - 1) / 2 * 0.75 - i * 0.75;
+    m.rotation.y = turn;
+    m.name = r;
+    group.add(m);
+  });
+}
+build();
+window.__lineup = { scene, camera, controls, group, build, renderer, setSeason: (s) => { season = s; build(); }, setTurn: (t) => { turn = t; group.children.forEach((m) => { m.rotation.y = t; }); } };
+// put one man in a pose: { bone: [x, y, z] Euler angles in radians }, the rest at rest
+window.pose = (name, angles = {}) => {
+  const m = group.getObjectByName(name);
+  m.skeleton.bones.forEach((b) => b.quaternion.identity());
+  for (const [bn, e] of Object.entries(angles)) m.skeleton.getBoneByName(bn).quaternion.setFromEuler(new THREE.Euler(...e));
+  for (const [hn, of] of Object.entries(HELPERS)) m.skeleton.getBoneByName(hn).quaternion.identity().slerp(m.skeleton.getBoneByName(of).quaternion, 0.5);
+  return 'ok';
+};
+// look at one man: from `dist` away, the eye at height y, round by az from his front, at height ty
+window.frame = (name, dist = 2.2, y = 1.15, az = 0, ty) => {
+  const m = group.getObjectByName(name);
+  controls.target.set(m.position.x, ty ?? y, 0);
+  camera.position.set(m.position.x + Math.sin(az) * dist, y, -Math.cos(az) * dist);
+  controls.update();
+  return 'ok';
+};
+for (const btn of document.querySelectorAll('#bar button')) btn.onclick = () => {
+  const sib = btn.dataset.season ? '[data-season]' : '[data-turn]';
+  document.querySelectorAll(sib).forEach((x) => x.classList.toggle('on', x === btn));
+  if (btn.dataset.season) window.__lineup.setSeason(+btn.dataset.season); else window.__lineup.setTurn(+btn.dataset.turn);
+};
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

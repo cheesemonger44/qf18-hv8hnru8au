@@ -1,0 +1,9 @@
+{
+  "name": "qf-18-pounder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive 3D model of the British WWI QF 18-pounder field gun (three.js)",
+  "scripts": {
+    "start": "python3 serve.py"
+  }
+}

@@ -1,0 +1,157 @@
+// Shell craters, left where rounds strike the ground and kept for the rest of the session.
+//
+// Each crater is a real hollow below the ground. An invisible disc marks the hole in the stencil
+// buffer; the ground is not drawn there, so the bowl beneath shows through. Round it there is a raised
+// lip of thrown-up earth and a scatter of spoil. All of it is instanced, so hundreds of craters cost a
+// handful of draw calls.
+//
+// Sizes per shell (radius and depth at ground level, metres), roughly as period reports describe them:
+//   4.5-in howitzer H.E. (35 lb shell, 4.3 lb amatol)   ~3 m across, ~1 m deep
+//   18-pr H.E. (18½ lb shell, under 1 lb of filling)     ~1.8 m across, ~0.45 m deep
+//   shrapnel bursting on graze (a small powder charge)    a shallow scrape, ~0.7–0.9 m across
+//   shrapnel bursting in the air                          no crater: the balls only kick up dust
+import * as THREE from 'three';
+import { mulberry } from './environment.js';
+import { H, groundNormal } from './ground.js';
+import { holeMaterials, ORDER } from './trenches.js';
+
+// The first OLD instances are the old craters of the shelled ground, placed once and kept (add with
+// { old: true }); the rest are the session's own, the oldest reused once there are more than that.
+const OLD = 700, CAP = OLD + 900;
+
+function earthTexture(seed, repeat) {
+  const rand = mulberry(seed);
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#6c5a45'; g.fillRect(0, 0, 256, 256);   // freshly turned earth, lighter than the turf
+  for (let i = 0; i < 2600; i++) {
+    const k = rand();
+    // clods, darker damp earth and a few flecks of chalk
+    g.fillStyle = k < 0.05 ? `rgba(205,198,178,${0.25 + rand() * 0.3})` : k < 0.55 ? `rgba(40,30,20,${0.15 + rand() * 0.25})` : `rgba(140,118,90,${0.1 + rand() * 0.25})`;   // chalk, damp clods, dry earth
+    const r = 1 + rand() * (k < 0.05 ? 1.5 : 5);
+    g.beginPath(); g.arc(rand() * 256, rand() * 256, r, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.repeat.set(...repeat);   // round the crater and down its side, so the clods aren't stretched
+  return t;
+}
+// the spoil thrown out round the crater: dark and lumpy near the lip, scattered further out
+function spoilTexture() {
+  const rand = mulberry(31);
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(128, 128, 30, 128, 128, 128);
+  grd.addColorStop(0, 'rgba(40,30,20,0.85)'); grd.addColorStop(0.45, 'rgba(48,37,25,0.55)'); grd.addColorStop(1, 'rgba(48,37,25,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++) {
+    const a = rand() * Math.PI * 2, d = 40 + Math.pow(rand(), 1.6) * 88;
+    const x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
+    g.fillStyle = rand() < 0.15 ? `rgba(170,160,140,${0.2 + rand() * 0.3})` : `rgba(32,24,16,${0.25 + rand() * 0.45 * (1 - d / 140)})`;
+    g.beginPath(); g.arc(x, y, 0.8 + rand() * 3.2 * (1 - d / 150), 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+// a lathe with a ragged edge, so no two craters look turned on a lathe
+function ragged(geo, amt) {
+  const p = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const a = Math.atan2(v.z, v.x), r = Math.hypot(v.x, v.z);
+    const k = 1 + amt * (Math.sin(a * 5 + 1.3) * 0.6 + Math.sin(a * 9 + 4.1) * 0.4);
+    p.setXYZ(i, Math.cos(a) * r * k, v.y, Math.sin(a) * r * k);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+export function buildCraters(scene, ground) {
+  // the bowl: unit radius at ground level, unit depth; seen only through the hole
+  const bowlPts = [];
+  for (let i = 0; i <= 14; i++) { const t = i / 14; bowlPts.push(new THREE.Vector2(Math.max(0.001, Math.sin(t * Math.PI / 2) * 1.0), -Math.cos(t * Math.PI / 2) * (1 - 0.15 * t * t))); }
+  bowlPts.push(new THREE.Vector2(1.02, 0.02));
+  const bowlGeo = ragged(new THREE.LatheGeometry(bowlPts, 28), 0.07);
+  // darker towards the floor, where less sky reaches: the strongest cue that it is a hollow
+  {
+    const pos = bowlGeo.attributes.position, col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) { const k = 0.38 + 0.62 * Math.pow(THREE.MathUtils.clamp(1 + pos.getY(i), 0, 1), 0.8); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k; }
+    bowlGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  // the lip: earth thrown up round the edge, rising to about a third of the depth
+  const rimPts = [[0.96, -0.02], [1.02, 0.22], [1.12, 0.4], [1.3, 0.32], [1.55, 0.13], [1.8, 0.0]].map(([x, y]) => new THREE.Vector2(x, y));
+  const rimGeo = ragged(new THREE.LatheGeometry(rimPts, 28), 0.07);
+  const capGeo = ragged(new THREE.CircleGeometry(1.0, 28).rotateX(-Math.PI / 2), 0.07);
+  const spoilGeo = new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2);
+
+  // inside faces only: the outside of the near wall must not show through the hole (it would read as a mound)
+  const bowlMat = new THREE.MeshStandardMaterial({ map: earthTexture(7, [7, 2]), vertexColors: true, roughness: 1, side: THREE.BackSide,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
+  const rimMat = new THREE.MeshStandardMaterial({ map: earthTexture(8, [9, 1.5]), color: 0xb09c82, roughness: 1, side: THREE.DoubleSide });
+  // the hole: marked in the stencil where it can be seen, after the ground, and the depth there cleared (src/trenches.js)
+  const { mark: capMat, clear: clearMat } = holeMaterials();
+  const spoilMat = new THREE.MeshStandardMaterial({ map: spoilTexture(), transparent: true, depthWrite: false, roughness: 1,
+    polygonOffset: true, polygonOffsetFactor: -3, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
+  // and the ground is not drawn where a hole is
+  Object.assign(ground.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
+
+  const make = (geo, mat, order, cast, receive) => {
+    const im = new THREE.InstancedMesh(geo, mat, CAP);
+    im.count = 0; im.renderOrder = order; im.castShadow = cast; im.receiveShadow = receive;
+    im.frustumCulled = false;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(im);
+    return im;
+  };
+  const caps = make(capGeo, capMat, ORDER.mark, false, false);
+  const clears = make(capGeo, clearMat, ORDER.clear, false, false);
+  const bowls = make(bowlGeo, bowlMat, ORDER.inside, true, true);
+  const rims = make(rimGeo, rimMat, 0, true, true);
+  const spoil = make(spoilGeo, spoilMat, 0, false, true);
+  // standing water in some of the old craters: a flat, dark, glossy pool part-way down the bowl, seen
+  // through the hole like the bowl itself
+  const poolMat = new THREE.MeshStandardMaterial({ color: 0x1d1c17, roughness: 0.08, metalness: 0.15,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
+  const pools = make(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), poolMat, ORDER.inside + 0.5, false, true);
+  // (instances not used yet are shrunk to nothing, so a gap in the old block draws nothing)
+  {
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const im of [caps, clears, bowls, rims, spoil, pools]) for (let i = 0; i < CAP; i++) im.setMatrixAt(i, zero);
+  }
+
+  let n = 0, old = 0, top = 0;   // the session's craters, the old ones, and the highest instance used + 1
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  const tilt = new THREE.Quaternion(), nrm = new THREE.Vector3(), up = new THREE.Vector3();
+  const craters = { changed: false, list: [] };
+  // size: { r, d } radius and depth in metres
+  // opts.old: one of the old craters of the shelled ground (kept for good); opts.water: with a pool in it
+  craters.add = (pos, size, opts = {}) => {
+    if (!size) return;
+    let i;
+    if (opts.old) { if (old >= OLD) return; i = old++; } else { i = OLD + (n % (CAP - OLD)); n++; }
+    top = Math.max(top, i + 1);
+    const r = size.r * (0.85 + Math.random() * 0.3), d = size.d * (0.85 + Math.random() * 0.3);
+    const sq = 0.85 + Math.random() * 0.3;          // not quite round
+    // on a slope the crater lies in the slope
+    q.setFromAxisAngle(Y, Math.random() * Math.PI * 2);
+    q.premultiply(tilt.setFromUnitVectors(Y, groundNormal(pos.x, pos.z, nrm)));
+    up.set(0, 1, 0).applyQuaternion(q);
+    const g = H(pos.x, pos.z);
+    p.set(pos.x, g, pos.z);
+    caps.setMatrixAt(i, m.compose(p.set(pos.x, g, pos.z).addScaledVector(up, 0.002), q, s.set(r * sq, 1, r)));
+    clears.setMatrixAt(i, m);
+    bowls.setMatrixAt(i, m.compose(p.set(pos.x, g, pos.z), q, s.set(r * sq, d, r)));
+    rims.setMatrixAt(i, m.compose(p, q, s.set(r * sq, d, r)));
+    spoil.setMatrixAt(i, m.compose(p.set(pos.x, g, pos.z).addScaledVector(up, 0.006), q, s.set(r * sq, 1, r)));
+    // the pool: its surface level (not tilted with the slope), about half-way down; as wide as the bowl is there
+    if (opts.water) pools.setMatrixAt(i, m.compose(p.set(pos.x, g - d * 0.55, pos.z), q.identity(), s.set(r * sq * 0.82, 1, r * 0.82)));
+    else pools.setMatrixAt(i, m.makeScale(0, 0, 0));
+    for (const im of [caps, clears, bowls, rims, spoil, pools]) { im.count = top; im.instanceMatrix.needsUpdate = true; }
+    craters.changed = true;
+  };
+  craters.count = () => old + Math.min(n, CAP - OLD);
+  return craters;
+}
