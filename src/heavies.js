@@ -23,6 +23,7 @@ import { bakeObject, bakeGun, Instancer, Rack } from './bake.js';
 import { ballisticsFor } from './ballistics.js';
 import { AIR } from './air.js';
 import { buildHow6, buildShell6, H6, recoilLength } from './heavy/how6.js';
+import { Drill6 } from './heavy/drill6.js';
 
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
 // The 6-in H.E. burst and crater against the 4.5-in's (4.3 lb of amatol: a crater about 3 m across and
@@ -122,7 +123,10 @@ export function buildHeavies(scene, m, targets) {
     for (const p of bat.pieces) {
       const y0 = p.gun.root.rotation.y, q0 = p.gun.qeDeg;
       let dy = yaw - y0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      const set = (k) => { p.gun.root.rotation.y = y0 + dy * k; p.gun.setElev(q0 + (bat.qe - q0) * k); p.yaw = p.gun.root.rotation.y; out.moved(p); };
+      // the line: the trail shifted round (handspikes, or the saddle's traverse for a small switch); the
+      // elevation is laid by No. 1 at the elevating handwheel, between rounds (src/heavy/drill6.js)
+      if (p.drill) p.drill.qeTarget = bat.qe;
+      const set = (k) => { p.gun.root.rotation.y = y0 + dy * k; if (!p.drill || now) p.gun.setElev(q0 + (bat.qe - q0) * k); p.yaw = p.gun.root.rotation.y; out.moved(p); };
       if (now || !out.ctx) set(1);
       else out.ctx.sched.tween(Math.min(8, 2 + Math.abs(dy) * 20 + Math.abs(bat.qe - q0) * 0.15), set, out.ctx.ease.inOut);
     }
@@ -168,18 +172,25 @@ export function buildHeavies(scene, m, targets) {
   // lay every battery again on its target (the weather report has changed, or corrections were turned on or off)
   out.relay = () => { for (const b of out.batteries) out.lay(b, b.target); };
   // Battery fire: Nos. 1 to 4 in turn from the right, `interval` seconds apart
+  // The order goes to each howitzer in turn; its No. 1 gives "Ready" and "Fire" when it is loaded and laid
+  // (src/heavy/drill6.js), so a howitzer still loading fires as soon as it is ready.
   out.fire = async (bat, which = 'battery', interval = 10) => {
     if (!out.ctx) return;
     const list = which === 'battery' ? bat.pieces : [bat.pieces[0]];
     for (let i = 0; i < list.length; i++) {
       if (i) await out.ctx.sched.wait(interval);
-      out.fireOne(list[i]);
+      list[i].wantFire = true;
     }
   };
 
   // each frame (after world matrices are up to date): copy moved howitzers into their instances
-  out.update = (cam) => { for (const b of out.batteries) b.instancer.update(cam); };
+  out.update = (dt, cam) => {
+    if (out.ctx) for (const p of out.pieces) p.drill.update(dt);
+    for (const b of out.batteries) b.instancer.update(cam);
+  };
   out.moved = (piece) => { for (const b of out.batteries) { const k = b.pieces.indexOf(piece); if (k >= 0) b.instancer.dirty[k] = true; } };
+  // each howitzer's drill: the service of the piece, round by round, with or without the men drawn
+  for (const p of out.pieces) { p.drill = new Drill6(p, m, scene, out); p.drill.qeTarget = p.gun.qeDeg; }
   for (const b of out.batteries) out.lay(b, b.target, true);
   return out;
 }
@@ -211,6 +222,7 @@ function buildPosition(scene, m, pieces, rand) {
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
   for (const p of pieces) {
     const { x, z, yaw } = p, gy = H(x, z);
+    p.stackPoint = () => { const c0 = Math.cos(yaw), s0 = Math.sin(yaw); return new THREE.Vector3(x + c0 * 2.0 + s0 * 2.18, gy, z - s0 * 2.0 + c0 * 2.18); };
     const c = Math.cos(yaw), s = Math.sin(yaw);
     // local (u right, w back) → world
     const W = (u, w) => [x + c * u + s * w, z - s * u + c * w];

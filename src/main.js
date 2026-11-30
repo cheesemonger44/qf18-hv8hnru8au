@@ -17,6 +17,7 @@ import { brigadeLayout, buildBrigade, BATTERIES, BATTERY_IDS } from './brigade.j
 import { buildTargets, TARGETS } from './targets.js';
 import { buildRear } from './rear.js';
 import { buildHeavies, heavySites } from './heavies.js';
+import { buildHeavyCrews } from './heavy/crew6.js';
 import { buildVillage } from './village.js';
 import { buildEmplacements } from './emplacements.js';
 import { buildCraters } from './craters.js';
@@ -476,6 +477,9 @@ async function main() {
   // the gun detachments (src/crew.js)
   await step(70, 'Falling in the detachments…');
   const crew = buildCrews(scene, brigade, { visible: state.crews });
+  // the siege battery's detachments (src/heavy/crew6.js)
+  const heavyCrew = heavies ? buildHeavyCrews(scene, heavies) : null;
+  if (heavyCrew) heavyCrew.setVisible(state.crews);
 
   // battery orders: range, angle of sight, deflection, ammunition, (howitzers) charge, and the line
   // the trails are laid on (bearing, radians; 0 = straight ahead, −z)
@@ -612,7 +616,7 @@ async function main() {
   // the men away from the guns: the majors and their signallers at the observation posts, the colonel and
   // his signaller at brigade headquarters. Each is labelled, and his words shown, when you are near him.
   const farSay = new Map();
-  const farLabels = (crew.farMen || []).map(([m, name]) => {
+  const farLabels = [...(crew.farMen || []), ...(heavyCrew ? heavyCrew.men : [])].map(([m, name]) => {
     const o = mkLabel('plabel crew', '');
     o.position.set(0, 0.32, 0);
     m.b.head.add(o);
@@ -631,6 +635,7 @@ async function main() {
     o.element.textContent = text;
     o.userData.until = clockT + secs;
   };
+  if (heavyCrew) heavyCrew.onSay = (m, text, secs) => crew.onSayMan(m, text, secs);
   const _fm = new THREE.Vector3();
   const showFarLabels = (glasses) => {
     for (const o of farLabels) {
@@ -1689,7 +1694,7 @@ async function main() {
   syncBarrage();
   $('btn-reform').addEventListener('click', () => { infantry.reform(); caption('A fresh company has come up the track', 2.4); });
   const setCrews = (on, init = false) => {
-    state.crews = on; crew.setVisible(on);
+    state.crews = on; crew.setVisible(on); if (heavyCrew) heavyCrew.setVisible(on);
     if (!init) refreshLabels();
     $('btn-crews').classList.toggle('on', on);
     try { localStorage.setItem('qf.crews', on ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
@@ -2817,7 +2822,8 @@ async function main() {
       : state.camMode === 'free' ? tmpV.set(0, 0, -12).applyQuaternion(camera.quaternion).add(camera.position).setY(0).clone()
         : P.site.position;
     const nearMoved = brigade.update(dt, sf, camera.position);
-    if (heavies) heavies.update(camera.position);
+    if (heavies) heavies.update(dt, camera.position);
+    if (heavyCrew) heavyCrew.update(dt, clockT, camera);
     crew.update(dt, clockT, camera, sf);
     // grass round your gun is re-laid once a neighbour's trail has been shifted onto a new line
     let regrass = false;
@@ -3074,7 +3080,7 @@ async function main() {
   // expose for debugging in the console
   window.__qf = {
     get P() { return P; }, get gun() { return gun; }, get spec() { return spec; },
-    specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, cond, wind, renderer, composer, bloom, env, audio, perf,
+    specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, heavyCrew, cond, wind, renderer, composer, bloom, env, audio, perf,
     brigade, layout, orders, applyOrders, applyTo, fireOrder, selectPiece, VIEWS, TARGETS, H, MAP,
     barrage, OPS, applySky, crew, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
     setRange, setAOS, setDefl, setCharge, trajectory, table, rangeMax, setArc, arc, setCamMode, flyTo,

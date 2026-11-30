@@ -571,6 +571,24 @@ export function buildHow6(m) {
     stave(60, 1.1, m.wheel, v(20.2, 15.6, 66), v(10, 7.2, 126));                    // handspike
   }
 
+  // ---------------- points the detachment works at (src/heavy/crew6.js) ----------------
+  const anchor = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x * IN, y * IN, z * IN); parent.add(o); return o; };
+  gun.anchors = {
+    breech: anchor(recoil, 0, by, zB),                         // the centre of the breech face
+    lock: anchor(carrier, -6.8, 0.4, 6.4),                      // the firing lock, where the lanyard hooks on
+    lever: anchor(lever, 1.4, -10.5, 11),                       // the breech lever's handle
+    ql: anchor(elev, cw + 2.4, -4.6, 43.5),                     // the quick-loading gear's hand lever
+    slideL: anchor(elev, -7.6, -1.6, 50), slideR: anchor(elev, 7.6, -1.6, 50),   // the cradle slides behind the breech
+    sightEye: (() => { const o = new THREE.Object3D(); o.position.copy(dial.position).add(new THREE.Vector3(0, 0.086, 0.1)); rocking.add(o); return o; })(),
+    clino: anchor(rocking, 0, 7.5, 1.2),                        // the sight clinometer's level (No. 1 lays for elevation)
+    elevWheel: gun.elevWheel, travWheel: gun.travWheel,
+  };
+  gun.trailTop = (zIn) => topAt(zIn).yTop;                     // the trail's top plate's height (inches) at zIn
+  // a point on the bore's axis d metres behind the breech face (−d: into the chamber), in the world
+  gun.borePoint = (d, out = new THREE.Vector3()) => recoil.localToWorld(out.set(0, by * IN, zB * IN + d));
+  gun.boreQuat = (out = new THREE.Quaternion()) => recoil.getWorldQuaternion(out);
+  gun.dims = { by: by * IN, zB: zB * IN, T: TRUNNION.clone() };
+
   // ---------------- poses ----------------
   // State, applied by update() (the names bake.js puts a gun through to find its moving parts):
   // qeDeg elevation, travDeg traverse (±4°), recoilPos 0–1 of the recoil, breechT 0–1 of the breech open.

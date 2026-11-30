@@ -151,6 +151,46 @@ instancing as the field guns. What comes from where:
 - No empty cases on the ground: B.L. charges are in silk bags and burn away.
 - Sited in open pasture in front of a wood about 1,100 yds behind A Battery (see Siting above).
 
+### How the drill is modelled (src/heavy/drill6.js, src/heavy/crew6.js)
+
+The drill book gives the order of things and who does them; it gives no times. One round runs:
+
+| From the shot (s) | What | Who |
+|---|---|---|
+| 0–2.3 | recoil and run-up | |
+| 0.5–2.5 | a shell issued from the stack and handed over | No. 9 to No. 7 or 8 (turn about) |
+| 2.5–7.0 | carried to the gun and placed in the tray on the trail: across it, then turned fuze first into it | No. 7 or 8 |
+| 2.3–3.9 | "Load!"; the quick-loading lever lifted, the breech let up to 7½° by the cradle slide | No. 1; No. 2 |
+| 3.9–6.9 | the breech opened; the tube ejected and the vent wiped | No. 2 |
+| 7.0–8.2 | the fuze uncapped | No. 5 |
+| 8.2–10.2 | the tray (with the shell) lifted from the trail onto the cradle slides | Nos. 4 and 5 |
+| 10.2–11.6 | the shell pushed into the chamber with the palm, its base flush with the breech face | No. 5 |
+| 11.6–13.6 | the rammer picked up and its head put to the shell; Nos. 4 and 5 take post on it; the breech carrier and tray steadied | No. 5; Nos. 4, 5; Nos. 2, 3 |
+| 13.6–14.4 | "Home!"; rammed home | No. 1; Nos. 4 and 5 |
+| 14.4–16.8 | the rammer put back; the tray put back on the trail | No. 5; Nos. 4 and 5 |
+| 10.2–15.4 | a cartridge issued, brought, shown to No. 1 charge number up | No. 10; No. 6; No. 1 |
+| 16.8–18.2 | the cartridge placed in the chamber; "In!" | No. 6 |
+| 18.3–21.9 | the breech closed; lowered to the firing position; a tube in the vent and the lock closed | No. 2 |
+| 21.9–24.9 | laid: No. 3 for line at the dial sight, No. 1 for elevation | Nos. 1 and 3 |
+| at the order | "No. … Ready!": No. 2 hooks the lanyard on and steps clear of the wheel; Nos. 3, 4, 5 step clear, facing the front; "Fire!" 1.6 s later, the shot 0.3 s after | No. 1; No. 2 |
+
+**ASSUMED** in the drill:
+- **All the times.** Chosen so a round takes about 25 s from the shot, plus about 2 s from "Ready", which is within the 2 rounds a minute quoted as the maximum.
+- **The ramming.** The book has Nos. 4 and 5 "on the rammer facing the rear … bending forward from the hips", gripping its butt. This is read as the two men standing either side of the stave behind the breech, facing the trail end, and driving the rammer home by pulling on the butt.
+- **The tray.** Its size: a 28-in trough, with bearers 41 in long so they can be carried by men standing outside the trail.
+- **The rammer.** 6½ ft long, with the white band (handbook p. 59) 18 in from the head.
+- **Where the shell and cartridge stand.** Nos. 7–10 "with the shell" and "with the cartridges" are placed at the shell stack (right rear) and the cartridge boxes (left rear).
+- **No. 1's posts.** His waiting post (left, forward of No. 5, where he can see the breech and the sights) and where he stands to lay for elevation.
+- **The shell's travel in the chamber.** Rammed 12 in past flush with the breech face.
+
+**Not modelled yet:**
+- No. 3 taking the dial sight off for the first two rounds.
+- The Watkin clinometer, the aiming posts and their crossheads.
+- Misfires.
+- The fuze cap as a separate object.
+- The stack of shells going down as rounds are fired.
+- Changes of charge (all rounds use the full charge).
+
 ## Firing (src/heavies.js; the Heavies panel)
 
 - **Laying:** the battery is laid from its centre on the chosen target, the four howitzers parallel (as the field batteries are, so their rounds spread across the battery's front). Elevation from a trajectory fitted to 1,400 ft/s and 9,500 yds at 45° (see above). With *Corrections of the moment* on, the same correction for the reported wind and the air's temperature and barometer as the field guns'. Checked: four rounds at 5,450 yds fell 4–23 yds from the range, spread 107 yds across the line, about the width of the battery's front.
@@ -159,12 +199,41 @@ instancing as the field guns. What comes from where:
 - **Scatter:** the 4.5-in's figures (**ASSUMED**: no 6-in 50% zones found yet).
 - **Recoil and run-up:** out in 0.09 s, back in about 2 s (**ASSUMED**: the handbook gives no times).
 - **The burst and crater:** scaled from the 4.5-in's by the cube root of the H.E. filling, 11 lb 5 oz against 4.3 lb: a crater about 4.2 m across and 1.3 m deep (**ASSUMED**: no measured 6-in crater found). The sound is sound design, not a recording.
-- **Not modelled yet:** the detachment and its drill (the shells fire themselves); the lower charges; shrapnel and gas shell.
+- **Not modelled yet:** the lower charges; shrapnel and gas shell.
+- **Firing goes through the drill:** an order sets the howitzer to fire; its No. 1 gives "Ready" and "Fire" once it is loaded and laid, so a howitzer still loading fires as soon as it is ready.
 
 ## Still to research or do
 
-- **Gun drill** for the 6-in 26-cwt (detachment of 10 per W-6): duties of each number, loading with the tray, ramming, the rate. Search: State Library of Victoria's copies of the gun drill; AWM LIB items.
+- A **1916 or 1918 gun drill** for the 6-in 26-cwt, to check the 1920 drill against.
 - **Range table** for the 6-in 26-cwt (charges 1–3 velocities and ranges).
 - **Cartridge packing and the 1916 cartridge** (was it three sections in 1916?).
 - **Field Artillery Training 1914** (covers heavy artillery): intervals between guns, positions.
 - 60-pounder, 8-in and 9.2-in howitzers: handbooks (USHA-1920 has the 9.2-in and 8-in).
+
+## The detachment and its drill (6-in 26-cwt)
+
+| Key | Source | Grade | Where |
+|---|---|---|---|
+| GD6-1920 | *Gun Drill for the 6-inch B.L. 26-cwt Howitzer, Mark I, Carriage Mark I*, General Staff, War Office, May 1920 (40/W.O./7568), 68 pp. | A | archive.org item 6-inch-26-cwt-howitzer-mk-i-gun-drill-1920 |
+
+**Caveat on date.** This is the 1920 drill. A June 1918 drill is mentioned on the Great War Forum but has not been found; no 1916 drill has been found. The 1920 book mentions things that came in during or after 1916–17 (the No. 106 fuze, the Watkin clinometer, crossheads on aiming posts). The division of work between the ten numbers is what is modelled; where 1916 practice may have differed, it is said so. The OCR text confuses "1" and "4" in places; those passages were read from the context (No. 1 gives every order to fire).
+
+**The detachment: ten numbers** (Ch. I, p. 6): No. 1 in command; No. 2 the breech; Nos. 1 and 3 the sights; Nos. 4 and 5 the trail; Nos. 6 and 10 the cartridges; Nos. 7, 8 and 9 the shell. No. 10 is the "coverer", second in command.
+
+**Duties used in the model** (Ch. I, pp. 6–18):
+- **No. 1** commands; gives the orders "Load", "Ready", "Fire"; in indirect laying with the sight clinometer he lays for **elevation** (No. 3 lays for line); checks the charge as No. 6 shows it to him; sees the red lines on breech and screw coincide before "Fire"; watches the spade on recoil.
+- **No. 2** works the **quick elevating gear** and the **breech**, and fires: to bring the howitzer to the loading position (7½°) he lifts the lever, puts both hands on the cradle slide and lets the breech come up; to return it to the firing position he bears down on the lever and lowers the breech by the cradle slide. Opens the breech by pulling the lever to the rear and swinging it round to the right. At "Ready" he hooks the firing wedge over the striker, steps clear of the wheel, faces front with the toggle in his right hand; at "Fire" he jerks the lanyard.
+- **No. 3** lays for **line** with the No. 7 dial sight, cross-levels, and stands clear to fire.
+- **No. 4** (right) and **No. 5** (left): the brakes, the trail and the **ramming**. They lift the loading tray onto the cradle slides, take post on the rammer facing the rear (each with one foot inside the trail arm), bending from the hips, both hands on the rammer's butt, and ram together at "Home". No. 5 uncaps the fuze, pushes the shell into the chamber with his right palm until its base is flush with the breech face, and handles the rammer.
+- **No. 6** loads the **cartridge** from the left: shows it to No. 1 charge number up, places it in the chamber igniter towards the vent, reports "In".
+- **Nos. 7 and 8** carry the **shell** alternately: across the tray, then turned fuze-first so it drops into the tray, and slid to the rear (into the breech).
+- **No. 9** prepares and issues shell (cleaned, sorted, **stored standing on clean planks**, fuzed).
+- **No. 10** prepares and issues cartridges (sections above the charge ordered removed).
+
+**Posts in action** (Ch. II §7, p. 23): No. 1 where he can best superintend; **No. 2 on the right, close to the breech, facing the front**; **No. 3 on the left, in rear of the dial sight, facing the front**; **No. 4 on the right, in line with the front pump brackets, one yard clear, facing the trail**; **No. 5 on the left facing No. 4**; Nos. 6 and 10 with the cartridges; Nos. 7, 8 and 9 with the shell. Stores: No. 4's handspike and lever on the right one yard clear, head in line with the front of the wheel; No. 5's on the left; the rammer on the left of the trail about a yard clear; picks and shovels 3 yds clear each side (pp. 14–16).
+
+**To load** (Ch. II §16, p. 27): No. 9 issues a shell to No. 7 (or 8), who carries it to the gun and places it on the loading tray; No. 5 uncaps the fuze; Nos. 4 and 5 lift the loading tray onto the cradle slides; No. 5 pushes the shell into the chamber and picks up the rammer; Nos. 4 and 5 take post on the rammer; Nos. 2 and 3 steady the breech carrier and the tray. No. 1 orders "Home"; Nos. 4 and 5 ram home; No. 5 replaces the rammer; Nos. 4 and 5 put the tray back on the trail clear of the recoil. No. 10 issues a cartridge to No. 6, who shows it to No. 1, places it in the chamber and reports "In". No. 2 closes the breech, brings the howitzer to the firing position, puts a tube in the vent and closes the lock.
+
+**To lay** (§17): No. 3 puts on the deflection; No. 1 sets the angle of sight and elevation and lays for elevation; No. 3 cross-levels, lays for line, and stands clear; No. 1 completes the lay for elevation.
+
+**To fire** (§18, pp. 30–31): No. 1 orders "No. … Ready" shortly before his turn; No. 2 attaches the lanyard and steps clear of the wheel; Nos. 3, 4 and 5 step clear and stand to attention facing the front. (For the first two rounds, until the spade is bedded, No. 3 takes the dial sight off.) No. 1 glances at the breech and orders "Fire". No. 2 fires, puts the lanyard round his neck, brings the howitzer to the loading position, opens the breech, ejects the tube and wipes the head of the vent axial with a wet cloth. The gun is reloaded and relaid.

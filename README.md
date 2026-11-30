@@ -413,10 +413,21 @@ Behind the brigade, on the summer farmland, stands a **siege battery of the Roya
   - no shield
 - **The position** follows a photograph of a 6-inch howitzer in action on the Somme in September 1916: no deep pit, a low wall of sandbags, planks and timber underfoot, and the shells stood on their bases beside the trail. There are no empty cases: the charges were in silk bags.
 - **Where.** No rule for siting siege batteries has been found. They stand about 1,100 yds behind A Battery, in front of a wood, laid on the hostile battery at 5,600 yds, well within their 9,500-yd reach.
-- **The Heavies panel** (`7`) directs the battery as the corps would: choose its target (it reaches the railhead at about 8,300 yds, which the field guns can't), see the range, elevation and time of flight, fire one round or the battery (Nos. 1 to 4 in turn, 10 seconds apart), and look at the battery, a howitzer from the side, the breech, the muzzle, the layer's side or the target. *Follow the shell* rides with the next round. With *Corrections of the moment* on, the howitzers are laid for the day's wind and air, like the field guns.
+- **The Heavies panel** (`7`) directs the battery as the corps would: choose its target (it reaches the railhead at about 8,300 yds, which the field guns can't), see the range, elevation and time of flight, fire one round or the battery (Nos. 1 to 4 in turn, 10 seconds apart; each fires when its detachment has it loaded and laid), and look at the battery, a howitzer from the side, the breech, the muzzle, the layer's side or the target. *Follow the shell* rides with the next round. With *Corrections of the moment* on, the howitzers are laid for the day's wind and air, like the field guns.
 - Every figure, its source, and what is assumed: [docs/heavy-artillery-notes.md](docs/heavy-artillery-notes.md).
 
-Not yet done: the detachments and their drill (for now the howitzers fire themselves), the lower charges, the 60-pounders and the 8-inch and 9.2-inch howitzers, and the other maps.
+- **The detachments**: ten men at each howitzer, working the drill of the General Staff's *Gun Drill for the 6-inch B.L. 26-cwt Howitzer* (1920):
+  - **No. 1** commands, lays for elevation, checks the charge, and gives "Load", "Home", "Ready" and "Fire".
+  - **No. 2** works the quick-loading gear and the breech, and fires by lanyard, standing clear of the wheel.
+  - **No. 3** lays for line at the dial sight.
+  - **Nos. 4 and 5** lift the loading tray, with the shell in it, from the trail onto the cradle behind the breech, and ram the shell home together on the rammer.
+  - **No. 5** uncaps the fuze and pushes the shell into the chamber.
+  - **No. 9** issues the 100-lb shells, and **Nos. 7 and 8** carry them to the tray, turn about.
+  - **No. 10** prepares the cartridges, and **No. 6** shows each one to No. 1 and loads it.
+  - A round takes about 25 seconds. The drill book gives the order of the work, not its times, so the times are a reconstruction.
+  - *Who's who* labels them, and their words are shown and spoken as the field detachments' are.
+
+Not yet done: the lower charges, the 60-pounders, the 8-inch and 9.2-inch howitzers, and the other maps.
 
 ## What is simplified, and why
 

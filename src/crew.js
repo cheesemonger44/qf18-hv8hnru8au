@@ -38,7 +38,7 @@ function spring(s, target, omega, dt) {
   return x;
 }
 const sp = (x = 0) => ({ x, v: 0 });
-const sstep = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
+export const sstep = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
 
 // the rotation (world) that takes a bone's rest direction to `dir`, with its hinge axis (local X) along `hinge`
 const restFix = {};
@@ -58,7 +58,7 @@ function setWorld(bone, world) {
 }
 
 // ---------------- one man ----------------
-class Man {
+export class Man {
   constructor(geo, mats, seed) {
     this.skeleton = makeSkeleton();
     const mesh = new THREE.SkinnedMesh(geo, mats);
@@ -393,10 +393,10 @@ class Man {
   }
 }
 
-const BEHIND = new THREE.Vector3(0.06, -0.12, 1.0);
+export const BEHIND = new THREE.Vector3(0.06, -0.12, 1.0);
 const _hp = new THREE.Vector3();
 // the way (yaw) for a man at (x, z) to face (tx, tz), in the gun's frame
-const faceYaw = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
+export const faceYaw = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
 // ---------------- the detachment at one gun ----------------
 // Stations in the gun's own frame (x right, −z towards the enemy, metres), and the way each man faces.
 const STATIONS = {

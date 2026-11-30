@@ -1,0 +1,235 @@
+// The service of the 6-inch 26-cwt howitzer, round by round, after the General Staff's "Gun Drill for the
+// 6-inch B.L. 26-cwt Howitzer, Mark I, Carriage Mark I" (May 1920), Chapter II §§16–18 (see
+// docs/heavy-artillery-notes.md). This drives the howitzer (elevation, breech), the things handled (the
+// shell, the cartridge, the loading tray, the rammer, the lanyard) and says who is doing what; the men
+// themselves are posed from it in crew6.js, and it runs the same whether they are drawn or not.
+//
+// One round, from the shot (seconds; the drill gives the order of things, not their times, so the times
+// are ASSUMED, chosen so a round takes about 25 s, within the 2 rounds a minute quoted as the maximum):
+//   0     the shot. The howitzer recoils and the recuperator runs it back.
+//   0.5   No. 9 issues a shell to No. 7 (or 8, turn about), who carries it to the gun and places it on the
+//         loading tray, lying on the trail: across the tray, then turned fuze to the front till it drops in.
+//   2.3   No. 2 lifts the quick-loading lever and, his hands on the cradle slide, lets the breech come up
+//         to the loading position (7½°); he opens the breech, ejects the tube and wipes the vent.
+//   7.0   No. 5 uncaps the fuze. Nos. 4 and 5 lift the tray onto the cradle slides behind the breech;
+//         No. 5 pushes the shell into the chamber with his palm till its base is flush with the breech face,
+//         picks up the rammer and puts its head to the shell; Nos. 4 and 5 take post on the rammer facing
+//         the rear; Nos. 2 and 3 steady the breech carrier and the tray. No. 1: "Home!"; Nos. 4 and 5 ram
+//         home. No. 5 puts the rammer back; Nos. 4 and 5 put the tray back on the trail.
+//   10.2  No. 10 issues a cartridge to No. 6, who shows it to No. 1, charge number up, places it in the
+//         chamber and reports "In".
+//   18    No. 2 closes the breech, lowers it by the cradle slide to the firing position, puts a tube in
+//         the vent and closes the lock. No. 3 lays for line, No. 1 for elevation.
+//   24.9  ready. At the order, No. 1: "No. … Ready!"; No. 2 hooks on the lanyard and steps clear of the
+//         wheel; Nos. 3, 4 and 5 step clear, facing the front. No. 1 glances at the breech: "Fire!"
+import * as THREE from 'three';
+import { buildShell6, buildCartridge6 } from './how6.js';
+
+const IN = 0.0254;
+export const LOAD_ANGLE = 7.5;
+// the windows of the round, from the shot
+export const T = {
+  recoil: [0, 2.3],
+  issue: [0.5, 2.5], carry: [2.5, 5.6], place: [5.6, 7.0],
+  ql: [2.3, 3.9], open: [3.9, 4.9], tube: [4.9, 6.9],
+  uncap: [7.0, 8.2], lift: [8.2, 10.2], push: [10.2, 11.6], rammerUp: [11.6, 13.6], home: [13.6, 14.4], rBack: [14.4, 15.6], tBack: [15.4, 16.8],
+  cIssue: [10.2, 11.7], cCarry: [11.7, 14.0], cShow: [14.0, 15.4], cLoad: [16.8, 18.2],
+  close: [18.3, 19.3], toFire: [19.3, 20.9], lock: [20.9, 21.9], lay: [21.9, 24.9],
+  done: 24.9,
+};
+export const ORDER = { ready: 0, fire: 1.6, shot: 1.9 };   // from No. 1's "Ready" to the shot
+const put = (mesh, p) => { mesh.position.copy(p); return mesh; };
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const win = (w, t) => ss(w[0], w[1], t);            // 0 before the window, 1 after, smooth between
+export const inWin = (w, t) => t >= w[0] && t < w[1];
+
+// The loading tray: a steel trough on a frame with two tubular bearers, its front shaped to enter the
+// breech (handbook, p. 60). Its size is ASSUMED (not given): a trough for the 24-in shell with its fuze.
+function buildTray(m) {
+  const g = new THREE.Group();
+  const L = 28 * IN;
+  // trough: a half-pipe, open on top, its axis along z (front at z = 0, back at z = L)
+  const trough = new THREE.Mesh(new THREE.CylinderGeometry(3.3 * IN, 3.3 * IN, L, 20, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI).translate(0, 0, L / 2), m.paintDS || m.paint);
+  g.add(trough);
+  // the frame under it, its feet resting on the cradle's side plates
+  for (const z of [3 * IN, L - 3 * IN]) {
+    g.add(put(new THREE.Mesh(new THREE.BoxGeometry(15.5 * IN, 0.8 * IN, 1.4 * IN), m.darkSteel), new THREE.Vector3(0, -3.6 * IN, z)));
+  }
+  // the bearers: tubes across under the frame, with marline grips at each end (one man each side). Their
+  // length is ASSUMED (41 in), long enough to be carried by men standing outside the trail's sides.
+  for (const z of [6 * IN, L - 6 * IN]) {
+    g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.6 * IN, 0.6 * IN, 41 * IN, 10).rotateZ(Math.PI / 2), m.steel), new THREE.Vector3(0, -4.4 * IN, z)));
+    for (const s of [-1, 1]) g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.8 * IN, 0.8 * IN, 5 * IN, 10).rotateZ(Math.PI / 2), m.canvas), new THREE.Vector3(s * 18 * IN, -4.4 * IN, z)));
+  }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.grips = { L: [new THREE.Vector3(-18 * IN, -4.4 * IN, 6 * IN), new THREE.Vector3(-18 * IN, -4.4 * IN, L - 6 * IN)], R: [new THREE.Vector3(18 * IN, -4.4 * IN, 6 * IN), new THREE.Vector3(18 * IN, -4.4 * IN, L - 6 * IN)] };
+  g.userData.len = L;
+  return g;
+}
+// The rammer: an elm head on an ash stave, with a white band painted on the stave to show when the shell
+// is home (handbook, p. 59). Its length is ASSUMED: 6½ ft, so that Nos. 4 and 5 can stand clear of the
+// breech on the trail, facing the rear, and pull on its butt.
+export const RAMMER_LEN = 78 * IN;
+function buildRammer(m) {
+  const g = new THREE.Group();
+  // head at z = 0, the stave running back along +z
+  g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(2.9 * IN, 2.9 * IN, 5 * IN, 20).rotateX(Math.PI / 2), m.wheel), new THREE.Vector3(0, 0, 2.5 * IN)));
+  g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.85 * IN, 0.85 * IN, RAMMER_LEN - 5 * IN, 10).rotateX(Math.PI / 2), m.wheel), new THREE.Vector3(0, 0, (RAMMER_LEN + 5 * IN) / 2)));
+  const white = new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.8 });
+  g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.88 * IN, 0.88 * IN, 2 * IN, 10).rotateX(Math.PI / 2), white), new THREE.Vector3(0, 0, 18 * IN)));
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
+// one howitzer's drill
+export class Drill6 {
+  constructor(piece, m, scene, heavies) {
+    this.p = piece; this.g = piece.gun; this.H = heavies;
+    this.cycle = 1e9;            // seconds since the last shot (large: loaded, laid and ready)
+    this.order = null;           // seconds since No. 1's "Ready", while a round is ordered
+    this.round = 0;              // rounds fired (the shell carriers take turns)
+    this.qeTarget = piece.gun.qeDeg;
+    this.group = new THREE.Group(); scene.add(this.group);
+    this.shell = buildShell6(m); this.cart = buildCartridge6(m); this.tray = buildTray(m); this.rammer = buildRammer(m);
+    for (const o of [this.shell, this.cart]) o.traverse((c) => { if (c.isMesh) c.castShadow = true; });
+    this.group.add(this.shell, this.cart, this.tray, this.rammer);
+    // the lanyard, from the lock to No. 2's hand while he fires
+    this.lanyard = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x8a7a5a }));
+    this.lanyard.frustumCulled = false; this.lanyard.visible = false;
+    this.group.add(this.lanyard);
+    this.lanyardHand = new THREE.Vector3();
+    this.said = new Set();
+    this.say = () => {};
+  }
+  get ready() { return this.cycle >= T.done && this.order === null; }
+  get t() { return this.cycle; }
+  // a point in the howitzer's ground frame (x right, −z to the front) in the world
+  W(x, y, z, out = new THREE.Vector3()) { return this.g.root.localToWorld(out.set(x, y, z)); }
+  // the tray lying on the trail's top plate, its front to the front, and the same on the cradle slides
+  trayOnTrail(pos, q) {
+    const g = this.g, z0 = 80, z1 = 108;   // (inches: from just behind the trail's opening)
+    const y0 = g.trailTop(z0) + 4.6, y1 = g.trailTop(z1) + 4.6;
+    pos.set(0, y0 * IN, z0 * IN); g.root.localToWorld(pos);
+    const slope = Math.atan2((y0 - y1), (z1 - z0));
+    q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), slope).premultiply(g.root.getWorldQuaternion(new THREE.Quaternion()));
+  }
+  trayOnCradle(pos, q) {
+    // its trough's axis on the bore's axis, its front at the breech face
+    this.g.borePoint(0.0, pos); this.g.boreQuat(q);
+  }
+  // Each frame: the drill's clock, what the howitzer and the things handled are doing, and the words.
+  update(dt) {
+    const g = this.g, p = this.p, H6 = this.H;
+    // the order to fire: "Ready", then "Fire" and the shot
+    if (this.order !== null) {
+      const o0 = this.order; this.order += dt;
+      if (o0 < ORDER.ready + 1e-6) this.say('no1', `No. ${p.no}: Ready!`);
+      if (o0 < ORDER.fire && this.order >= ORDER.fire) this.say('no1', 'Fire!');
+      if (o0 < ORDER.shot && this.order >= ORDER.shot) {
+        this.order = null; this.cycle = 0; this.round++; this.said.clear();
+        H6.fireOne(p);
+      }
+    } else if (this.ready && p.wantFire) { p.wantFire = false; this.order = 0; }
+    else if (this.cycle < T.done) this.cycle += dt;
+    const t = this.cycle;
+    const say = (key, role, text, at) => { if (t >= at && !this.said.has(key)) { this.said.add(key); this.say(role, text); } };
+    if (t < T.done) {
+      say('load', 'no1', 'Load!', T.ql[0]);
+      say('home', 'no1', 'Home!', T.home[0]);
+      say('in', 'no6', 'In!', T.cLoad[1]);
+    }
+    // the howitzer: elevation (the quick-loading gear takes it to 7½° to load and back), breech
+    const qe = this.qeTarget;
+    let e;
+    if (t < T.ql[0] || t >= T.done) e = null;
+    else if (t < T.toFire[0]) e = qe + (LOAD_ANGLE - qe) * win(T.ql, t);
+    else e = LOAD_ANGLE + (qe - LOAD_ANGLE) * win(T.toFire, t);
+    if (e === null) {
+      // laid: the elevation follows the orders, the layers turning their handwheels (about 1° a second)
+      const d = qe - g.qeDeg;
+      e = Math.abs(d) < 1e-3 ? qe : g.qeDeg + Math.sign(d) * Math.min(Math.abs(d), dt * 1.2);
+    }
+    this.laying = Math.abs(e - g.qeDeg) > 1e-4 && (t >= T.done || t < T.ql[0]);
+    if (Math.abs(e - g.qeDeg) > 1e-5) { g.setElev(e); H6.moved(p); }
+    const b = t >= T.done ? 0 : t < T.close[0] ? win(T.open, t) : 1 - win(T.close, t);
+    if (Math.abs(b - g.breechT) > 1e-4) { g.setBreech(b); H6.moved(p); }
+    this.placeThings(t, dt);
+  }
+  // where the shell, cartridge, tray, rammer and lanyard are at this moment
+  placeThings(t) {
+    const g = this.g, P = new THREE.Vector3(), Q = new THREE.Quaternion(), P2 = new THREE.Vector3(), Q2 = new THREE.Quaternion();
+    g.root.updateMatrixWorld(true);
+    const cyc = t < T.done;
+    // ---- the tray ----
+    this.trayOnTrail(P, Q);
+    if (cyc && t >= T.lift[0] && t < T.tBack[1]) {
+      this.trayOnCradle(P2, Q2);
+      const k = t < T.tBack[0] ? win(T.lift, t) : 1 - win(T.tBack, t);
+      const lift = Math.sin(Math.PI * k) * 0.22;     // carried up and over, not slid along the trail
+      P.lerp(P2, k).y += lift; Q.slerp(Q2, k);
+    }
+    this.tray.position.copy(P); this.tray.quaternion.copy(Q);
+    this.tray.updateMatrixWorld(true);
+    // ---- the shell ----
+    // in the trough its base is 26 in behind the tray's front (its nose 2 in behind it); pushed in till
+    // its base is flush with the breech face; rammed home 12 in further (ASSUMED: from the chamber's
+    // length, 11.53 in, the cartridge filling it behind the shell)
+    const sh = this.shell;
+    sh.visible = cyc && t >= T.issue[0] && t < T.close[1];
+    if (sh.visible) {
+      if (t < T.place[1]) {
+        // carried (crew6.js sets carryPose while he has it); into the tray at the end
+        const inTray = this.trayPoint(26 * IN, P2, Q2);
+        if (this.carryPose && t < T.place[0]) { sh.position.copy(this.carryPose.p); sh.quaternion.copy(this.carryPose.q); }
+        else if (this.carryPose) {
+          const k = win(T.place, t);
+          sh.position.copy(this.carryPose.p).lerp(inTray.p, k); sh.quaternion.copy(this.carryPose.q).slerp(inTray.q, k);
+        } else { sh.position.copy(inTray.p); sh.quaternion.copy(inTray.q); }
+      } else if (t < T.push[0]) { const a = this.trayPoint(26 * IN); sh.position.copy(a.p); sh.quaternion.copy(a.q); }
+      else {
+        const d = t < T.home[0] ? 26 * IN * (1 - win(T.push, t)) : -12 * IN * win([T.home[0] + 0.3, T.home[1]], t);
+        g.borePoint(d, sh.position); g.boreQuat(sh.quaternion);
+      }
+      sh.visible = !(t > T.home[1] + 0.5 && t > T.close[1] - 0.6);   // (inside, once the breech is shut)
+    }
+    // ---- the cartridge ----
+    const c = this.cart;
+    c.visible = cyc && t >= T.cIssue[0] && t < T.close[0] + 0.6;
+    if (c.visible) {
+      if (t < T.cLoad[0] && this.cartPose) { c.position.copy(this.cartPose.p); c.quaternion.copy(this.cartPose.q); this.cartFrom = { p: this.cartPose.p.clone(), q: this.cartPose.q.clone() }; }
+      else if (t >= T.cLoad[0]) {
+        // into the chamber behind the shell, its base (and igniter) at the breech face
+        const k = win(T.cLoad, t);
+        const from = this.cartFrom ? this.cartFrom.p : g.borePoint(0.4);
+        g.borePoint(0, P2).lerp(from, 1 - k); c.position.copy(P2);
+        g.boreQuat(Q2); c.quaternion.copy(this.cartFrom ? this.cartFrom.q : Q2).slerp(Q2, Math.min(1, k * 1.5));
+      }
+    }
+    // ---- the rammer ----
+    const r = this.rammer;
+    const onGround = () => { this.W(-1.15, 0.05, 0.9, P); r.position.copy(P); r.quaternion.copy(g.root.getWorldQuaternion(Q)); };
+    if (!cyc || t < T.rammerUp[0] || t >= T.rBack[1]) onGround();
+    else {
+      // head to the shell's base and the stave along the bore, then home with the shell, then back
+      g.borePoint(t < T.home[0] ? 0 : -12 * IN * win([T.home[0] + 0.3, T.home[1]], t), P2); g.boreQuat(Q2);
+      const P0 = this.W(-1.15, 0.05, 0.9), Q0 = g.root.getWorldQuaternion(new THREE.Quaternion());
+      const k = t < T.rBack[0] ? win([T.rammerUp[0], T.rammerUp[0] + 1.4], t) : 1 - win(T.rBack, t);
+      r.position.copy(P0).lerp(P2, k); r.position.y += Math.sin(Math.PI * k) * 0.25;
+      r.quaternion.copy(Q0).slerp(Q2, k);
+    }
+    // ---- the lanyard: hooked on at "Ready" until just after the shot ----
+    const on = this.order !== null || (t < 0.6);
+    this.lanyard.visible = on && this.lanyardHand.lengthSq() > 0;
+    if (this.lanyard.visible) {
+      const a = g.anchors.lock.getWorldPosition(P), pos = this.lanyard.geometry.attributes.position;
+      pos.setXYZ(0, a.x, a.y, a.z); pos.setXYZ(1, this.lanyardHand.x, this.lanyardHand.y, this.lanyardHand.z); pos.needsUpdate = true;
+    }
+  }
+  // a point along the tray's trough: d metres behind its front, on its axis, and the way it points
+  trayPoint(d, p = new THREE.Vector3(), q = new THREE.Quaternion()) {
+    this.tray.updateMatrixWorld(true);
+    p.set(0, 0, d).applyMatrix4(this.tray.matrixWorld);
+    this.tray.getWorldQuaternion(q);
+    return { p, q };
+  }
+}
