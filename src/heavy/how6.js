@@ -26,7 +26,7 @@
 //   on the trail) → elev (cradle; turns on the trunnions) → recoil (howitzer, breech, buffer body)
 import * as THREE from 'three';
 import { mesh, latheZ, cylX, cylZ, rivets, buildHandwheel, quadPlate } from '../gun.js';
-import { opticMaterials, buildDialSight } from '../optics.js';
+import { opticMaterials, buildDialSight, buildBore } from '../optics.js';
 
 const IN = 0.0254;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -468,16 +468,34 @@ export function buildHow6(m) {
   elev.add(recoil);
   const zM = H6.muzzleZ - T.z, zB = zM + H6.length;      // muzzle and breech face, from the trunnions
   const by = H6.bore;
+  // (hollow: the breech opening, about 4.1 in across the largest threads (ASSUMED), the chamber 6.45 in
+  // across and 11.53 in long (p. 5), and the bore, lined by the rifled bore below)
+  const SCREW = 6;                                  // the breech screw's length (inches, ASSUMED from Plates II–IV)
   const prof = [   // [radius, distance from the muzzle] (inches), from Plate I
-    [0, 87.55], [7.6, 87.55], [8.6, 87.0], [8.7, 85.5], [8.7, 80.0], [7.2, 79.6], [7.05, 70], [6.75, 50], [6.35, 30], [6.15, 22.2],
-    [6.8, 22.0], [6.8, 10.2], [5.75, 10.0], [5.5, 4], [5.4, 0.6], [5.15, 0], [3.0, 0], [3.0, 30], [0, 30],
+    [4.1, 87.55], [7.6, 87.55], [8.6, 87.0], [8.7, 85.5], [8.7, 80.0], [7.2, 79.6], [7.05, 70], [6.75, 50], [6.35, 30], [6.15, 22.2],
+    [6.8, 22.0], [6.8, 10.2], [5.75, 10.0], [5.5, 4], [5.4, 0.6], [5.15, 0], [3.08, 0],
+    [3.08, 87.55 - SCREW - 11.53 - 0.6], [3.3, 87.55 - SCREW - 11.53], [3.3, 87.55 - SCREW], [4.1, 87.55 - SCREW + 0.05], [4.1, 87.55],
   ];
   const howitzer = mesh(latheZ(prof.map(([r, d]) => [r * IN, (zM + d) * IN]), 56), m.paint, recoil, [0, by * IN, 0]);
   howitzer.name = 'howitzer';
   // where the shell leaves the muzzle (for firing)
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, by * IN, zM * IN); recoil.add(muzzle); gun.muzzle = muzzle;
-  // the dark bore, seen into from the muzzle
-  mesh(cylZ(2.98 * IN, 28 * IN, 32), m.bore || m.darkSteel, recoil, [0, by * IN, (zM + 14.2) * IN]).material.side = THREE.BackSide;
+  // the bore: 30 grooves, 0.05 in deep, a uniform twist of one turn in 15 calibres (p. 5); the chamber,
+  // coned at its entrance; the breech bush, its threads interrupted (Welin: 8 threaded parts, 4 plain)
+  {
+    const boreLen = 87.55 - SCREW - 11.53 - 0.6;
+    const bore = buildBore(m, { length: boreLen * IN, radius: 3.0 * IN, depth: 0.05 * IN, grooves: 30, turns: boreLen / 90 });
+    bore.position.set(0, by * IN, (zM + boreLen) * IN);
+    recoil.add(bore);
+    const steelIn = m.chamberSteel || (m.chamberSteel = (() => { const c = m.boreSteel.clone(); c.side = THREE.BackSide; return c; })());
+    mesh(latheZ([[3.25, 87.55 - SCREW], [3.25, 87.55 - SCREW - 11.53], [3.02, 87.55 - SCREW - 11.53 - 0.6]].map(([r, d]) => [r * IN, (zM + d) * IN]), 40), steelIn, recoil, [0, by * IN, 0], null, { cast: false });
+    mesh(latheZ([[4.05, 87.6], [4.05, 87.55 - SCREW]].map(([r, d]) => [r * IN, (zM + d) * IN]), 40), steelIn, recoil, [0, by * IN, 0], null, { cast: false });
+    for (let i = 0; i < 4; i++) {   // the four plain parts of the bush, between the threaded ones
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      mesh(new THREE.BoxGeometry(0.6 * IN, 0.35 * IN, (SCREW - 0.3) * IN), m.darkSteel, recoil, [Math.cos(a) * 3.95 * IN, (by + Math.sin(a) * 3.95) * IN, (zM + 87.55 - SCREW / 2) * IN], [0, 0, a]);
+    }
+    gun.boreEye = new THREE.Object3D(); gun.boreEye.position.set(0, by * IN, (zM + 87.55 + 14) * IN); recoil.add(gun.boreEye);
+  }
   // the muzzle face, bright where the paint has worn off
   mesh(new THREE.RingGeometry(3.0 * IN, 5.1 * IN, 40), m.steel, recoil, [0, by * IN, (zM - 0.02) * IN], [0, Math.PI, 0]);
   // guides along the jacket, and the gunmetal side cover plates joining the front and rear guides
@@ -527,6 +545,15 @@ export function buildHow6(m) {
   mesh(cylZ(2.0 * IN, 2.0 * IN, 20), m.steel, carrier, [-6.8 * IN, 0, 4.3 * IN]);                               // vent axial nut
   mesh(new THREE.BoxGeometry(2.2 * IN, 3.0 * IN, 2.6 * IN), m.darkSteel, carrier, [-6.8 * IN, 0.4 * IN, 6.0 * IN]);   // lock, slide box
   mesh(cylY(1.5 * IN, 9 * IN), m.darkSteel, carrier, [0, 0, 0.6 * IN]);   // the hinge
+  // the breech screw, on the carrier's pintle: stepped threads interrupted in four places, the obturator
+  // pad and the axial vent's mushroom head in front (pp. 7, 9); it swings out with the carrier
+  mesh(cylZ(3.95 * IN, (SCREW - 0.5) * IN, 36), m.steel, carrier, [-6.8 * IN, 0, -(SCREW / 2 + 0.05) * IN]);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    mesh(new THREE.BoxGeometry(2.2 * IN, 0.5 * IN, (SCREW - 0.6) * IN), m.darkSteel, carrier, [(-6.8 + Math.cos(a) * 3.8) * IN, Math.sin(a) * 3.8 * IN, -(SCREW / 2 + 0.05) * IN], [0, 0, a + Math.PI / 2]);
+  }
+  mesh(cylZ(3.15 * IN, 1.1 * IN, 32), m.leather, carrier, [-6.8 * IN, 0, -(SCREW + 0.55) * IN]);      // the pad
+  mesh(cylZ(2.6 * IN, 0.7 * IN, 32), m.steel, carrier, [-6.8 * IN, 0, -(SCREW + 1.4) * IN]);           // the mushroom head
   // the lever: pivoted on the carrier's right, lying up and across the breech face when shut (Plate X);
   // pulled to the rear and swung round to the right to open
   const lever = new THREE.Group();
