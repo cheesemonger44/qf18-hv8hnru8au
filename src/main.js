@@ -1945,6 +1945,12 @@ async function main() {
     });
     document.querySelectorAll('[data-hinterval]').forEach((bt) => bt.addEventListener('click', () => { state.hInterval = +bt.dataset.hinterval; syncPanel(); }));
     $('sl-hv-range').addEventListener('input', (e) => { heavies.layRange(hbat, +e.target.value); syncPanel(); });
+    document.querySelectorAll('[data-hcharge]').forEach((bt) => bt.addEventListener('click', () => {
+      hbat.chargeFixed = bt.dataset.hcharge === 'auto' ? null : +bt.dataset.hcharge;
+      heavies.lay(hbat, hbat.target);
+      if (hbat.chargeFixed !== null && hbat.charge !== hbat.chargeFixed) caption(`Charge ${hbat.chargeFixed + 1} does not reach ${Math.round(hbat.rangeYds / 25) * 25} yds: the battery stays on charge ${hbat.charge + 1}`, 3.2);
+      syncPanel();
+    }));
     $('sl-hv-defl').addEventListener('input', (e) => { heavies.setDefl(hbat, +e.target.value); syncPanel(); });
     heavies.relay();
     // part labels, with the handbook's names
@@ -2011,11 +2017,13 @@ async function main() {
     $('sl-hv-defl').value = String(b.defl || 0); $('v-hv-defl').textContent = `${Math.abs(b.defl || 0).toFixed(1)}° ${(b.defl || 0) > 0.05 ? 'right' : (b.defl || 0) < -0.05 ? 'left' : ''}`;
     $('hv-lay-for').textContent = 'for the siege battery';
     $('hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} yds`;
-    $('hv-qe').textContent = `${b.qe.toFixed(1)}°`;
+    $('hv-qe').textContent = `${b.qe.toFixed(1)}° · ch. ${b.charge + 1}`;
     $('hv-tof').textContent = `${b.tof.toFixed(0)} s`;
     $('hv-note').textContent = b.rangeYds > b.maxYds ? `Out of range: the 6-in howitzer reaches about ${fmt(b.maxYds)} yds with its full charge.`
       : `${t.id ? `Laid on the ${t.name.toLowerCase()}` : 'Laid by range and line'}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} yds inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
     document.querySelectorAll('[data-hinterval]').forEach((e) => e.classList.toggle('on', +e.dataset.hinterval === state.hInterval));
+    document.querySelectorAll('[data-hcharge]').forEach((e) => e.classList.toggle('on', e.dataset.hcharge === 'auto' ? hbat.chargeFixed == null : +e.dataset.hcharge === hbat.charge && hbat.chargeFixed != null));
+    $('hv-qe').parentElement.title = `Quadrant elevation for the range with charge ${hbat.charge + 1}${hbat.chargeFixed == null ? ' (the smallest that reaches)' : ''}`;
     const d = HV.drill;
     $('hv-drill').textContent = d.waiting ? `${HV.id}: unloaded, the breech open: an order to fire, and the detachment loads it (about 25 s).` : d.order !== null ? `${HV.id}: “Ready”…` : d.ready ? `${HV.id}: loaded and laid, ready to fire.` : `${HV.id}: loading (${Math.round(d.t)} s since the round).`;
   }

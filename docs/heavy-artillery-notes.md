@@ -225,6 +225,21 @@ A siege howitzer can be "your gun", as a field gun can. Choosing one puts the pa
 - **The lanyard.** The No. 33 lanyard, its steel firing wedge hooked on the lock and a wooden toggle in No. 2's hand, sagging while he waits and snatched straight as he fires. **ASSUMED:** its length (about 12 ft), thickness and the toggle's form; the handbook names it but does not describe it.
 - **In the interface.** An R.F.A./R.G.A. switch on the dock moves between the field brigade and the heavy batteries; the gun map shows only that arm's guns. For the howitzer: laying by range and line and by deflection (the saddle's 4° either way), the breech by hand, the bore view, the cutaway, part labels.
 
+## Ballistics, ammunition, recoil and lanyard, revised (30 Nov 2026)
+
+From a further search (docs/research-6in-ranges-ammo.md, which lists its sources and what it could not find):
+- **Full charge: 1,240 ft/s and 10,000 yds** with the 100-lb shell. Source: US *Handbook of Ordnance Data*, 15 Nov 1918, p. 58 ("Vickers 6-inch howitzer"). Clarke gives 9,500 and Farndale 9,800. The 1,400 ft/s used before belongs to the WWII 86-lb shell with supercharge: corrected.
+- **Four charges.** A 6-in 26-cwt cartridge filled 27 Oct 1916 was in four portions (*Explanatory List of Service Markings*, 1918, Plate II). Charges 1–3's velocities are not recorded: 690, 880 and 1,020 ft/s are **ASSUMED**. They give greatest ranges of about 4,100, 6,100 and 7,600 yds, against 10,000 yds for charge 4. Laid on a target, the battery takes the smallest charge that reaches, unless one is ordered.
+- **No WWI range table found.** The best lead is the AWM's 1916 War Office pamphlet *6-inch B.L. 26-cwt. howitzer* (LIB42898), not digitised.
+- **Shrapnel** existed for the 6-in howitzer: Mk I, 100 lb, 905 bullets (*Treatise on Ammunition*, 1915, Table 19). Nothing shows the 26-cwt firing it in 1916, so it is not offered.
+- **Chemical shell** Mk VIII is in the 1919 handbook; which filling was used in 1916 is not known.
+- **The 1916 H.E. fuze** would have been the No. 100/101 with a gaine. The No. 106 dates from 1917.
+- **Shell markings in 1915:** yellow body, red band on the head when filled, and a red band round the body for non-lyddite H.E. By 1918 it was a green band for amatol and trotyl.
+- **Run-up:** no period timing found. 1.8 s level, down to 1.2 s at 45°, is **ASSUMED** from US 1921 design run-out velocities. The handbook (pp. 49–50) asks only for a run-out that is "smooth and steady", too slow at high elevation if badly adjusted. The field guns' 1.35 s is unchanged and within the same estimate.
+- **The first round or two recoil short** while the gun settles (handbook): modelled as 85% and 93% of the full recoil.
+- **The carriage on firing.** The spade beds itself in over the first rounds (drill), and No. 1 watches it on recoil. No source describes the wheels lifting, so the rocking was cut to a token 0.2°.
+- **The lanyard** is the No. 33 (handbook p. 58, Plate V; drill pp. 10–11): a flexible steel wire rope 6 ft long, a two-pronged steel wedge fork over the striker's cap, and a T-bar toggle. The older No. 35, for the Martini-Metford lock, was 57 in of hemp with a firing peg.
+
 ## Still to research or do
 
 - A **1916 or 1918 gun drill** for the 6-in 26-cwt, to check the 1920 drill against.

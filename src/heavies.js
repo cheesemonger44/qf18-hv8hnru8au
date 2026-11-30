@@ -30,8 +30,7 @@ const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(
 // 1 m deep): 11 lb 5 oz of H.E. (handbook, p. 61). Scaled by the cube root of the filling (ASSUMED: no
 // measured 6-in crater has been found): about 4.2 m across and 1.3 m deep.
 const BURST6 = 2.0, CRATER6 = { r: 2.1, d: 1.3 };
-const PLANK = 0.06;
-let RUNUP6 = 2.0;     // seconds for the recuperator to run the howitzer back up (see the notes)   // the platform's planks, under the wheels
+const PLANK = 0.06;   // the platform's planks, under the wheels
 // The carriage on firing: it rocks back about its spade, the wheels lifting a little at low elevations
 // (most of the shock going into the ground at high ones), and the spade beds itself in over the first
 // rounds, the carriage sliding back a little each time: the drill has No. 3 take the dial sight off "for
@@ -46,13 +45,34 @@ function placeRoot(p) {
 }
 
 const YD = 0.9144;
-// The 6-in 26-cwt's ballistics with the full charge: 1,400 ft/s and 9,500 yds with the 100-lb shell
-// (Wikipedia, citing Hogg & Thurston and Clarke; the handbook has no range table). Only the full charge
-// is modelled so far: the reduced charges' velocities have not been found.
+// The 6-in 26-cwt's ballistics with the 100-lb shell (docs/research-6in-ranges-ammo.md). No WWI range table
+// has been found. The full charge's 1,240 ft/s and 10,000 yds are the US Handbook of Ordnance Data's (15 Nov
+// 1918, p. 58, "Vickers 6-inch howitzer"); Clarke gives 9,500 yds and Farndale 9,800. In 1916 the cartridge
+// was made up in four portions (Explanatory List of Service Markings, 1918, Plate II: a cartridge filled
+// 27.10.16), so charges 1 to 4. The lower charges' velocities are not recorded: 690, 880 and 1,020 ft/s are
+// ASSUMED (an estimate in proportion to the portions). The drag is fitted to the full charge, so that its
+// greatest range, at up to 45°, is 10,000 yds, and the same shell keeps it at every charge.
+const MV6 = [690, 880, 1020, 1240].map((f) => f * 0.3048);
+const K6 = (() => {
+  const reach = (k) => {   // the greatest range (m) at up to 45°, from 1.3 m up
+    let best = 0;
+    for (let e = 25; e <= 45; e += 0.5) {
+      const a = e * Math.PI / 180, dt = 0.01;
+      let vy = MV6[3] * Math.sin(a), vz = MV6[3] * Math.cos(a), y = 1.3, z = 0;
+      while (y > 0) { const v = Math.hypot(vy, vz); vy += (-k * v * vy - 9.81) * dt; vz += (-k * v * vz) * dt; y += vy * dt; z += vz * dt; }
+      best = Math.max(best, z);
+    }
+    return best;
+  };
+  let lo = 0, hi = 0.0004;
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (reach(mid) > 10000 / 1.0936) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+})();
 export const HOW6_SPEC = {
-  charges: [{ name: '3 (full)', mv: 1400 * 0.3048, calib: [9500 / 1.0936, 45] }],
+  charges: MV6.map((mv, i) => ({ name: i === 3 ? '4 (full)' : String(i + 1), mv, k: K6 })),
   muzzleH: 1.3, calibH: 1.3, elevMax: 45, tableStep: 0.1,
 };
+const FULL = 3;
 
 export function heavySites() {
   const Q = MAP.heavies;
@@ -75,7 +95,7 @@ export function buildHeavies(scene, m, targets) {
     const dx = t.x - cx, dz = t.z - bat.z, rangeYds = Math.hypot(dx, dz) * 1.0936;
     const yaw = Math.atan2(-dx, -dz);
     const B = ballisticsFor(HOW6_SPEC);
-    const qe = B.yardsToQE(rangeYds, 0, 'he');
+    const qe = B.yardsToQE(rangeYds, FULL, 'he');
     const pieces = [];
     for (let n = 1; n <= 4; n++) {
       // numbered from the right, as the field batteries are; the line of guns square to the line of fire
@@ -107,7 +127,6 @@ export function buildHeavies(scene, m, targets) {
   }
   // ---- laying and firing (main.js gives out.ctx: shells, fx, audio, craters, sched, ease, hooks) ----
   const B = ballisticsFor(HOW6_SPEC);
-  const ch = HOW6_SPEC.charges[0];
   out.bal = B;
   out.ctx = null;
   // Lay a battery on a target: the line from the battery's centre, every howitzer parallel to it (their
@@ -117,26 +136,30 @@ export function buildHeavies(scene, m, targets) {
     const c = bat.centre, dx = target.x - c.x, dz = target.z - c.z;
     bat.target = target;
     bat.rangeYds = Math.hypot(dx, dz) * 1.0936;
-    bat.maxYds = B.rangeMax(0, 'he');
+    // the charge: the smallest that reaches with a little in hand, unless one has been ordered
+    const fixed = bat.chargeFixed;
+    bat.charge = fixed !== undefined && fixed !== null && B.rangeMax(fixed, 'he') >= bat.rangeYds ? fixed : B.chargeFor(bat.rangeYds, 'he');
+    const ci = bat.charge;
+    bat.maxYds = B.rangeMax(FULL, 'he');
     // from the range table; then, with "corrections of the moment" on, allowing for the reported wind and
     // the air's temperature and barometer, as the field guns do (src/piece.js, aim)
-    const yaw0 = Math.atan2(-dx, -dz), qe0 = B.yardsToQE(bat.rangeYds, 0, 'he');
+    const yaw0 = Math.atan2(-dx, -dz), qe0 = B.yardsToQE(bat.rangeYds, ci, 'he');
     bat.line0 = yaw0;   // (the line to the target, before any correction)
     let qe = qe0, yaw = yaw0;
     const cond = out.ctx && out.ctx.cond;
     if (cond && cond.correct) {
       const w = cond.reported, RA = cond.airReported;
       const R = (p) => Math.hypot(p.x, p.z), ang = (p) => Math.atan2(-p.x, -p.z);
-      const T = B.fly(qe0, 0, yaw0), slope = (R(B.fly(qe0 + 0.05, 0, yaw0)) - R(T)) / 0.05;
+      const T = B.fly(qe0, ci, yaw0), slope = (R(B.fly(qe0 + 0.05, ci, yaw0)) - R(T)) / 0.05;
       for (let i = 0; i < 3; i++) {
-        const A = B.fly(qe, 0, yaw, RA.mvF, w.x, w.z, 0.02, RA.rho);
+        const A = B.fly(qe, ci, yaw, RA.mvF, w.x, w.z, 0.02, RA.rho);
         yaw += ang(T) - ang(A);
         if (Math.abs(slope) > 1e-3) qe += (R(T) - R(A)) / slope;
       }
       qe = THREE.MathUtils.clamp(qe, 0, 45);
     }
     bat.qe = qe; bat.qe0 = qe0;
-    bat.tof = B.trajectory(bat.qe, 0).tof;
+    bat.tof = B.trajectory(bat.qe, ci).tof;
     for (const p of bat.pieces) {
       const y0 = p.gun.root.rotation.y, q0 = p.gun.qeDeg;
       let dy = yaw - y0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -163,7 +186,7 @@ export function buildHeavies(scene, m, targets) {
     dir.applyAxisAngle(across, gauss() * 0.02 * D2R).applyAxisAngle(new THREE.Vector3(0, 1, 0), gauss() * 0.05 * D2R).normalize();
     const proj = projectile();
     const s = shells.launch(proj, pos.clone().addScaledVector(dir, 0.5), dir, {
-      speed: ch.mv * (1 + gauss() * 0.0035) * AIR.mvF, k: ch.k * AIR.rho,
+      speed: out.chargeOf(p.bat).mv * (1 + gauss() * 0.0035) * AIR.mvF, k: K6 * AIR.rho,
       onImpact: (pt) => {
         fx.groundBurst(pt, BURST6);
         if (craters) craters.add(pt, CRATER6);
@@ -182,13 +205,19 @@ export function buildHeavies(scene, m, targets) {
     // seconds (ASSUMED: the handbook gives no time)
     return (async () => {
       // the carriage rocks back on its spade and settles; the spade beds in over the first rounds
-      const n = p.drill ? p.drill.round : 9, lift = 0.5 * Math.PI / 180 * Math.cos(g.qeDeg * Math.PI / 180) ** 2;
+      // (the rocking is a token: no source describes the wheels lifting; the bedding-in of the spade is the
+      // drill's, and the handbook notes that the first round or two recoil short while the gun settles)
+      const n = p.drill ? p.drill.round : 9, lift = 0.2 * Math.PI / 180 * Math.cos(g.qeDeg * Math.PI / 180) ** 2;
+      const short = n <= 1 ? 0.85 : n === 2 ? 0.93 : 1;
       const bed = n <= 1 ? 0.05 : n === 2 ? 0.025 : 0.003, slide0 = p.slide || 0;
       sched.tween(0.12, (k) => { p.jumpA = lift * k; p.slide = slide0 + bed * 0.7 * k; placeRoot(p); out.moved(p); }, ease.outQuad)
         .then(() => sched.tween(0.45, (k) => { p.jumpA = lift * (1 - k); p.slide = slide0 + bed * (0.7 + 0.3 * k); placeRoot(p); out.moved(p); }, ease.inOut));
-      await sched.tween(0.09, (k) => { g.setRecoil(k); out.moved(p); }, ease.outQuad);
+      // run-up: no period source times it; about 1.8 s level and 1.2 s at 45° (ASSUMED, from the US
+      // "Theory and Design of Recoil Systems", 1921, design run-out velocities; see the research notes)
+      const runup = 1.8 - 0.6 * Math.min(1, g.qeDeg / 45);
+      await sched.tween(0.09, (k) => { g.setRecoil(k * short); out.moved(p); }, ease.outQuad);
       await sched.wait(0.15);
-      await sched.tween(RUNUP6, (k) => { g.setRecoil(1 - k); out.moved(p); }, ease.inOut);
+      await sched.tween(runup, (k) => { g.setRecoil(short * (1 - k)); out.moved(p); }, ease.inOut);
     })();
   };
   // by range and line: a point that far out along the battery's present line (from its centre)
@@ -218,7 +247,7 @@ export function buildHeavies(scene, m, targets) {
   // each frame (after world matrices are up to date): copy moved howitzers into their instances
   out.byId = (id) => out.pieces.find((p) => p.id === id);
   // the charge a battery is firing (with its drag, fitted by ballistics.js)
-  out.chargeOf = (bat) => HOW6_SPEC.charges[bat.charge || 0];
+  out.chargeOf = (bat) => HOW6_SPEC.charges[bat.charge ?? FULL];
   out.update = (dt, cam) => {
     if (out.ctx) for (const p of out.pieces) p.drill.update(dt);
     if (out.shellRack) out.shellRack.flush();

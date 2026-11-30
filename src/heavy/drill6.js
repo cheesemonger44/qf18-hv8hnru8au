@@ -99,10 +99,12 @@ export class Drill6 {
     this.shell = buildShell6(m); this.cart = buildCartridge6(m); this.tray = buildTray(m); this.rammer = buildRammer(m);
     for (const o of [this.shell, this.cart]) o.traverse((c) => { if (c.isMesh) c.castShadow = true; });
     this.group.add(this.shell, this.cart, this.tray, this.rammer);
-    // The firing lanyard (No. 33, with its steel firing wedge): a hemp cord from the lock to the wooden
-    // toggle in No. 2's right hand, sagging while he waits and snatched straight as he fires. (Its length,
-    // about 12 ft, and thickness are ASSUMED; the handbook names it but does not describe it.)
-    this.ropeMat = new THREE.MeshStandardMaterial({ color: 0x9a8662, roughness: 0.95 });
+    // The firing lanyard, No. 33 (for the P.H. lock and "V" slide box, which the 1920 drill uses): a
+    // flexible steel wire rope 6 ft long with a spliced eye, a steel wedge fork with two prongs that No. 2
+    // passes over the striker's cap at "Ready", and a T-bar toggle he holds in his right hand, the middle of
+    // the rope in his left (handbook p. 58 and Plate V; drill pp. 10–11). (The older No. 35, for the
+    // Martini-Metford lock, was a 57-in hemp rope with a firing peg; which lock was commoner in 1916 is not known.)
+    this.ropeMat = new THREE.MeshStandardMaterial({ color: 0x8c8f92, roughness: 0.55, metalness: 0.6 });
     this.lanyard = new THREE.Mesh(new THREE.BufferGeometry(), this.ropeMat);
     this.lanyard.frustumCulled = false; this.lanyard.visible = false; this.lanyard.castShadow = true;
     this.toggle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.11, 10).rotateZ(Math.PI / 2), m.wheel);
@@ -294,11 +296,11 @@ export class Drill6 {
       // slack while No. 2 waits; straight as he jerks it (and for a moment after)
       const pull = this.order !== null && this.order > ORDER.shot - 0.2 || (cyc && t < 0.25);
       this.taut += ((pull ? 1 : 0) - this.taut) * Math.min(1, (pull ? 30 : 4) * 0.016);
-      const len = a.distanceTo(h), sag = (1 - this.taut) * Math.min(0.35, 0.12 + len * 0.12);
+      const len = a.distanceTo(h), sag = (1 - this.taut) * Math.min(0.18, 0.04 + len * 0.06);   // (wire rope: it hangs stiffly)
       const pts = [];
       for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(a.clone().lerp(h, u).add(new THREE.Vector3(0, -Math.sin(Math.PI * u) * sag, 0))); }
       this.lanyard.geometry.dispose();
-      this.lanyard.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0045, 5, false);
+      this.lanyard.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.003, 5, false);
       this.toggle.position.copy(h); this.toggle.quaternion.copy(g.root.getWorldQuaternion(Q));
       this.wedge.position.copy(a); this.wedge.quaternion.copy(Q);
     }
