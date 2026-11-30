@@ -91,9 +91,10 @@ function buildRammer(m) {
 export class Drill6 {
   constructor(piece, m, scene, heavies) {
     this.p = piece; this.g = piece.gun; this.H = heavies;
-    // At the start, as every gun in the demonstration starts: unloaded, the breech open, the howitzer at the
-    // loading angle and the detachment at its posts, waiting. The drill's clock stands just before the
-    // shell is issued; an order to fire starts the loading, and the round goes as soon as it is ready.
+    // At the start, as every gun in the demonstration starts: unloaded and the breech open, the howitzer laid
+    // at its firing elevation (following the range as it is changed) and the detachment at its posts. The
+    // drill's clock stands just before the shell is issued; an order to fire starts the loading: No. 2 drops
+    // the howitzer to the loading position with the quick-loading gear, and the round goes when it is ready.
     this.cycle = 0.4;            // seconds since the last shot (≥ T.done: loaded, laid and ready)
     this.waiting = true;         // (unloaded, waiting for an order)
     this.fresh = true;           // (the first loading: the breech already open, the howitzer already down)
@@ -120,7 +121,7 @@ export class Drill6 {
     this.taut = 0;                // 0 slack … 1 snatched straight
     this.manualOpen = false;      // the breech opened by hand (between rounds)
     this.sfx = () => {};          // (sounds: set by heavies.js)
-    this.said = new Set(['s:spade0.06', 's:qlDown' + T.ql[0], 's:breechOpen' + T.open[0]]);
+    this.said = new Set(['s:spade0.06', 's:breechOpen' + T.open[0]]);
     this.say = () => {};
   }
   get ready() { return this.cycle >= T.done && this.order === null; }
@@ -191,8 +192,7 @@ export class Drill6 {
     // the howitzer: elevation (the quick-loading gear takes it to 7½° to load and back), breech
     const qe = this.qeTarget;
     let e;
-    if (this.fresh && t < T.toFire[0]) e = LOAD_ANGLE;   // (already down at the loading angle)
-    else if (t < T.ql[0] || t >= T.done) e = null;
+    if (t < T.ql[0] || t >= T.done) e = null;
     else if (t < T.toFire[0]) e = qe + (LOAD_ANGLE - qe) * win(T.ql, t);
     else e = LOAD_ANGLE + (qe - LOAD_ANGLE) * win(T.toFire, t);
     if (e === null) {

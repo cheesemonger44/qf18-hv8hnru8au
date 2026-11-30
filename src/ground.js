@@ -75,6 +75,11 @@ if (!MAP.flat) {
     if (MAP.dry) rect(b.x - (GUNS_PER_BATTERY - 1) * GUN_INTERVAL - 16, b.x + 16, b.z + 2, b.z + 58, 14);
     else rect(b.x - (GUNS_PER_BATTERY - 1) * GUN_INTERVAL - 16, b.x + 16, b.z - 22, b.z + 58, 70);
   }
+  // the siege batteries (src/heavies.js): four howitzers `interval` yds apart from x to the left
+  for (const hb of Object.values(MAP.heavies || {})) {
+    const w = 3 * hb.interval * 0.9144;
+    rect(hb.x - w - 22, hb.x + 22, hb.z - 24, hb.z + 26, 60);
+  }
   const V = MAP.village, Hs = MAP.hostile;
   rect(V.x - 250, V.x + 260, V.z - 80, V.z + 60, 160, 0.8);
   rect(Hs.x - 45, Hs.x + 30, Hs.z - 25, Hs.z + 15, 50);

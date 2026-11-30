@@ -113,6 +113,11 @@ const downs = {
   commTrenchesG: [-2300, -1500, -620, 140, 860, 1700, 2450],
   commTrenchesB: [-1900, -1000, -300, 520, 1300, 2100],
   mgX: -380,
+  // Arras, April 1917: siege batteries still had four howitzers (most were made up to six from the middle
+  // of 1917 on); the battery stands behind the crest, as on the farmland (docs/heavy-artillery-notes.md)
+  heavies: {
+    siege6: { id: 'siege6', name: 'Siege battery, R.G.A.', sub: '4 × 6-in 26-cwt howitzers · corps heavy artillery', x: -300, z: 1000, interval: 30, lay: 'battery' },
+  },
   op: { x: 40, note: 'Field glasses ×6, from the observation post on the crest' },   // z found on the crest
   seed: 1917,
   // the sun: early spring in northern France
@@ -187,6 +192,11 @@ const hills = {
   commTrenchesG: [-2300, -1500, -620, 140, 860, 1700, 2450],
   commTrenchesB: [-1900, -1000, -300, 520, 1300, 2100],
   mgX: 380,
+  // Third Gaza: the corps' heavy artillery groups had siege batteries; a 6-in 26-cwt battery here is
+  // ASSUMED, not yet confirmed from an order of battle (docs/heavy-artillery-notes.md)
+  heavies: {
+    siege6: { id: 'siege6', name: 'Siege battery, R.G.A.', sub: '4 × 6-in 26-cwt howitzers · corps heavy artillery', x: -300, z: 1000, interval: 30, lay: 'battery' },
+  },
   // an open front (front.js): Ottoman redoubts on low rises, a mile and more apart, and British outposts
   // every 650 yds or so along the lower slopes (the forward observer is in the one at x = 160)
   open: {

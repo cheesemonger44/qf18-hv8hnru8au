@@ -2025,7 +2025,8 @@ async function main() {
     document.querySelectorAll('[data-hinterval]').forEach((e) => e.classList.toggle('on', +e.dataset.hinterval === state.hInterval));
     document.querySelectorAll('[data-hammo]').forEach((e) => e.classList.toggle('on', e.dataset.hammo === (hbat.ammo || 'he')));
     document.querySelectorAll('[data-hcharge]').forEach((e) => e.classList.toggle('on', e.dataset.hcharge === 'auto' ? hbat.chargeFixed == null : +e.dataset.hcharge === hbat.charge && hbat.chargeFixed != null));
-    $('hv-qe').parentElement.title = `Quadrant elevation for the range with charge ${hbat.charge + 1}${hbat.chargeFixed == null ? ' (the smallest that reaches)' : ''}`;
+    $('hv-qe').parentElement.title = `Quadrant elevation for the range with charge ${hbat.charge + 1}${hbat.chargeFixed == null ? ' (the smallest that reaches)' : ''}`
+      + (Math.abs(hbat.aos || 0) >= 0.05 ? `, with ${hbat.aos > 0 ? '+' : '−'}${Math.abs(hbat.aos).toFixed(1)}° angle of sight` : '');
     const d = HV.drill;
     $('hv-drill').textContent = d.waiting ? `${HV.id}: unloaded, the breech open: an order to fire, and the detachment loads it (about 25 s).` : d.order !== null ? `${HV.id}: “Ready”…` : d.ready ? `${HV.id}: loaded and laid, ready to fire.` : `${HV.id}: loading (${Math.round(d.t)} s since the round).`;
   }

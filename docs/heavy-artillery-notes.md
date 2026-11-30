@@ -252,12 +252,20 @@ From a further search (docs/research-6in-ranges-ammo.md, which lists its sources
 - **The platform** is laid as planks under each wheel, the middle left open for the breech at high elevation. **ASSUMED:** the handbook does not describe a platform.
 - **Shell markings and fuze.** H.E. is yellow with a red band on the head (filled) and a red band round the body (non-lyddite H.E., 1915 rules), with the No. 101 percussion fuze of 1916. The chemical shell (Mk VIII) is grey; its band colour is **ASSUMED** to match the 4.5-in's gas shell.
 
+## Laid between rounds; the other maps (30 Nov 2026)
+
+- **Waiting laid.** A howitzer waiting for orders stands at the elevation it is laid at, its breech open, and follows the range as it is changed (the layers at the elevating handwheel, about 1.2° a second, **ASSUMED**). On the order to fire, the quick-loading gear first takes it down to the 7½° loading angle; it is loaded there and goes back up to the laid elevation to fire. After the round it is loaded again at once and laid, ready for the next order. The handbook describes the quick-loading gear (cradle to the loading position and back without disturbing the laying of the sights); the order of the work is from the 1920 drill.
+- **Angle of sight.** On the downs and in the Judaean hills the targets are well above or below the battery (+177 m at 5,600 yds; −150 m at 5,400 yds). The elevation is the range table's for the distance plus the angle of sight, which for a howitzer's steep, non-rigid trajectory has to include the "complementary angle of sight". Here the two are solved together: the elevation at which the shell, coming down, passes the target's height. Checked: one round at 5,573 yds on the downs (+3.4°) fell 36 yds beyond and 66 m to the right, and one at 5,376 yds in Palestine (−2.8°) fell 23 yds over and 61 m right, both mostly the error in the reported wind.
+- **Chalk downs (Arras, 9 April 1917).** The same siege battery, behind the crest about 1,100 yds behind the field guns. Four howitzers is right for April 1917: siege batteries were brought up from four to six howitzers from about May 1917 on, usually by absorbing a section of a newly arrived battery (70th SB 29 May 1917, 68th SB 6 Aug 1917, 172nd SB 26 Aug 1917; some stayed at four). Sources: Wikipedia battery histories (68th, 70th, 172nd, 301st, 303rd Siege Batteries), drawn from the war diaries; Great War Forum, "RGA siege batteries in early 1918".
+- **Dry hills (Third Gaza, autumn 1917).** **ASSUMED, not confirmed:** that a 6-in 26-cwt siege battery would stand here. The EEF's XX Corps had the 96th, and XXI Corps the 97th, 100th and 102nd Heavy Artillery Groups in October 1917 (Wikipedia, *Structure of the Egyptian Expeditionary Force*), and XXI Corps had 68 medium and heavy guns and howitzers for the bombardment of Gaza (Wikipedia, *Third Battle of Gaza*); a 1918 order of battle lists a "6-inch section" of 300th Siege Battery. No source found yet names 6-in 26-cwt howitzers at Third Gaza or gives the batteries' armament. Lead: Alan Smith, *Allenby's Gunners* (2017), on the guns of XX and XXI Corps before Third Gaza.
+
 ## Still to research or do
 
 - A **1916 or 1918 gun drill** for the 6-in 26-cwt, to check the 1920 drill against.
 - **Range table** for the 6-in 26-cwt (charges 1–3 velocities and ranges).
 - **Cartridge packing and the 1916 cartridge** (was it three sections in 1916?).
 - **Field Artillery Training 1914** (covers heavy artillery): intervals between guns, positions.
+- **EEF heavy artillery at Third Gaza**: which siege batteries had 6-in 26-cwt howitzers (*Allenby's Gunners*; the war diaries).
 - 60-pounder, 8-in and 9.2-in howitzers: handbooks (USHA-1920 has the 9.2-in and 8-in).
 
 ## The detachment and its drill (6-in 26-cwt)

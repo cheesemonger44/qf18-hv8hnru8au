@@ -143,8 +143,15 @@ export function buildHeavies(scene, m, targets) {
     bat.maxYds = B.rangeMax(FULL, 'he');
     // from the range table; then, with "corrections of the moment" on, allowing for the reported wind and
     // the air's temperature and barometer, as the field guns do (src/piece.js, aim)
-    const yaw0 = Math.atan2(-dx, -dz), qe0 = B.yardsToQE(bat.rangeYds, ci, 'he');
+    const yaw0 = Math.atan2(-dx, -dz), qeTab = B.yardsToQE(bat.rangeYds, ci, 'he');
     bat.line0 = yaw0;   // (the line to the target, before any correction)
+    // the angle of sight: the target above or below the battery (the downs, the Judaean hills). The angle
+    // to the target was added to the elevation for the range, with a "complementary" angle for the
+    // trajectory's not being rigid at a howitzer's steep elevations: here the two together, solved so
+    // the descending branch passes through the target's height.
+    const D = Math.hypot(dx, dz), dh = (target.y ?? H(target.x, target.z)) - H(c.x, c.z);
+    bat.aos = Math.abs(dh) < 2 ? 0 : sightAngle(dh, D, ci, qeTab);
+    const qe0 = THREE.MathUtils.clamp(qeTab + bat.aos, 0, 45);
     let qe = qe0, yaw = yaw0;
     const cond = out.ctx && out.ctx.cond;
     if (cond && cond.correct) {
@@ -170,6 +177,29 @@ export function buildHeavies(scene, m, targets) {
       if (now || !out.ctx) set(1);
       else out.ctx.sched.tween(Math.min(8, 2 + Math.abs(dy) * 20 + Math.abs(bat.qe - q0) * 0.15), set, out.ctx.ease.inOut);
     }
+  };
+  // the angle of sight, rigid and complementary together: the elevation for which the shell, coming
+  // down, passes the target's height dh at distance D, less the elevation for the range on the level
+  const sightAngle = (dh, D, ci, qeTab) => {
+    const { mv, k } = HOW6_SPEC.charges[ci], rigid = Math.atan2(dh, D) * 180 / Math.PI;
+    const heightAt = (eDeg) => {
+      const e = eDeg * Math.PI / 180, dt = 0.01;
+      let vy = mv * Math.sin(e), vz = mv * Math.cos(e), y = HOW6_SPEC.muzzleH, z = 0, py = y, pz = 0, t = 0;
+      while (z < D && t < 150) {
+        const v = Math.hypot(vy, vz);
+        vy += (-k * v * vy - 9.81) * dt; vz += (-k * v * vz) * dt;
+        py = y; pz = z; y += vy * dt; z += vz * dt; t += dt;
+        if (vy < 0 && y < dh - 400) break;
+      }
+      return z >= D ? py + (y - py) * (D - pz) / (z - pz) : -1e4;
+    };
+    let e = qeTab + rigid;
+    for (let i = 0; i < 6; i++) {
+      const f = heightAt(e) - dh, f2 = heightAt(e + 0.02) - dh;
+      if (Math.abs(f2 - f) < 1e-6) break;
+      e -= f * 0.02 / (f2 - f);
+    }
+    return Number.isFinite(e) ? e - qeTab : rigid;
   };
   const pools = { he: [], gas: [] };
   const projectile = (kind) => pools[kind].pop() || (() => { const g = new THREE.Group(); const sh = buildShell6(m, kind); g.add(sh); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g; })();
