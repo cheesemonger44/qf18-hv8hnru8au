@@ -293,6 +293,33 @@ export function buildHeavies(scene, m, targets) {
     p.drill.sfx = (kind) => { const a = out.ctx && out.ctx.audio; if (a && a.heavy) a.heavy(kind, p.gun.anchors.breech.getWorldPosition(new THREE.Vector3())); };
   }
   for (const b of out.batteries) out.lay(b, b.target, true);
+  // The aiming posts: two for each howitzer, red and white in 1 ft bands, planted out to the front-left in
+  // line with its No. 7 dial sight, which No. 3 lays on for line. The 1920 drill has the 6-in laid on
+  // aiming posts (with crossheads, a later fitting); where they stood is not given. ASSUMED: about 75° left
+  // of the line of fire, 13 and 26 yds off. The sight's eye is below the top of the 5-ft wheel, so posts
+  // out to the front-left as the field guns have them would be hidden by it; and at this distance they
+  // stand in the gap before the next howitzer, out of its line.
+  const posts = new Map(), pg = [], eye = new THREE.Vector3();
+  for (const p of out.pieces) {
+    p.gun.root.updateMatrixWorld(true);
+    p.gun.anchors.sightEye.getWorldPosition(eye);
+    const h = p.gun.root.rotation.y + 75 * Math.PI / 180;
+    const pair = [12, 24].map((d) => { const x = eye.x - Math.sin(h) * d, z = eye.z - Math.cos(h) * d; return new THREE.Vector3(x, H(x, z), z); });
+    posts.set(p.id, { near: pair[0], far: pair[1] });
+    for (const q of pair) for (let k = 0; k < 6; k++) {
+      const seg = new THREE.CylinderGeometry(0.025, 0.025, 0.305, 6).toNonIndexed().translate(q.x, q.y + 0.15 + k * 0.305, q.z);
+      const c = k % 2 ? new THREE.Color(0.72, 0.7, 0.66) : new THREE.Color(0.5, 0.06, 0.04);
+      const n = seg.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+      seg.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      seg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+      pg.push(seg);
+    }
+  }
+  const pm = new THREE.Mesh(mergeAll(pg), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
+  pm.castShadow = true; pm.matrixAutoUpdate = false;
+  scene.add(pm);
+  out.postsFor = (id) => posts.get(id);
   return out;
 }
 

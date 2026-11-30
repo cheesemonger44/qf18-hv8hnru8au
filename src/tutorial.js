@@ -24,18 +24,21 @@ export const detachmentStep = (who, close) => ({
 
 // Aiming posts: what they are, where they stand and why, and the angle the dial sight reads between them
 // and the gun's line of fire. The plan from above (d.plan) shows the same thing as the sight.
-export const aimingPostsStep = () => ({
+// (o: where the posts stand, for a piece that plants them elsewhere than the field guns: near and far in
+// yards, the angle left of the line of fire, and a note on it)
+export const aimingPostsStep = (o = {}) => ({
   title: 'Aiming posts',
   body: "<p>The gun can't see its target. It is laid for line on two posts, through its dial sight.</p>",
   run: async (d) => {
+    const { near = 25, far = 50, ang = 30, note = '' } = o;
     d.plan(true);
-    await d.say('Two <b>aiming posts</b>, red and white, are planted out from the gun: one about 25 yards off, the other about 50, in line with its dial sight.');
+    await d.say(`Two <b>aiming posts</b>, red and white, are planted out from the gun: one about ${near} yards off, the other about ${far}, in line with its dial sight.${note ? ' ' + note : ''}`);
     d.labels(['sight']);
     await d.cam('posts');
     await d.say('Not straight in front, where they would be in the gun’s blast and smoke. Anywhere the layer can see them will do, because the head of the dial sight turns right round.');
     await d.say('Through the dial sight, turned onto them: the near post hides the far one. The posts are his fixed mark.');
     d.eye('posts');
-    await d.say('The dial reads the angle the sight’s head is turned through: here about <b>30° left</b> of the line the gun points along. The plan, top right, shows it from above.');
+    await d.say(`The dial reads the angle the sight’s head is turned through: here about <b>${ang}° left</b> of the line the gun points along. The plan, top right, shows it from above.`);
     await d.say('That angle ties the gun to the posts. Change the reading, lay the posts back on the cross-hair, and the gun has turned by just as much. That is the next step.');
   },
 });

@@ -18,6 +18,7 @@ import { buildTargets, TARGETS } from './targets.js';
 import { buildRear } from './rear.js';
 import { buildHeavies, heavySites } from './heavies.js';
 import { buildHeavyCrews } from './heavy/crew6.js';
+import { heavySteps6 } from './heavy/tutorial6.js';
 import { buildVillage } from './village.js';
 import { buildEmplacements } from './emplacements.js';
 import { buildCraters } from './craters.js';
@@ -582,7 +583,7 @@ async function main() {
   }
   const refreshLabels = () => {
     if (!tut.open) partLabels.forEach((o) => (o.visible = o.userData.man ? state.people && state.crews : state.labels && !HV));
-    heavyLabels.forEach((o) => (o.visible = state.labels && HV === o.userData.heavyPiece));
+    if (!tut.open) heavyLabels.forEach((o) => (o.visible = state.labels && HV === o.userData.heavyPiece));
     cutLabelObjs.forEach((o) => (o.visible = state.labels && gun.cutaway && !tut.open));
   };
   // a label over each battery and each target (shown by themselves whenever the camera is far off)
@@ -1342,19 +1343,23 @@ async function main() {
   const postAim = new THREE.PerspectiveCamera();   // (a camera looks along its −z)
   scene.add(postAim);
   const _hd = new THREE.Vector3(), _hq = new THREE.Quaternion();
-  const gunHeading = () => { gun.recoil.getWorldQuaternion(_hq); _hd.set(0, 0, -1).applyQuaternion(_hq); return Math.atan2(-_hd.x, -_hd.z); };
+  // the gun being laid: your field gun, or your siege howitzer (its own posts, sight and frame)
+  const layable = () => HV
+    ? { posts: heavies.postsFor(HV.id), eye: HV.gun.anchors.sightEye, root: HV.gun.root, gun: HV.gun, x: HV.gun.root.position.x, z: HV.gun.root.position.z, zero: hbat.yaw, off: null }
+    : { posts: emp.postsFor(P.id), eye: gun.sightEye, root: P.site, gun, x: P.x, z: P.z, zero: 0, off: P.offset };
+  const gunHeading = () => { (HV ? HV.gun : gun).recoil.getWorldQuaternion(_hq); _hd.set(0, 0, -1).applyQuaternion(_hq); return Math.atan2(-_hd.x, -_hd.z); };
   const yawTo = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
   // turn the dial so the sight is on the far post (as the layer does when the posts are planted)
   const aimPosts = () => {
-    const pp = emp.postsFor(P.id); if (!pp) return;
-    P.site.updateMatrixWorld(true);
-    const eye = gun.sightEye.getWorldPosition(new THREE.Vector3());
+    const L = layable(), pp = L.posts; if (!pp) return;
+    L.root.updateMatrixWorld(true);
+    const eye = L.eye.getWorldPosition(new THREE.Vector3());
     dial.r = yawTo(eye, pp.far) - gunHeading();
     dial.pitch = Math.atan2(pp.far.y + 0.9 - eye.y, Math.hypot(pp.far.x - eye.x, pp.far.z - eye.z));
     dial.set = true;
   };
   const sightOnPosts = () => {
-    gun.sightEye.getWorldPosition(postAim.position);
+    layable().eye.getWorldPosition(postAim.position);
     postAim.rotation.set(dial.pitch, gunHeading() + dial.r, 0, 'YXZ');
     postAim.updateMatrixWorld(true);
     return postAim;
@@ -1967,6 +1972,7 @@ async function main() {
       ['travWheel', 'Traversing handwheel', '¼° a turn'],
       ['dial7', 'No. 7 dial sight', 'on the rocking-bar sight, moved by a parallel motion'],
       ['dial1', 'No. 1 dial sight', 'on a pillar on the right'],
+      ['clino', 'Sight clinometer', 'No. 1 sets the angle of sight and elevation on it, and lays its bubble'],
       ['trail', 'Trail', 'two side brackets; open in front of the top plate for the recoiling breech'],
       ['spade', 'Spade', 'buried 13½ in'],
       ['wheel', 'Wheel', '5 ft · 14 oak spokes · 6-in tyre'],
@@ -1976,7 +1982,7 @@ async function main() {
       for (const [k, title, sub] of PARTS) {
         const o = mkLabel('plabel', `${title}<small>${sub}</small>`);
         hp.gun.anchors[k].add(o);
-        o.userData.heavyPiece = hp;
+        o.userData.heavyPiece = hp; o.userData.key = k;
         o.visible = false;
         heavyLabels.push(o);
       }
@@ -1986,9 +1992,13 @@ async function main() {
   const HVIEWS = {
     overview: [[-5.6, 2.7, 6.4], [0, 0.9, 0.7]],
     breech: [[1.6, 1.9, 3.4], [0, 1.15, 0.9]],
+    breechHigh: [[1.5, 3.0, 3.2], [0, 0.95, 0.7]],
     side: [[-8.5, 1.4, 1.2], [0, 0.95, 1.2]],
     front: [[2.4, 1.1, -5.0], [0, 0.95, -0.6]],
     sights: [[-1.5, 1.8, 1.9], [-0.4, 1.4, 0.75]],
+    crew: [[-7.5, 4.2, 9.5], [0, 0.6, 2.2]],
+    rearhigh: [[0.6, 7.5, 13], [0, 0, -9]],
+    posts: [[4.0, 2.8, 8.0], [-13, 0.6, -3.5]],
   };
   const heavyView = (v) => {
     const root = HV.gun.root; root.updateMatrixWorld(true);
@@ -2042,6 +2052,9 @@ async function main() {
     document.body.classList.add('heavy-mode');
     // down the bore, from behind the open breech
     EYES.bore = { eye: () => HV.gun.boreEye, aim: () => HV.gun.recoil, fov: 24, near: 0.004, note: 'Down the bore of the 6-inch, from behind the open breech' };
+    // No. 3's No. 7 dial sight, turned onto the howitzer's aiming posts (the tutorial)
+    EYES.posts = { eye: () => HV.gun.anchors.sightEye, aim: sightOnPosts, fov: 10, near: 1.2, note: 'No. 7 Dial Sight, turned onto the aiming posts', kind: 'sight' };   // (near: past the layer's own head)
+    dial.set = false;
     updateBreechButton();
     if (state.scope === 'brigade') state.scope = 'battery';
     document.title = `6-inch Howitzer · Siege battery No. ${hp.no}`;
@@ -2170,6 +2183,8 @@ async function main() {
   const tut = { open: false, i: 0, tok: 0, live() {} };
   const waitLaid = async (tok) => { await sched.wait(0.25); while (P.laying && tok === tut.tok) await sched.wait(0.1); };
   const fireWithCam = () => { closeTutorial(); state.shellCam = true; $('chk-shellcam').checked = true; state.awaitOwn = true; state.followPending = false; P.cycle(); };
+  // (a siege howitzer: its shell is followed as soon as it leaves, src/heavies.js ctx.hooks.onShell)
+  const fireWithCamHeavy = () => { closeTutorial(); state.shellCam = true; $('chk-shellcam').checked = true; if (HV) HV.wantFire = true; };
   // (the howitzer's steps set the charge)
   tut.live = () => {
     if (plan.on) drawPlan();
@@ -2182,18 +2197,18 @@ async function main() {
   const PS = 3.6, PCX = 150, PCY = 236;   // pixels per metre; where the gun's place is drawn
   const fmtAng = (rad) => { const m = Math.round(Math.abs(rad) * 180 / Math.PI * 60); return `${Math.floor(m / 60)}° ${String(m % 60).padStart(2, '0')}′`; };
   const drawPlan = () => {
-    const pp = emp.postsFor(P.id); if (!pp) return;
-    const svg = $('tut-plan'), o = P.offset || { dx: 0, dz: 0 };
-    const ox = P.x, oz = P.z, k = plan.exag;
+    const L = layable(), pp = L.posts; if (!pp) return;
+    const svg = $('tut-plan'), o = L.off || { dx: 0, dz: 0 };
+    const ox = L.x, oz = L.z, k = plan.exag;
     const at = (x, z) => [PCX + (x - ox) * PS, PCY + (z - oz) * PS];
-    const eye = gun.sightEye.getWorldPosition(new THREE.Vector3());
-    const ex = P.x + (eye.x - P.site.position.x) + o.dx * k, ez = P.z + (eye.z - P.site.position.z) + o.dz * k;
-    const gx = P.x + o.dx * k, gz = P.z + o.dz * k, h = gunHeading(), sy = h + dial.r;
+    const eye = L.eye.getWorldPosition(new THREE.Vector3());
+    const ex = L.x + (eye.x - L.root.position.x) + o.dx * k, ez = L.z + (eye.z - L.root.position.z) + o.dz * k;
+    const gx = L.x + o.dx * k, gz = L.z + o.dz * k, h = gunHeading(), sy = h + dial.r, h0 = h - L.zero;
     const ray = (x, z, yaw, len) => { const [a, b] = at(x, z); return [a, b, a - Math.sin(yaw) * len, b - Math.cos(yaw) * len]; };
     const set = (id, attrs) => { const el = svg.querySelector('#' + id); for (const [n, v] of Object.entries(attrs)) el.setAttribute(n, typeof v === 'number' ? v.toFixed(1) : v); };
     const [x1, y1, x2, y2] = ray(gx, gz, h, 200);
     set('pl-fire', { x1, y1, x2, y2 });
-    const [zx, zy, zx2, zy2] = ray(P.x, P.z, 0, 200);
+    const [zx, zy, zx2, zy2] = ray(L.x, L.z, L.zero, 200);
     set('pl-zero', { x1: zx, y1: zy, x2: zx2, y2: zy2 });
     const [sx1, sy1, sx2, sy2] = ray(ex, ez, sy, 200);
     set('pl-sight', { x1: sx1, y1: sy1, x2: sx2, y2: sy2 });
@@ -2208,11 +2223,12 @@ async function main() {
     set('pl-read', { x: lx - 16, y: ly });
     svg.querySelector('#pl-read').textContent = fmtAng(dial.r);
     svg.querySelector('#pl-dial').textContent = `Dial sight: ${fmtAng(dial.r)} ${dial.r >= 0 ? 'left' : 'right'} of the line of fire`;
-    const on0 = Math.abs(h) < 5 / 60 * Math.PI / 180;   // (within 5 minutes: the model's own small offsets)
-    svg.querySelector('#pl-line').textContent = on0 ? 'Line of fire: on the zero line' : `Line of fire: ${fmtAng(h)} ${h > 0 ? 'left' : 'right'} of the zero line`;
+    const on0 = Math.abs(h0) < 5 / 60 * Math.PI / 180;   // (within 5 minutes: the model's own small offsets)
+    svg.querySelector('#pl-line').textContent = on0 ? 'Line of fire: on the zero line' : `Line of fire: ${fmtAng(h0)} ${h0 > 0 ? 'left' : 'right'} of the zero line`;
     svg.querySelector('#pl-note').textContent = plan.note;
   };
   const showOnlyLabels = (keys) => {
+    heavyLabels.forEach((o) => (o.visible = !!HV && o.userData.heavyPiece === HV && keys.includes(o.userData.key)));
     partLabels.forEach((o) => (o.visible = false));
     cutLabelObjs.forEach((o) => (o.visible = false));
     keys.forEach((k) => labelByKey[k] && (labelByKey[k].visible = true));
@@ -2257,6 +2273,7 @@ async function main() {
     ann.show([]);
     if (tutArc) { tutArc = false; setArc(false); }
     plan.on = false; $('tut-plan').toggleAttribute('hidden', true); dial.set = false;
+    if (heavies) for (const hp of heavies.pieces) hp.drill.holdAt = null;   // (a drill held to show it, let go)
     if (P.offset && (P.offset.dx || P.offset.dz)) P.setOffset(0, 0);
     ammoShow(false); chargeArcs([]); showLamps(false); burstShow(false); showSOS(false);
     if (P.fuzeAdj) { P.fuzeAdj = 0; arc.key = ''; }
@@ -2486,6 +2503,65 @@ async function main() {
         try { for (let i = 0; i < rounds; i++) { await fireOrder(); live(); } } finally { state.scope = was.scope; state.interval = was.interval; }
       },
     };
+    // a siege howitzer: its own views, men, laying and drill (src/heavy/tutorial6.js)
+    if (HV) {
+      const hp = HV, root = hp.gun.root, det = heavyCrew && heavyCrew.dets.find((x) => x.p === hp);
+      let travBusy = false;
+      Object.assign(d, {
+        piece: hp,
+        show() { live(); },   // (no lines are drawn on the howitzer)
+        labels(keys) { live(); heavyLabels.forEach((o) => { o.visible = o.userData.heavyPiece === hp && keys.includes(o.userData.key); }); },
+        async cam(view, secs = 2.2, fov = null) {
+          live();
+          if (EYES[state.camMode]) setCamMode('orbit');
+          const [a, b] = typeof view === 'string' ? heavyView(view) : view.map((v) => root.localToWorld(v.clone()));
+          flyTo(a, b, secs, fov || 42); await wait(secs);
+        },
+        async man(role, secs = 2.0) {
+          live();
+          if (EYES[state.camMode]) setCamMode('orbit');
+          if (!det) return;
+          const m = det.R[role], at = m.cur.root.clone(), ctr = root.position;
+          const f = new THREE.Vector3(-Math.sin(m.cur.yaw), 0, -Math.cos(m.cur.yaw));
+          let best = null, bestS = -Infinity;
+          for (let k = 0; k < 16; k++) {
+            const a = k / 16 * Math.PI * 2, dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), c = at.clone().addScaledVector(dir, 2.8);
+            let sc = dir.dot(f);
+            if (Math.hypot(c.x - ctr.x, c.z - ctr.z) < 2.6) sc -= 3;   // (in the howitzer)
+            for (const o of det.men) if (o !== m && Math.hypot(o.cur.root.x - c.x, o.cur.root.z - c.z) < 0.9) sc -= 2;
+            const mid = at.clone().lerp(c, 0.5); if (Math.hypot(mid.x - ctr.x, mid.z - ctr.z) < 1.6) sc -= 1.5;
+            if (sc > bestS) { bestS = sc; best = c; }
+          }
+          const h = m.kneel ? 0.75 : 1.15;
+          flyTo(best.setY(at.y + h + 0.6), at.clone().setY(at.y + h), secs);
+          await wait(secs);
+        },
+        setRange(yds) { live(); heavies.layRange(hbat, yds); syncPanel(); },
+        setCharge(ci) { live(); hbat.chargeFixed = ci; heavies.lay(hbat, hbat.target); syncPanel(); },
+        rangeMax: () => heavies.bal.rangeMax(hbat.charge ?? 3, 'he'),
+        aos: () => hbat.aos || 0,
+        // a switch on the saddle's traverse, the handwheel turned (about 1° a second, ASSUMED)
+        setDefl(deg) {
+          live();
+          const d0 = hbat.defl || 0, secs = Math.max(0.6, Math.abs(deg - d0));
+          travBusy = true;
+          sched.tween(secs, (k) => { heavies.setDefl(hbat, d0 + (deg - d0) * k); }, ease.inOut).then(() => { travBusy = false; syncPanel(); });
+        },
+        async laid() { await wait(0.25); while (hp.drill.laying || travBusy) await wait(0.1); },
+        // the order to fire: the round goes when it is loaded and laid (and not held: d.to, d.release)
+        async fire() {
+          live();
+          const r0 = hp.drill.round;
+          hp.wantFire = true;
+          await until(() => hp.drill.round !== r0, 90);
+        },
+        // run the drill on to a point in its cycle, and hold it there; let it go on
+        async to(t) { live(); hp.drill.holdAt = t; await until(() => hp.drill.cycle >= t - 1e-3, 40); },
+        release() { live(); hp.drill.holdAt = null; },
+        async shift() { live(); },
+        roles: null,
+      });
+    }
     return d;
   };
   // ---- the ammunition, cut in half (src/ammunition.js): a table beside your gun ----
@@ -2711,7 +2787,7 @@ async function main() {
     if (kind === 'mission') { startMission(); STEPS = fireMissionSteps({ BATTERIES, how: P.type === 'how45' }); }
     else if (kind === 'ammo') STEPS = ammunitionSteps(P.type);
     else if (kind === 'night') STEPS = nightSteps();
-    else STEPS = LAY_STEPS;
+    else STEPS = HV ? heavySteps6({ fireWithCam: fireWithCamHeavy }) : LAY_STEPS;
     tut.open = true;
     document.body.classList.add('touring');
     $('tutorial').hidden = false;
@@ -2757,7 +2833,9 @@ async function main() {
     if (!b) return;
     showStart(false);
     const k = b.dataset.start;
-    if (k === 'lay' || k === 'mission' || k === 'ammo' || k === 'night') openTutorial(k);
+    if (k === 'heavy') { selectAny('S1', { fly: false }); openTutorial('lay'); }
+    else if ((k === 'mission' || k === 'ammo' || k === 'night') && HV) { selectPiece(P.id, { fly: false }); openTutorial(k); }
+    else if (k === 'lay' || k === 'mission' || k === 'ammo' || k === 'night') openTutorial(k);
     else if (k === 'barrage') {
       showPanel('barrage');
       flyTo(...VIEWS.barrage(), 2.4);
@@ -3272,7 +3350,7 @@ async function main() {
   // expose for debugging in the console
   window.__qf = {
     get P() { return P; }, get gun() { return gun; }, get spec() { return spec; },
-    specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, heavyCrew, cond, wind, renderer, composer, bloom, env, audio, perf,
+    specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, heavyCrew, tut, gate, cond, wind, renderer, composer, bloom, env, audio, perf,
     brigade, layout, orders, applyOrders, applyTo, fireOrder, selectPiece, VIEWS, TARGETS, H, MAP,
     barrage, OPS, applySky, crew, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
     setRange, setAOS, setDefl, setCharge, trajectory, table, rangeMax, setArc, arc, setCamMode, flyTo,

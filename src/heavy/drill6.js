@@ -155,12 +155,16 @@ export class Drill6 {
       }
     } else if (this.waiting) {
       if (p.wantFire) this.waiting = false;   // (load: the order stays, and it fires when it is ready)
-    } else if (this.ready && p.wantFire) {
+    } else if (this.ready && p.wantFire && this.holdAt == null) {
       // (if the breech has been opened by hand, it is shut first)
       if (this.manualOpen) { this.manualOpen = false; this.sfx('breechClose'); }
       if (g.breechT < 0.01) { p.wantFire = false; this.order = 0; }
     }
-    else if (this.cycle < T.done) { this.cycle += dt; if (this.cycle >= T.done) this.fresh = false; }
+    else if (this.cycle < T.done) {
+      // (the tutorial may hold the work at a point, to show it: this.holdAt, a time in the cycle)
+      const to = this.holdAt != null && this.cycle < this.holdAt ? Math.min(this.cycle + dt, this.holdAt) : this.holdAt != null ? this.cycle : this.cycle + dt;
+      this.cycle = to; if (this.cycle >= T.done) this.fresh = false;
+    }
     const t = this.cycle;
     // the shell for the next round comes off the stack beside the trail as No. 9 lifts it
     if (t >= T.issue[0] && t < T.done && !this.took) {
