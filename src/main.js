@@ -1945,6 +1945,7 @@ async function main() {
     });
     document.querySelectorAll('[data-hinterval]').forEach((bt) => bt.addEventListener('click', () => { state.hInterval = +bt.dataset.hinterval; syncPanel(); }));
     $('sl-hv-range').addEventListener('input', (e) => { heavies.layRange(hbat, +e.target.value); syncPanel(); });
+    document.querySelectorAll('[data-hammo]').forEach((bt) => bt.addEventListener('click', () => { hbat.ammo = bt.dataset.hammo; caption(`Siege battery: ${hbat.ammo === 'gas' ? 'gas shell' : 'H.E.'}, from the next round loaded`, 2.4); syncPanel(); }));
     document.querySelectorAll('[data-hcharge]').forEach((bt) => bt.addEventListener('click', () => {
       hbat.chargeFixed = bt.dataset.hcharge === 'auto' ? null : +bt.dataset.hcharge;
       heavies.lay(hbat, hbat.target);
@@ -2022,6 +2023,7 @@ async function main() {
     $('hv-note').textContent = b.rangeYds > b.maxYds ? `Out of range: the 6-in howitzer reaches about ${fmt(b.maxYds)} yds with its full charge.`
       : `${t.id ? `Laid on the ${t.name.toLowerCase()}` : 'Laid by range and line'}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} yds inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
     document.querySelectorAll('[data-hinterval]').forEach((e) => e.classList.toggle('on', +e.dataset.hinterval === state.hInterval));
+    document.querySelectorAll('[data-hammo]').forEach((e) => e.classList.toggle('on', e.dataset.hammo === (hbat.ammo || 'he')));
     document.querySelectorAll('[data-hcharge]').forEach((e) => e.classList.toggle('on', e.dataset.hcharge === 'auto' ? hbat.chargeFixed == null : +e.dataset.hcharge === hbat.charge && hbat.chargeFixed != null));
     $('hv-qe').parentElement.title = `Quadrant elevation for the range with charge ${hbat.charge + 1}${hbat.chargeFixed == null ? ' (the smallest that reaches)' : ''}`;
     const d = HV.drill;
@@ -3011,6 +3013,7 @@ async function main() {
         : HV ? HV.gun.root.position : P.site.position;
     const nearMoved = brigade.update(dt, sf, camera.position);
     if (heavies) heavies.update(dt, camera.position);
+    if (HV && HV.gun.cutaway && HV.gun.updateCut) HV.gun.updateCut();   // (the section planes follow the howitzer, which moves on firing)
     if (heavyCrew) heavyCrew.update(dt, clockT, camera);
     crew.update(dt, clockT, camera, sf);
     // grass round your gun is re-laid once a neighbour's trail has been shifted onto a new line

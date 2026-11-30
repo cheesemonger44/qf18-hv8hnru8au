@@ -26,6 +26,11 @@ import * as THREE from 'three';
 import { buildShell6, buildCartridge6 } from './how6.js';
 
 const IN = 0.0254;
+// Where the round lies when loaded, behind the breech face (inches): the breech screw is about 6 in long and
+// its obturator pad and mushroom head stand about 1¾ in proud of it (how6.js), so the chamber (11.53 in,
+// handbook p. 5) runs forward from there; the cartridge (11.25 in) fills it, and the shell is rammed home
+// ahead of it, its driving band in the origin of the rifling: about 19 in in.
+const CART_BASE = 7.75, SHELL_SEAT = 19;
 export const LOAD_ANGLE = 7.5;
 // the windows of the round, from the shot
 export const T = {
@@ -53,7 +58,7 @@ function buildTray(m) {
   g.add(trough);
   // the frame under it, its feet resting on the cradle's side plates
   for (const z of [3 * IN, L - 3 * IN]) {
-    g.add(put(new THREE.Mesh(new THREE.BoxGeometry(15.5 * IN, 0.8 * IN, 1.4 * IN), m.darkSteel), new THREE.Vector3(0, -3.6 * IN, z)));
+    g.add(put(new THREE.Mesh(new THREE.BoxGeometry(15.5 * IN, 2.2 * IN, 1.4 * IN), m.darkSteel), new THREE.Vector3(0, -4.0 * IN, z)));
   }
   // the bearers: tubes across under the frame, with marline grips at each end (one man each side). Their
   // length is ASSUMED (41 in), long enough to be carried by men standing outside the trail's sides.
@@ -157,7 +162,11 @@ export class Drill6 {
     else if (this.cycle < T.done) { this.cycle += dt; if (this.cycle >= T.done) this.fresh = false; }
     const t = this.cycle;
     // the shell for the next round comes off the stack beside the trail as No. 9 lifts it
-    if (t >= T.issue[0] && t < T.done && !this.took) { this.took = true; this.stackFrom = p.takeShell ? p.takeShell() : null; }
+    if (t >= T.issue[0] && t < T.done && !this.took) {
+      this.took = true; this.stackFrom = p.takeShell ? p.takeShell() : null;
+      this.loadedKind = p.bat && p.bat.ammo === 'gas' ? 'gas' : 'he';   // (the nature ordered: this round's, whatever is ordered later)
+      this.shell.userData.setKind(this.loadedKind);
+    }
     const say = (key, role, text, at) => { if (t >= at && !this.said.has(key)) { this.said.add(key); this.say(role, text); } };
     const sound = (key, at) => { if (t >= at && !this.said.has('s:' + key + at)) { this.said.add('s:' + key + at); this.sfx(key); } };
     if (t < T.done) {
@@ -228,7 +237,7 @@ export class Drill6 {
     // (once rammed it stays in the bore, seated, until it is fired: it can be seen down the bore from the
     // muzzle, and in the cutaway)
     sh.visible = !cyc || t >= T.issue[0];
-    if (!cyc) { g.borePoint(-12 * IN, sh.position); g.boreQuat(sh.quaternion); }
+    if (!cyc) { g.borePoint(-SHELL_SEAT * IN, sh.position); g.boreQuat(sh.quaternion); }
     else if (sh.visible) {
       if (t < T.place[1]) {
         // carried (crew6.js sets carryPose while he has it); into the tray at the end
@@ -243,14 +252,14 @@ export class Drill6 {
         } else { sh.position.copy(inTray.p); sh.quaternion.copy(inTray.q); }
       } else if (t < T.push[0]) { const a = this.trayPoint(26 * IN); sh.position.copy(a.p); sh.quaternion.copy(a.q); }
       else {
-        const d = t < T.home[0] ? 26 * IN * (1 - win(T.push, t)) : -12 * IN * win([T.home[0] + 0.3, T.home[1]], t);
+        const d = t < T.home[0] ? 26 * IN * (1 - win(T.push, t)) : -SHELL_SEAT * IN * win([T.home[0] + 0.3, T.home[1]], t);
         g.borePoint(d, sh.position); g.boreQuat(sh.quaternion);
       }
     }
     // ---- the cartridge ----
     const c = this.cart;
     c.visible = !cyc || t >= T.cIssue[0];
-    if (!cyc) { g.borePoint(-0.75 * IN, c.position); g.boreQuat(c.quaternion); }   // (in the chamber, behind the shell)
+    if (!cyc) { g.borePoint(-CART_BASE * IN, c.position); g.boreQuat(c.quaternion); }   // (in the chamber, behind the shell)
     else if (c.visible) {
       if (t < T.cLoad[0] && !this.cartPose) {
         // (in its box, before No. 10 takes it out)
@@ -259,8 +268,7 @@ export class Drill6 {
       else if (t >= T.cLoad[0]) {
         // No. 6 brings it into line behind the open breech, then slides it in along the bore till it lies
         // against the shell's base, the igniter towards the vent and just clear of the mushroom head
-        // (drill, p. 16): its base about ¾ in inside the breech face (ASSUMED), its front against the
-        // shell rammed 12 in in.
+        // (drill, p. 16): its base against the mushroom head, its front against the shell (see CART_BASE).
         const LEN = 11.25 * IN, mid = T.cLoad[0] + (T.cLoad[1] - T.cLoad[0]) * 0.45;
         g.boreQuat(Q2);
         if (t < mid) {
@@ -271,7 +279,7 @@ export class Drill6 {
           c.quaternion.copy(this.cartFrom ? this.cartFrom.q : Q2).slerp(Q2, k);
         } else {
           const k = win([mid, T.cLoad[1]], t);
-          g.borePoint(LEN + 0.3 + (-0.75 * IN - LEN - 0.3) * k, P2);
+          g.borePoint(LEN + 0.3 + (-CART_BASE * IN - LEN - 0.3) * k, P2);
           c.position.copy(P2); c.quaternion.copy(Q2);
         }
       }
@@ -282,7 +290,7 @@ export class Drill6 {
     if (!cyc || t < T.rammerUp[0] || t >= T.rBack[1]) onGround();
     else {
       // head to the shell's base and the stave along the bore, then home with the shell, then back
-      g.borePoint(t < T.home[0] ? 0 : -12 * IN * win([T.home[0] + 0.3, T.home[1]], t), P2); g.boreQuat(Q2);
+      g.borePoint(t < T.home[0] ? 0 : -SHELL_SEAT * IN * win([T.home[0] + 0.3, T.home[1]], t), P2); g.boreQuat(Q2);
       const P0 = this.W(-1.15, 0.05, 0.9), Q0 = g.root.getWorldQuaternion(new THREE.Quaternion());
       const k = t < T.rBack[0] ? win([T.rammerUp[0], T.rammerUp[0] + 1.4], t) : 1 - win(T.rBack, t);
       r.position.copy(P0).lerp(P2, k); r.position.y += Math.sin(Math.PI * k) * 0.25;

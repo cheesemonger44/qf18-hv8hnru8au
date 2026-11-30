@@ -240,6 +240,18 @@ From a further search (docs/research-6in-ranges-ammo.md, which lists its sources
 - **The carriage on firing.** The spade beds itself in over the first rounds (drill), and No. 1 watches it on recoil. No source describes the wheels lifting, so the rocking was cut to a token 0.2°.
 - **The lanyard** is the No. 33 (handbook p. 58, Plate V; drill pp. 10–11): a flexible steel wire rope 6 ft long, a two-pronged steel wedge fork over the striker's cap, and a T-bar toggle. The older No. 35, for the Martini-Metford lock, was 57 in of hemp with a firing peg.
 
+## Model corrections (30 Nov 2026)
+
+- **The cradle's section outline crossed itself.** Its inner contour was drawn from the keel, not the top, so the inside of the U was filled with stray triangles. That is what looked like the barrel clipping through the cradle. Fixed. The recoiling parts were then checked numerically against the cradle at 0°, 7½° and 45° and at no, half and full recoil; nothing intersects except the parts meant to run inside each other (the buffer's piston rod and the recuperator's ram inside the body).
+- **The cradle's rear end** is cut away on a slant from about 53 in behind the trunnions up to the slides at 62.7 in (Plate XV). With it, the cradle clears the ground at 45°. The cradle clamp's lug sits under the full-depth part, 45–51 in behind the trunnions.
+- **The saddle has no rear cross stay.** The handbook (p. 15) has its side pieces joined only at the front, by the curved transom. The stay I had added stood in the path of the cradle and breech at high elevation; removed (user's report).
+- **The breech.** The carrier is hinged on an upright pin 9.3 in right of the bore and 3.4 in ahead of the breech face (Plates II and IV). The lever comes back, the screw turns 1/12 of a turn, then carrier and screw swing 135° to the right. 135° is **ASSUMED** (no angle in the handbook); it clears the loading path by 11 in.
+- **The round in the chamber.** The screw is about 6 in long and its pad and mushroom head stand about 1¾ in proud of it, so the chamber (11.53 in) runs forward from there. The cartridge (11.25 in) fills it, and the shell is rammed home ahead of it, about 19 in in. (The first version had the cartridge just inside the breech face, inside the screw; corrected after the user's report.)
+- **Wheels** rebuilt to the photographs: ⅞-in tyre, felloes 4 in deep and 5½ in wide, oval spokes tapering from about 3⅓ × 2½ in to 2¼ × 1⅔ in, spoke shoes, tyre bolts countersunk in the tread, the nave painted. Sizes read from Plate X are **ASSUMED** within about ¼ in.
+- **The cutaway** sections the barrel in the bore's vertical plane: chamber, bush, rifled bore, and the breech screw with its axial vent, pad and mushroom head. The buffer and recuperator body is shown hollow, with its four cylinders (buffer above, liquid cylinder below, an air cylinder each side), the rod, piston, ram and ram head.
+- **The platform** is laid as planks under each wheel, the middle left open for the breech at high elevation. **ASSUMED:** the handbook does not describe a platform.
+- **Shell markings and fuze.** H.E. is yellow with a red band on the head (filled) and a red band round the body (non-lyddite H.E., 1915 rules), with the No. 101 percussion fuze of 1916. The chemical shell (Mk VIII) is grey; its band colour is **ASSUMED** to match the 4.5-in's gas shell.
+
 ## Still to research or do
 
 - A **1916 or 1918 gun drill** for the 6-in 26-cwt, to check the 1920 drill against.

@@ -171,8 +171,8 @@ export function buildHeavies(scene, m, targets) {
       else out.ctx.sched.tween(Math.min(8, 2 + Math.abs(dy) * 20 + Math.abs(bat.qe - q0) * 0.15), set, out.ctx.ease.inOut);
     }
   };
-  const pool = [];
-  const projectile = () => pool.pop() || (() => { const g = new THREE.Group(); const sh = buildShell6(m); g.add(sh); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g; })();
+  const pools = { he: [], gas: [] };
+  const projectile = (kind) => pools[kind].pop() || (() => { const g = new THREE.Group(); const sh = buildShell6(m, kind); g.add(sh); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g; })();
   // Fire one howitzer: the shell leaves along the bore, with a little scatter, flies through the air of the
   // day and the wind, and bursts on impact; the howitzer recoils and the recuperator runs it back up.
   out.fireOne = (p) => {
@@ -184,19 +184,21 @@ export function buildHeavies(scene, m, targets) {
     const D2R = Math.PI / 180, across = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
     // (scatter: the same order as the 4.5-in's, ASSUMED: no 6-in figures found yet)
     dir.applyAxisAngle(across, gauss() * 0.02 * D2R).applyAxisAngle(new THREE.Vector3(0, 1, 0), gauss() * 0.05 * D2R).normalize();
-    const proj = projectile();
+    const kind = (p.drill && p.drill.loadedKind) || (p.bat.ammo === 'gas' ? 'gas' : 'he');
+    const proj = projectile(kind);
     const s = shells.launch(proj, pos.clone().addScaledVector(dir, 0.5), dir, {
       speed: out.chargeOf(p.bat).mv * (1 + gauss() * 0.0035) * AIR.mvF, k: K6 * AIR.rho,
       onImpact: (pt) => {
-        fx.groundBurst(pt, BURST6);
-        if (craters) craters.add(pt, CRATER6);
-        audio.burst(pt, 'he6');
+        // H.E.: 11 lb of high explosive; the chemical shell's small burster (6 oz 14 dr, handbook p. 61) only
+        // breaks it open and throws out its filling (its crater ASSUMED, as the 4.5-in's)
+        if (kind === 'gas') { fx.gasBurst(pt); if (craters) craters.add(pt, { r: 0.6, d: 0.2 }); audio.burst(pt, 'gas'); }
+        else { fx.groundBurst(pt, BURST6); if (craters) craters.add(pt, CRATER6); audio.burst(pt, 'he6'); }
         hooks.onBurst && hooks.onBurst(pt, s);
       },
-      onDone: () => pool.push(proj),
+      onDone: () => pools[kind].push(proj),
     });
-    s.from = pos.clone(); s.nature = 'he'; s.heavy = true; s.tofEst = p.bat.tof;
-    s.kindLabel = `H.E., 100-lb · siege battery No. ${p.no}`;
+    s.from = pos.clone(); s.nature = kind; s.heavy = true; s.tofEst = p.bat.tof;
+    s.kindLabel = `${kind === 'gas' ? 'Gas shell' : 'H.E.'}, 100-lb · siege battery No. ${p.no}`;
     hooks.onShell && hooks.onShell(s, p);
     fx.muzzleBlast(pos, dir, 1.6);
     audio.gun(pos, 'how6');
@@ -306,10 +308,12 @@ function buildPosition(scene, m, pieces, rand) {
     const hScale = (i) => (i < 2 || i > 14 ? 0.55 : 1);
     const par = strip(path, prof, { mats: [0, 0, 1, 1, 1], lift: 0.005, jitter: 0.1, rand, hScale, uLen: 1.8 });
     geos.push(faceWay(par, prof.length, 2, new THREE.Vector3(0, 1, 0)));
-    // planks under the wheels and baulks under the trail
-    for (let i = 0; i < 8; i++) {
-      const [px, pz] = W((rand() - 0.5) * 0.05, -0.95 + i * 0.27);
-      boxAt(3.4, 0.06, 0.24, px, gy + 0.03, pz, PLANK.clone().multiplyScalar(0.8 + rand() * 0.35), -yaw + (rand() - 0.5) * 0.03);
+    // planks under each wheel, the middle left open: at high elevation the cradle's end and the recoiling
+    // breech come down between the trail's brackets nearly to the ground (ASSUMED: the handbook does not
+    // describe a platform); and baulks under the trail
+    for (let i = 0; i < 8; i++) for (const side of [-1, 1]) {
+      const [px, pz] = W(side * 1.06 + (rand() - 0.5) * 0.04, -0.95 + i * 0.27);
+      boxAt(1.15, 0.06, 0.24, px, gy + 0.03, pz, PLANK.clone().multiplyScalar(0.8 + rand() * 0.35), -yaw + (rand() - 0.5) * 0.03);
     }
     for (const u of [-0.32, 0.32]) {
       const [px, pz] = W(u, 2.6);

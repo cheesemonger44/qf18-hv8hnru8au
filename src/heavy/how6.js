@@ -24,6 +24,8 @@
 //
 // Hierarchy: root → body (axle, wheels, trail, brakes) → trav (saddle, gears, sights; pivots at its front
 //   on the trail) → elev (cradle; turns on the trunnions) → recoil (howitzer, breech, buffer body)
+// The breech carrier turns on its hinge in the recoil group (breechT); gun.setCutaway(on) and
+// gun.updateCut() section the howitzer (see "the cutaway" below); gun.boreEye looks down the bore.
 import * as THREE from 'three';
 import { mesh, latheZ, cylX, cylZ, rivets, buildHandwheel, quadPlate } from '../gun.js';
 import { opticMaterials, buildDialSight, buildBore } from '../optics.js';
@@ -51,7 +53,7 @@ export const SPADE_Z = H6.spadeZ * IN;
 // Shell, B.L., H.E., 6-inch Howitzer, Light, Mk XVI: 100 lb filled and fuzed, 21.03 in long without the
 // fuze, 5.975 in across the body, a 2-calibre-radius head, a copper driving band near the base; fuze
 // No. 106 (instantaneous, with its cap) or No. 101. Base at z = 0, nose to −Z.
-export function buildShell6(m) {
+export function buildShell6(m, kind = 'he') {
   const g = new THREE.Group(), r = 5.975 / 2;
   // body: parallel, tapering a little towards the base; the 2-crh ogive struck from the side opposite
   const pts = [[0, 0], [r - 0.12, 0], [r - 0.06, -0.4], [r, -3.5], [r, -13.2]];
@@ -64,11 +66,24 @@ export function buildShell6(m) {
     pts.push([Math.max(1.05, rr), zz]);
   }
   pts.push([1.0, -L], [0, -L]);
-  mesh(latheZ(pts.map(([a, b]) => [a * IN, b * IN]), 40), m.shellHE, g);
+  const body = mesh(latheZ(pts.map(([a, b]) => [a * IN, b * IN]), 40), m.shellHE, g);
   mesh(cylZ((r + 0.08) * IN, 1.2 * IN, 40), m.copper, g, [0, 0, -1.7 * IN]);           // driving band
-  mesh(cylZ((r + 0.01) * IN, 0.9 * IN, 40), m.redBand, g, [0, 0, -10.5 * IN]);          // red ring: filled
-  // fuze No. 106 with its cap (brass, the 2-in fuze-hole gauge)
-  mesh(latheZ([[1.0, -L], [1.25, -L - 0.3], [1.2, -L - 1.6], [0.85, -L - 2.6], [0.45, -L - 3.1], [0, -L - 3.2]].map(([a, b]) => [a * IN, b * IN]), 28), m.brass, g);
+  // Markings (Treatise on Ammunition, 1915, pp. 236–7): H.E. yellow, a red band on the head when filled,
+  // and a red band round the body for H.E. other than lyddite (amatol, trotyl). The chemical shell
+  // (Mk VIII) grey, with a coloured band for its filling: which filling the 6-in fired in 1916 is not known,
+  // so the band is the same green as the 4.5-in's gas shell here (ASSUMED).
+  const head = mesh(latheZ([[2.92, -13.6], [2.85, -14.6]].map(([a, b]) => [a * IN, b * IN]), 40), m.redBand, g);   // filled
+  const bodyBand = mesh(cylZ((r + 0.01) * IN, 0.9 * IN, 40), m.redBand, g, [0, 0, -8.5 * IN]);
+  const gasBand = mesh(cylZ((r + 0.01) * IN, 1.4 * IN, 40), m.greenBand, g, [0, 0, -8.5 * IN]);
+  // fuze: in 1916 the No. 101 percussion fuze (with its gaine below, inside the shell), a short domed
+  // brass body on the 2-in fuze-hole gauge; the No. 106 came in in 1917 (research notes)
+  mesh(latheZ([[1.0, -L], [1.22, -L - 0.25], [1.2, -L - 1.0], [0.95, -L - 1.55], [0.5, -L - 1.95], [0, -L - 2.0]].map(([a, b]) => [a * IN, b * IN]), 28), m.brass, g);
+  g.userData.setKind = (k) => {
+    g.userData.kind = k;
+    body.material = k === 'gas' ? (m.shellGas || m.shellHE) : m.shellHE;
+    bodyBand.visible = k !== 'gas'; gasBand.visible = k === 'gas'; head.visible = true;
+  };
+  g.userData.setKind(kind);
   return g;
 }
 
@@ -92,49 +107,100 @@ export function buildCartridge6(m) {
 }
 
 // ---------------- the wheel: 1st class "B" No. 12 ----------------
-// Double-spoke: fourteen oak spokes, the back row dished and the front straight; seven ash felloes; a
-// 6-in steel tyre held by fourteen bolts; a manganese-bronze nave of two flanges bolted through between
-// the spokes by fourteen nave bolts, a pipe box, dust cap and linch pin.
+// Double-spoke: fourteen oak spokes, the back row dished and the front straight; seven ash felloes, joined
+// by the tongue of every other spoke passing into the joint as a dowel; the spokes' upper ends in steel
+// spoke shoes riveted to the felloes; a 6-in steel ring tyre held by fourteen bolts, two a felloe,
+// countersunk in the tread and nutted on the bosom; a manganese-bronze nave of two flanges, the back one
+// cast with the pipe box, bolted together by fourteen nave bolts that pass between the spokes' feet and
+// are nutted front and back alternately; an M.B. bearing screwed on the pipe box for the drag washer, the
+// dust cap pinned to it, and a linch pin through the arm (handbook p. 14).
+// Sizes, where the handbook gives none, are read off Plates IX–XI (the right wheel nearly square to the
+// camera in Plate X), scaled from the 60-in diameter (about 22 px to the inch on a 4× render), and marked:
+//   · tyre ⅞ in thick (ASSUMED: "¾–1 in" for a 6-in tyre of the period; it reads a little under an inch),
+//     6 in wide (p. 14), its edges rounded off
+//   · felloe 4 in deep and 5½ in wide (ASSUMED: tyre and felloe together measure 4¾–5 in at the top,
+//     bottom and side of the Plate X wheel); a joint every second spoke
+//   · spokes oval, about 3⅓ × 2½ in at the nave and 2¼ × 1⅔ in at the felloe (ASSUMED, measured across
+//     the horizontal spokes of Plate X); the back row dished 2 in over its length
+//   · nave flanges about 13 in across (Plate X: the front flange, with its bolts on a 10-in circle), the
+//     dust cap about 6 in across and 5 in long with a rounded end (ASSUMED from the same photograph)
+// (wheel coordinates: x outwards along the axle, the tread's centre plane at x = 0)
+const latheX = (pts, segs = 48) => new THREE.LatheGeometry(pts.map(([r, x]) => new THREE.Vector2(r * IN, x * IN)), segs).rotateZ(-Math.PI / 2);
 function buildWheel6(m) {
   const w = new THREE.Group();
-  const R = H6.wheelR * IN, tw = H6.tyreW * IN;
-  // (ringX's lathe, about the X axis: r0..r1, half-width)
-  const ring = (r0, r1, hw, segs = 96) => new THREE.LatheGeometry([
-    new THREE.Vector2(r0, -hw), new THREE.Vector2(r1, -hw), new THREE.Vector2(r1, hw), new THREE.Vector2(r0, hw), new THREE.Vector2(r0, -hw)], segs).rotateZ(Math.PI / 2);
-  mesh(ring(R - 0.75 * IN, R, tw / 2), m.tyre, w);                                       // tyre
-  mesh(ring(R - 4.0 * IN, R - 0.75 * IN, 2.3 * IN), m.wheel, w);                         // felloes (ash)
-  // the seven felloe joints, each dowelled by the tongue of a spoke, and the tyre bolts (two a felloe)
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + 0.22;
-    mesh(new THREE.BoxGeometry(4.7 * IN, 0.12 * IN, 3.2 * IN), m.darkSteel, w, [0, Math.cos(a) * (R - 2.4 * IN), Math.sin(a) * (R - 2.4 * IN)], [a, 0, 0]);
+  const R = H6.wheelR, TT = 0.875, TW = H6.tyreW, FD = 4.0, FW = 5.5;
+  const rT = R - TT, rF = rT - FD;              // the tyre's inside (the felloes' sole) and the felloes' bosom
+  const step = (Math.PI * 2) / 14;
+  const at = (r, a, x = 0) => [x * IN, Math.cos(a) * r * IN, Math.sin(a) * r * IN];   // r along angle a
+  // (profiles are [radius, x], anticlockwise in the (r, x) plane so the faces look out)
+  // tyre: rounded edges on the tread
+  mesh(latheX([[rT, -TW / 2], [R - 0.22, -TW / 2], [R - 0.07, -TW / 2 + 0.06], [R, -TW / 2 + 0.22], [R, TW / 2 - 0.22], [R - 0.07, TW / 2 - 0.06], [R - 0.22, TW / 2], [rT, TW / 2], [rT, -TW / 2]], 84), m.tyre, w);
+  // felloes: ash, the edges of the bosom chamfered; the seven joints show as dark lines across them
+  mesh(latheX([[rF + 0.15, -FW / 2], [rT, -FW / 2], [rT, FW / 2], [rF + 0.15, FW / 2], [rF, FW / 2 - 0.15], [rF, -FW / 2 + 0.15], [rF + 0.15, -FW / 2]], 84), m.wheel, w);
+  for (let k = 0; k < 7; k++) {
+    const a = 2 * k * step;                       // at a dowelling spoke
+    mesh(new THREE.BoxGeometry((FW + 0.03) * IN, (FD - 0.1) * IN, 0.07 * IN), m.darkSteel, w, at(rF + FD / 2 + 0.04, a), [a, 0, 0]);
   }
+  // tyre bolts: two a felloe, between the spokes; the heads countersunk flush in the tread, square nuts and
+  // washers on the bosom
+  for (let j = 0; j < 14; j++) {
+    const a = (j + 0.5) * step;
+    mesh(new THREE.CylinderGeometry(0.42 * IN, 0.42 * IN, 0.05 * IN, 10), m.darkSteel, w, at(R - 0.015, a), [a, 0, 0]);
+    mesh(new THREE.CylinderGeometry(0.75 * IN, 0.75 * IN, 0.12 * IN, 12), m.darkSteel, w, at(rF - 0.06, a), [a, 0, 0]);
+    mesh(new THREE.BoxGeometry(1.05 * IN, 0.55 * IN, 1.05 * IN), m.darkSteel, w, at(rF - 0.39, a), [a, 0, 0]);
+    mesh(new THREE.CylinderGeometry(0.3 * IN, 0.3 * IN, 0.35 * IN, 8), m.darkSteel, w, at(rF - 0.82, a), [a, 0, 0]);
+  }
+  // spokes: oak, oval, tapering from the nave to the felloe; the front row straight, the back row's feet
+  // set 2 in further in so that it is dished; at the felloe both rows enter one line of mortises.
+  // Every spoke's foot lies inside the nave between the flanges.
+  const r0 = 3.4, r1 = rF + 0.7;
+  const spoke = (len) => new THREE.CylinderGeometry(1.13 * IN, 1.68 * IN, len, 14, 1).scale(0.74, 1, 1);
+  const geos = {};
+  const shoeRivets = [];
   for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + 0.11;
-    mesh(cylX(0.35 * IN, 0.4 * IN, 6), m.darkSteel, w, [-2.45 * IN, Math.cos(a) * (R - 3.0 * IN), Math.sin(a) * (R - 3.0 * IN)]);
+    const a = i * step, back = i % 2 === 1;
+    const xT = back ? -0.45 : 0.45, xF = back ? -2.45 : 0.45;
+    const F = V(xF, Math.cos(a) * r0, Math.sin(a) * r0), T = V(xT, Math.cos(a) * r1, Math.sin(a) * r1);
+    const Y = T.clone().sub(F), len = Y.length() * IN; Y.normalize();
+    const Z = V(0, -Math.sin(a), Math.cos(a)), X = new THREE.Vector3().crossVectors(Y, Z);
+    const key = back ? 'b' : 'f';
+    const s = mesh(geos[key] || (geos[key] = spoke(len)), m.wheel, w);
+    s.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+    s.position.copy(F).add(T).multiplyScalar(0.5 * IN);
+    // the spoke shoe: a steel socket round the spoke's top and a plate on the bosom, riveted through the
+    // felloe; at a joint (every second spoke) the plate is longer and spans it, holding the dowel
+    const joint = i % 2 === 0;
+    mesh(new THREE.BoxGeometry((FW - 0.5) * IN, 0.2 * IN, (joint ? 5.2 : 3.6) * IN), m.darkSteel, w, at(rF - 0.1, a), [a, 0, 0]);
+    mesh(new THREE.CylinderGeometry(1.32 * IN, 1.4 * IN, 1.3 * IN, 14).scale(0.78, 1, 1), m.darkSteel, w, at(rF - 0.8, a, xT), [a, 0, 0]);
+    for (const dt of joint ? [-1.9, -0.9, 0.9, 1.9] : [-1.1, 1.1]) {
+      const b = a + dt / rF;
+      for (const sx of [-1, 1]) shoeRivets.push({ p: V(...at(rF + 0.75, b, sx * FW / 2)), n: V(sx, 0, 0) });
+    }
   }
-  // spokes: oak, oval, tapering to the felloe; alternate rows set at the front and back of the nave,
-  // the back row dished outwards
-  const hubR = 6.2 * IN, inner = R - 3.8 * IN, len = inner - hubR;
-  const geo = new THREE.CylinderGeometry(0.8 * IN, 1.35 * IN, len, 10).scale(0.7, 1, 1);
+  rivets(w, m.darkSteel, shoeRivets, 0.24 * IN);
+  // the spokes' feet packed solid between the flanges
+  mesh(latheX([[3.1, -3.65], [6.25, -3.65], [6.25, 1.75], [3.1, 1.75], [3.1, -3.65]], 42), m.wheel, w);
+  // the nave: back flange and pipe box in one casting (inner end into the dust excluder on the axletree),
+  // front flange, the bearing screwed on the pipe box, the drag washer and the dust cap: manganese
+  // bronze, but painted over with the rest of the wheel in service (Plates IX–XI show no bright metal)
+  const nave = m.paint;
+  mesh(latheX([[2.45, -7.4], [3.1, -7.4], [3.35, -7.0], [3.35, -5.35], [6.55, -5.35], [6.8, -5.1], [6.8, -3.95], [6.45, -3.65], [3.15, -3.65], [3.15, 1.75], [3.05, 3.0], [2.45, 3.0], [2.45, -7.4]], 48), nave, w);
+  mesh(latheX([[3.05, 1.75], [6.45, 1.75], [6.45, 2.65], [6.1, 2.95], [4.0, 2.95], [3.6, 3.3], [3.05, 3.3], [3.05, 1.75]], 48), nave, w);
+  mesh(latheX([[2.95, 3.3], [3.4, 3.3], [3.4, 4.9], [2.95, 4.9], [2.95, 3.3]], 32), nave, w);          // bearing
+  mesh(latheX([[2.3, 4.9], [3.7, 4.9], [3.7, 5.3], [2.3, 5.3], [2.3, 4.9]], 32), m.darkSteel, w);          // drag washer
+  mesh(latheX([[0, 5.3], [3.05, 5.3], [3.05, 5.85], [2.85, 6.1], [2.75, 8.2], [2.5, 9.3], [2.0, 10.0], [1.2, 10.4], [0, 10.5]], 32), nave, w);   // dust cap
+  for (const s of [-1, 1]) mesh(cylX(0.22 * IN, 0.4 * IN, 8), m.darkSteel, w, [5.6 * IN, s * 3.05 * IN, 0]);   // its two pins
+  // nave bolts: between the spokes' feet, nutted front and back alternately, round heads the other end
   for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2, back = i % 2 === 1;
-    const s = mesh(geo, m.wheel, w);
-    const mid = hubR + len / 2;
-    s.position.set(back ? -1.4 * IN : 1.0 * IN, Math.cos(a) * mid, Math.sin(a) * mid);
-    s.rotation.set(a, 0, back ? 0.085 : 0.0);
+    const a = (i + 0.5) * step, front = i % 2 === 0;
+    mesh(cylX(0.32 * IN, 9.0 * IN, 8), m.darkSteel, w, at(5.0, a, -1.2));
+    mesh(cylX(0.62 * IN, 0.55 * IN, 6), m.darkSteel, w, at(5.0, a, front ? 3.22 : -5.62));                   // nut
+    mesh(cylX(0.58 * IN, 0.38 * IN, 12), m.darkSteel, w, at(5.0, a, front ? -5.53 : 3.14));                  // head
   }
-  // nave: two bronze flanges with the pipe box, fourteen nave bolts nutted front and back alternately
-  mesh(cylX(6.4 * IN, 1.1 * IN, 40), m.bronze, w, [2.1 * IN, 0, 0]);
-  mesh(cylX(6.4 * IN, 1.1 * IN, 40), m.bronze, w, [-2.6 * IN, 0, 0]);
-  mesh(latheZ([[0.0, 6.5], [2.0, 6.5], [2.6, 5.0], [3.1, 3.0], [3.6, 0.5], [3.9, -2], [3.6, -4.5], [2.5, -5.2], [0, -5.2]].map(([a, b]) => [a * IN, b * IN]), 32).rotateY(Math.PI / 2), m.bronze, w);
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + Math.PI / 14;
-    mesh(cylX(0.32 * IN, 5.4 * IN, 6), m.darkSteel, w, [-0.25 * IN, Math.cos(a) * 5.4 * IN, Math.sin(a) * 5.4 * IN]);
-    mesh(new THREE.CylinderGeometry(0.55 * IN, 0.55 * IN, 0.4 * IN, 6).rotateZ(Math.PI / 2), m.darkSteel, w, [(i % 2 ? 2.8 : -3.3) * IN, Math.cos(a) * 5.4 * IN, Math.sin(a) * 5.4 * IN]);
-  }
-  // dust cap and linch pin on the outer end of the axle arm
-  mesh(cylX(2.2 * IN, 1.6 * IN, 24), m.bronze, w, [7.2 * IN, 0, 0]);
-  mesh(cylX(1.2 * IN, 0.6 * IN, 6), m.steel, w, [8.2 * IN, 0, 0]);
+  // the linch pin through the arm's end, behind the dust cap's pins, its ring hanging below
+  mesh(new THREE.CylinderGeometry(0.28 * IN, 0.28 * IN, 7.4 * IN, 8), m.steel, w, [7.0 * IN, -0.3 * IN, 0]);
+  mesh(new THREE.CylinderGeometry(0.5 * IN, 0.5 * IN, 0.35 * IN, 10), m.steel, w, [7.0 * IN, 3.55 * IN, 0]);
+  mesh(new THREE.TorusGeometry(0.85 * IN, 0.16 * IN, 6, 16).rotateY(Math.PI / 2), m.steel, w, [7.0 * IN, -4.85 * IN, 0]);
   return w;
 }
 
@@ -196,7 +262,8 @@ export function buildHow6(m) {
     const crank = mesh(new THREE.BoxGeometry(3.2 * IN, 12.5 * IN, 4.0 * IN), m.paint, body, [s * 17.6 * IN, 25 * IN, 0], [0, 0, s * 0.12]);
     crank.castShadow = true;
     mesh(cylX(2.3 * IN, (half - 19) * IN, 20), m.steel, body, [s * (19 + (half - 19) / 2) * IN, A * IN, 0]);   // the arm
-    mesh(cylX(3.2 * IN, 3.0 * IN, 20), m.paint, body, [s * 21 * IN, A * IN, 0]);                          // shoulder, dust excluder
+    mesh(cylX(3.2 * IN, 3.0 * IN, 20), m.paint, body, [s * 21 * IN, A * IN, 0]);                          // shoulder
+    mesh(cylX(3.6 * IN, 1.3 * IN, 24), m.paint, body, [s * (half - 7.95) * IN, A * IN, 0]);              // dust excluder, round the pipe box's inner end
     const w = buildWheel6(m);
     w.position.set(s * half * IN, A * IN, 0);
     if (s < 0) w.scale.x = -1;
@@ -334,10 +401,11 @@ export function buildHow6(m) {
     // the clip at the rear that runs on the trail's clip (the saddle's rear end slides across it)
     mesh(new THREE.BoxGeometry(3.4 * IN, 2.2 * IN, 5 * IN), m.darkSteel, travIn, [s * 12.6 * IN, 27.4 * IN, 31 * IN]);
   }
-  // curved front transom with the traversing pivot, and a cross stay at the rear
+  // the curved front transom, with the traversing pivot: the side pieces are joined only at their front
+  // ends (p. 15), so the space between them behind is open, for the cradle and the recoiling breech to
+  // swing down into at high elevation
   mesh(new THREE.CylinderGeometry(12.4 * IN, 12.4 * IN, 7 * IN, 24, 1, true, -Math.PI / 2.3, Math.PI / 1.15).rotateY(Math.PI), m.paintDS || m.paint, travIn, [0, 28 * IN, -16 * IN]);
   mesh(cylZ(2.2 * IN, 3 * IN, 16).rotateX(Math.PI / 2), m.darkSteel, travIn, [0, 27.5 * IN, -21 * IN]);
-  mesh(new THREE.BoxGeometry(23.2 * IN, 2.5 * IN, 3 * IN), m.paint, travIn, [0, 29 * IN, 30 * IN]);
   // the traversing scale on the trail's left bracket, read by a pointer on the saddle
   mesh(new THREE.BoxGeometry(0.3 * IN, 1.6 * IN, 6 * IN), m.brass, body, [-16.6 * IN, 27.2 * IN, 33 * IN]);
 
@@ -373,14 +441,19 @@ export function buildHow6(m) {
   const elev = new THREE.Group();
   elev.position.set(0, T.y * IN, T.z * IN);
   travIn.add(elev);
+  // (the cradle's paint is this build's own, so that the cutaway can make it see-through)
+  const cradleMat = m.paint.clone();
   // (cradle coordinates: z from the trunnions, y from the trunnion axis; it runs from 43 in ahead of the
   // trunnions to 62 in behind (Plate XV: 62.7 in from the trunnions to its rear end), its sides from just
   // under the howitzer down about 13 in.) In section it is not a box but a deep U that narrows to a rounded
   // keel, the buffer cylinder high in it and the recuperator's liquid cylinder low (Plate XXI, Fig. 1;
   // the end of the cradle with its cap off); the guideways run along the tops of its sides.
-  const cz0 = -43, cz1 = 62, cy0 = -13.2, cy1 = -1.5, cw = 7.8;
+  const cz0 = -43, cz1 = 62, cy0 = -13.2, cw = 7.8;
   const OUT = [[8.3, -1.2], [8.3, -2.4], [7.8, -2.7], [7.8, -6.0], [7.2, -8.0], [6.0, -10.0], [4.5, -11.8], [2.6, -12.9], [0, -13.3]];
   const INN = [[7.0, -1.2], [7.0, -2.6], [7.2, -2.9], [7.2, -6.0], [6.6, -7.9], [5.5, -9.6], [4.1, -11.2], [2.3, -12.3], [0, -12.7]];
+  // the buffer's and the recuperator's liquid cylinder's axes, below the trunnions (Plate XV, 1/8.5: the
+  // upper bore's centre about 5.4 in down, the lower's about 9.6 in, each about 4 in across)
+  const BUF = -5.4, LIQ = -9.6;
   const section = (pts, closed) => {
     const sh = new THREE.Shape();
     const L = pts.map(([x, y]) => [-x, y]), R = [...pts].reverse().map(([x, y]) => [x, y]);
@@ -388,67 +461,93 @@ export function buildHow6(m) {
     sh.moveTo(outer[0][0] * IN, outer[0][1] * IN);
     for (const [x, y] of outer.slice(1)) sh.lineTo(x * IN, y * IN);
     if (!closed) {
-      const IL = INN.map(([x, y]) => [-x, y]), IR = [...INN].reverse();
-      const inner = [...IR, ...IL.slice(1)];     // back up the inside, right to left
+      // then the inside: down the right-hand side from its top to the keel and up the left-hand side,
+      // so the outline is one simple U (an earlier order crossed itself and filled the U with triangles)
+      const inner = [...INN, ...[...INN].reverse().slice(1).map(([x, y]) => [-x, y])];
       for (const [x, y] of inner) sh.lineTo(x * IN, y * IN);
     }
     sh.closePath();
     return sh;
   };
   const along = (shape, z0, z1, bevel = 0.15) => new THREE.ExtrudeGeometry(shape, { depth: (z1 - z0) * IN, bevelEnabled: bevel > 0, bevelThickness: bevel * IN, bevelSize: bevel * IN, bevelSegments: 1, curveSegments: 4 }).translate(0, 0, z0 * IN);
-  mesh(along(section(OUT, false), cz0, cz1), m.paint, elev);
-  // Behind the breech the cradle runs on as an open trough, its two side plates' tops the "cradle slides" on
-  // which the loading tray's frame rests, each ending in a small upturned stop (Plates IX and X), with a lug
-  // beneath for the cradle clamp's pins (p. 16). (There is no top plate: the howitzer recoils into it.)
-  for (const s of [-1, 1]) {
-    mesh(new THREE.BoxGeometry(1.6 * IN, 0.9 * IN, (cz1 - 34) * IN), m.paint, elev, [s * 7.6 * IN, -1.0 * IN, (34 + cz1) / 2 * IN]);
-    mesh(new THREE.BoxGeometry(1.6 * IN, 2.2 * IN, 1.4 * IN), m.paint, elev, [s * 7.6 * IN, -0.4 * IN, (cz1 - 0.7) * IN]);
+  // full depth to about 53 in behind the trunnions; there the rear end is cut away on a slant up to the
+  // slides at 62.7 in (Plate XV, 1/8.5: the slant about 9½ in long), which keeps the cradle clear of the
+  // ground at high elevation
+  mesh(along(section(OUT, false), cz0, 53.2), cradleMat, elev);
+  {
+    const g = new THREE.ExtrudeGeometry(section(OUT, false), { depth: (cz1 - 53.2) * IN, steps: 10, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, 53.2 * IN);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const zIn = pos.getZ(i) / IN, k = Math.min(1, Math.max(0, (zIn - 53.2) / (cz1 - 53.2)));
+      const floor = (-13.3 + (13.3 - 2.2) * k) * IN;
+      if (pos.getY(i) < floor) pos.setY(i, floor);
+    }
+    g.computeVertexNormals();
+    mesh(g, cradleMat, elev);
   }
-  mesh(new THREE.BoxGeometry(5 * IN, 2.2 * IN, 6 * IN), m.paint, elev, [0, -14.2 * IN, (cz1 - 6) * IN]);
+  // The guideways: a steel strip along the top of each side, on which the howitzer's guides slide (bright
+  // where worn). Behind the breech the cradle runs on as an open trough (no top plate: the howitzer recoils
+  // into it), the side plates' tops carrying the strips on as the "cradle slides" on which the loading
+  // tray's frame rests, each with a small upturned stop at its end (Plates IX and X), and a lug beneath for
+  // the cradle clamp's pins (p. 16). All of it lies clear of the recoiling breech ring (17.4 in across, its
+  // axis 4.3 in above the trunnions: 7.05 in from the centre line at the strips' top) and of the hinge lug
+  // under the carrier on the ring's right.
   for (const s of [-1, 1]) {
-    // the top guideways the howitzer's guides slide in, bright where they are worn
-    mesh(new THREE.BoxGeometry(0.25 * IN, 0.3 * IN, (cz1 - cz0 - 4) * IN), m.steel, elev, [s * 7.6 * IN, -1.0 * IN, (cz0 + cz1) / 2 * IN]);
+    mesh(new THREE.BoxGeometry(0.7 * IN, 0.25 * IN, (cz1 - cz0 - 1) * IN), m.steel, elev, [s * 7.6 * IN, -0.925 * IN, (cz0 + cz1) / 2 * IN]);
+    mesh(new THREE.BoxGeometry(0.5 * IN, 0.25 * IN, (cz1 - 34) * IN), cradleMat, elev, [s * 8.2 * IN, -0.925 * IN, (34 + cz1) / 2 * IN]);
+    mesh(new THREE.BoxGeometry(0.5 * IN, 0.38 * IN, 1.4 * IN), cradleMat, elev, [s * 8.2 * IN, -0.61 * IN, (cz1 - 0.7) * IN]);   // stop
+  }
+  mesh(new THREE.BoxGeometry(5 * IN, 1.8 * IN, 6 * IN), cradleMat, elev, [0, -14.0 * IN, 48 * IN]);   // (the clamp lug, 45–51 in behind the trunnions: Plate XV)
+  for (const s of [-1, 1]) {
     // a recessed panel along the side and rows of rivets (Plate XI)
-    mesh(new THREE.BoxGeometry(0.2 * IN, 3.2 * IN, 30 * IN), m.paint, elev, [s * 7.92 * IN, -4.3 * IN, -18 * IN]);
+    mesh(new THREE.BoxGeometry(0.2 * IN, 3.2 * IN, 30 * IN), cradleMat, elev, [s * 7.92 * IN, -4.3 * IN, -18 * IN]);
     const rv = [];
-    for (let z = cz0 + 3; z < cz1 - 1; z += 3.5) rv.push({ p: v(s * 7.85, -2.0, z), n: V(s, 0, 0) }, { p: v(s * 7.4, -7.6, z), n: V(s, -0.3, 0).normalize() });
-    rivets(elev, m.paint, rv, 0.28 * IN);
+    for (let z = cz0 + 3; z < cz1 - 1; z += 3.5) rv.push({ p: v(s * 8.33, -2.0, z), n: V(s, 0, 0) }, { p: v(s * 7.4, -7.6, z), n: V(s, -0.3, 0).normalize() });
+    rivets(elev, cradleMat, rv, 0.28 * IN);
     // the trunnion and its roller bearing cap
-    mesh(cylX(2.6 * IN, 4.4 * IN, 20), m.paint, elev, [s * (cw + 2.2) * IN, 0, 0]);
+    mesh(cylX(2.6 * IN, 4.0 * IN, 20), cradleMat, elev, [s * (cw + 2.4) * IN, 0, 0]);
     mesh(cylX(3.2 * IN, 0.8 * IN, 20), m.darkSteel, elev, [s * (cw + 4.4) * IN, 0, 0]);
   }
-  // the front cap, closing the cradle to the same section: the buffer's piston rod and the recuperator's
-  // ram are fixed to it, with a door for charging the recuperator; the gravity tank in front on the left
-  // (Plate VIII "E"); a ring beneath for the rear draught link (Plate VII)
-  mesh(along(section(OUT.map(([x, y]) => [x + 0.5, y - 0.4]), true), cz0 - 9, cz0, 0.4), m.paint, elev);
-  mesh(new THREE.BoxGeometry(6 * IN, 5 * IN, 0.6 * IN), m.paint, elev, [0, -7.6 * IN, (cz0 - 9.6) * IN]);
+  // the front cap, closing the cradle to the same section (its top kept below the muzzle, which overhangs
+  // it): the buffer's piston rod and the recuperator's ram are fixed to it, with a door for charging the
+  // recuperator; the gravity tank in front on the left (Plate VIII "E"); a ring beneath for the rear
+  // draught link (Plate VII)
+  const CAP = [[8.8, -2.2], [8.3, -2.9], ...OUT.slice(3).map(([x, y]) => [x + 0.5, y - 0.4])];
+  mesh(along(section(CAP, true), cz0 - 9, cz0 - 0.5, 0.4), cradleMat, elev);   // (its rear face clear of the guide ring at run-out)
+  mesh(new THREE.BoxGeometry(6 * IN, 5 * IN, 0.6 * IN), cradleMat, elev, [0, -7.6 * IN, (cz0 - 9.6) * IN]);
   for (const [x, y] of [[-2.4, -5.6], [2.4, -5.6], [-2.4, -9.6], [2.4, -9.6]]) mesh(cylZ(0.5 * IN, 0.5 * IN, 6), m.darkSteel, elev, [x * IN, y * IN, (cz0 - 10) * IN]);
-  for (const [x, y, r] of [[0, -3.4, 1.6], [0, -11.0, 1.4]]) mesh(cylZ(r * IN, 1.4 * IN, 6), m.darkSteel, elev, [x * IN, y * IN, (cz0 - 9.8) * IN]);   // nuts, piston rod and ram
+  for (const [x, y, r] of [[0, BUF, 1.6], [0, LIQ, 1.4]]) mesh(cylZ(r * IN, 1.4 * IN, 6), m.darkSteel, elev, [x * IN, y * IN, (cz0 - 9.8) * IN]);   // nuts, piston rod and ram
   mesh(new THREE.TorusGeometry(1.5 * IN, 0.5 * IN, 8, 16).rotateY(Math.PI / 2), m.darkSteel, elev, [0, -15.0 * IN, (cz0 - 5) * IN]);
-  mesh(new THREE.BoxGeometry(2.6 * IN, 2.4 * IN, 4 * IN), m.paint, elev, [0, -13.8 * IN, (cz0 - 5) * IN]);
-  mesh(cylZ(3.0 * IN, 7 * IN, 20).rotateX(Math.PI / 2), m.paint, elev, [-(cw + 3.4) * IN, -4.5 * IN, (cz0 - 3) * IN]);
-  mesh(cylZ(0.9 * IN, 3 * IN, 12), m.paint, elev, [-(cw + 1.4) * IN, -4.5 * IN, (cz0 - 3) * IN]);
-  // the piston rod and the ram, fixed to the cap: inside the body, seen only as the howitzer recoils
-  mesh(cylZ(1.1 * IN, 58 * IN, 14), m.steel, elev, [0, -3.6 * IN, (cz0 + 29) * IN]);
-  mesh(cylZ(1.7 * IN, 58 * IN, 16), m.steel, elev, [0, -9.6 * IN, (cz0 + 29) * IN]);
-  // the leather buffer pad at the front, on which the howitzer runs up
-  mesh(new THREE.BoxGeometry(8 * IN, 2 * IN, 2 * IN), m.leather, elev, [0, (cy1 - 0.5) * IN, (cz0 + 1.5) * IN]);
+  mesh(new THREE.BoxGeometry(2.6 * IN, 2.4 * IN, 4 * IN), cradleMat, elev, [0, -13.8 * IN, (cz0 - 5) * IN]);
+  mesh(cylZ(3.0 * IN, 7 * IN, 20).rotateX(Math.PI / 2), cradleMat, elev, [-(cw + 3.4) * IN, -4.5 * IN, (cz0 - 3) * IN]);
+  mesh(cylZ(0.9 * IN, 3 * IN, 12), cradleMat, elev, [-(cw + 1.4) * IN, -4.5 * IN, (cz0 - 3) * IN]);
+  // the piston rod and the ram, fixed to the cap, run back inside the body's buffer and liquid cylinders to
+  // the piston (Plate XV "D", about 15 in behind the trunnions) and the ram head ("W", 22–26 in): seen only in
+  // front of the body as the howitzer recoils, and in the cutaway. At full recoil (54 in) both are still
+  // inside the body.
+  mesh(cylZ(0.9 * IN, (15 - cz0) * IN, 14), m.steel, elev, [0, BUF * IN, (cz0 + 15) / 2 * IN]);
+  mesh(cylZ(1.68 * IN, 2.2 * IN, 24), m.steel, elev, [0, BUF * IN, 15 * IN], null, { cast: false });             // piston
+  mesh(cylZ(1.45 * IN, (22 - cz0) * IN, 16), m.steel, elev, [0, LIQ * IN, (cz0 + 22) / 2 * IN]);
+  mesh(cylZ(1.92 * IN, 4 * IN, 24), m.steel, elev, [0, LIQ * IN, 24 * IN], null, { cast: false });                // ram head
+  // leather buffer pads at the front of the guideways, against which the howitzer's guides run up
+  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(1.3 * IN, 1.2 * IN, 0.7 * IN), m.leather, elev, [s * 7.2 * IN, -0.2 * IN, (cz0 - 0.2) * IN]);
   // depression stop: a wood block bolted under the front of the cradle
   mesh(new THREE.BoxGeometry(5 * IN, 4.2 * IN, 6 * IN), m.wheel, elev, [0, (cy0 - 2.0) * IN, (cz0 + 8) * IN]);
   // recoil scale on the left, in degrees of elevation (read by a pointer on the howitzer's guide ring)
   mesh(new THREE.BoxGeometry(0.2 * IN, 1.4 * IN, 28 * IN), m.brass, elev, [-(cw + 0.42) * IN, -2.6 * IN, -20 * IN]);
-  // quick-loading gear on the right: the long hand lever along the cradle, its plunger and cross spindle
+  // quick-loading gear on the right: the long hand lever along the cradle, its plunger and the cross
+  // spindle (under the keel, clear of the recoiling body)
   {
     const p0 = v(cw + 1.2, -5.5, -26), p1 = v(cw + 1.6, -3.5, 40);
-    const lever = mesh(new THREE.BoxGeometry(0.7 * IN, 1.5 * IN, p0.distanceTo(p1)), m.paint, elev);
+    const lever = mesh(new THREE.BoxGeometry(0.7 * IN, 1.5 * IN, p0.distanceTo(p1)), cradleMat, elev);
     lever.position.copy(p0).add(p1).multiplyScalar(0.5);
     lever.quaternion.setFromUnitVectors(V(0, 0, 1), p1.clone().sub(p0).normalize());
-    mesh(new THREE.BoxGeometry(1.2 * IN, 3 * IN, 1.4 * IN), m.paint, elev, [(cw + 2.2) * IN, -4.6 * IN, 43 * IN]);   // handle
-    mesh(cylX(1.1 * IN, 3.2 * IN, 10), m.paint, elev, [(cw + 1.4) * IN, -7 * IN, -24 * IN]);
-    mesh(cylX(0.8 * IN, 9.5 * IN, 10), m.steel, elev, [0, -11.6 * IN, -16 * IN]);
+    mesh(new THREE.BoxGeometry(1.2 * IN, 3 * IN, 1.4 * IN), cradleMat, elev, [(cw + 2.2) * IN, -4.6 * IN, 43 * IN]);   // handle
+    mesh(cylX(1.1 * IN, 3.2 * IN, 10), cradleMat, elev, [(cw + 1.4) * IN, -7 * IN, -24 * IN]);
+    mesh(cylX(0.8 * IN, 9.5 * IN, 10), m.steel, elev, [0, -14.4 * IN, -16 * IN]);
     // the cut-off gear's rod and bracket on the right (Plate VIII "D")
     mesh(new THREE.BoxGeometry(0.8 * IN, 0.8 * IN, 30 * IN), m.steel, elev, [(cw + 0.6) * IN, -5.2 * IN, -22 * IN]);
-    mesh(new THREE.BoxGeometry(2 * IN, 3 * IN, 4 * IN), m.paint, elev, [(cw + 1.0) * IN, -5.2 * IN, -8 * IN]);
+    mesh(new THREE.BoxGeometry(2 * IN, 3 * IN, 4 * IN), cradleMat, elev, [(cw + 1.0) * IN, -5.2 * IN, -8 * IN]);
   }
   // the elevating arc on the left: a toothed quadrant round the trunnion, locked to the cradle by the
   // quick-loading gear's firing plunger, with the link for the sights' parallel motion
@@ -459,7 +558,7 @@ export function buildHow6(m) {
     arc.lineTo(0, 0);
     const g = new THREE.ExtrudeGeometry(arc, { depth: 1.0 * IN, bevelEnabled: false });
     g.applyMatrix4(new THREE.Matrix4().set(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1));   // shape x → world z
-    mesh(g, m.paint, elev, [-(cw + 5.2) * IN, 0, 0]);
+    mesh(g, cradleMat, elev, [-(cw + 5.2) * IN, 0, 0]);
     mesh(new THREE.TorusGeometry(15.5 * IN, 0.45 * IN, 4, 30, 1.15).rotateY(Math.PI / 2).rotateX(-Math.PI / 2 + 0.35), m.darkSteel, elev, [-(cw + 4.7) * IN, 0, 0]);
   }
 
@@ -468,106 +567,223 @@ export function buildHow6(m) {
   elev.add(recoil);
   const zM = H6.muzzleZ - T.z, zB = zM + H6.length;      // muzzle and breech face, from the trunnions
   const by = H6.bore;
+  const SCREW = 6;                                  // the breech screw's length (inches, ASSUMED from Plates II–IV)
+  // the breech's hinge (Plates II and IV, read against the 17.4-in ring and the screw): the carrier's hinge
+  // pin stands 9.3 in to the right of the bore's axis and 3.4 in ahead of the breech face
+  const HX = 9.3, HZ = -3.4;
+
+  // ---- the cutaway ----
+  // gun.setCutaway(on) sections the howitzer along the bore's vertical plane, as the field howitzer's
+  // cutaway does (src/howitzer.js): within a slab round the barrel (0 < x < 12 in, from 2 in ahead of the
+  // muzzle to 2 in behind the breech face, from 9½ in above the bore down to below the buffer body's keel)
+  // its right half is taken away, so nothing else in the scene is cut. That shows the bore and its
+  // rifling, the chamber, the breech bush, the breech ring and its lug, and the buffer and recuperator body
+  // with its four cylinders (the buffer above, the recuperator's liquid cylinder below, an air cylinder
+  // either side; Plate XV), the piston rod and ram inside them. The breech screw, its pad and mushroom
+  // head and the carrier's boss and lock are cut by the plane through the screw's own axis, which turns
+  // with the carrier, so the screw shows in section shut or open (the carrier's right half, its knuckle
+  // and the lever go with the cut, as do the hinge lugs). Flat section faces are drawn on the cut so the
+  // steel and bronze read solid round the chamber, bore, vent and lock; the body is left hollow to show
+  // its cylinders. The cradle turns see-through.
+  // The planes are kept in the recoil group's and the carrier's frames (cutLocalR, cutLocalC) and carried
+  // into the world by gun.updateCut(): gun.update() calls it while the cutaway is on; call it every frame
+  // if the gun is moved by other means (its root placed, the carriage jumping on firing).
+  const cutLocalR = [
+    new THREE.Plane(V(-1, 0, 0), 0),                          // x > 0 …
+    new THREE.Plane(V(1, 0, 0), -12.0 * IN),                  // … x < 12 in (the ring and its hinge lugs)
+    new THREE.Plane(V(0, 1, 0), -(by + 9.5) * IN),            // below 9½ in over the bore
+    new THREE.Plane(V(0, -1, 0), -13.5 * IN),                 // above the buffer body's keel
+    new THREE.Plane(V(0, 0, -1), (zM - 2) * IN),              // behind the muzzle
+    new THREE.Plane(V(0, 0, 1), -(zB + 2) * IN),              // ahead of the breech face
+  ];
+  const cutLocalC = [                                         // (carrier frame: the screw's axis at x = −HX)
+    new THREE.Plane(V(-1, 0, 0), -HX * IN),                   // right of the screw's axis …
+    new THREE.Plane(V(1, 0, 0), -3.5 * IN),                   // … to beyond the lever (the whole right half)
+  ];
+  const cutPlanesR = cutLocalR.map(() => new THREE.Plane()), cutPlanesC = cutLocalC.map(() => new THREE.Plane());
+  const clipR = [], clipC = [];
+  const sectioned = (list) => (mat) => { const c = mat.clone(); c.side = THREE.DoubleSide; c.clipShadows = true; c.clipIntersection = true; list.push(c); return c; };
+  const CR = sectioned(clipR), CC = sectioned(clipC);
+  const cPaint = CR(m.paint), cPaintB = CR(m.paintB), cDark = CR(m.darkSteel), cSteel = CR(m.steel), cBrass = CR(m.brass);
+  const cBore = CR(m.boreSteel); cBore.name = 'bore';                       // (drawn only near the camera: src/bake.js)
+  const cInside = CR(m.boreSteel);                                          // chamber and breech bush
+  const capMat = new THREE.MeshStandardMaterial({ color: 0xc8c1b1, metalness: 0.5, roughness: 0.52, side: THREE.DoubleSide });
+  const capPad = new THREE.MeshStandardMaterial({ color: 0x8a7f6a, metalness: 0, roughness: 0.9, side: THREE.DoubleSide });
+  // a flat face in the plane x = x0 (inches) from an outline of (z, y) points in inches, and holes
+  const capYZ = (outline, mat, parent, x0, holes = []) => {
+    const sh = new THREE.Shape(outline.map(([z, y]) => new THREE.Vector2(z * IN, y * IN)));
+    for (const h of holes) sh.holes.push(new THREE.Path(h.map(([z, y]) => new THREE.Vector2(z * IN, y * IN))));
+    return mesh(new THREE.ShapeGeometry(sh).rotateY(-Math.PI / 2).translate(x0 * IN, 0, 0), mat, parent, null, null, { cast: false, receive: false });
+  };
+  const capsR = new THREE.Group(); capsR.visible = false; recoil.add(capsR);
+  const internals = new THREE.Group(); internals.visible = false; recoil.add(internals);
+  const CUT_X = -0.06;                               // (section faces drawn just inside the kept half, inches)
+
   // (hollow: the breech opening, about 4.1 in across the largest threads (ASSUMED), the chamber 6.45 in
   // across and 11.53 in long (p. 5), and the bore, lined by the rifled bore below)
-  const SCREW = 6;                                  // the breech screw's length (inches, ASSUMED from Plates II–IV)
   const prof = [   // [radius, distance from the muzzle] (inches), from Plate I
     [4.1, 87.55], [7.6, 87.55], [8.6, 87.0], [8.7, 85.5], [8.7, 80.0], [7.2, 79.6], [7.05, 70], [6.75, 50], [6.35, 30], [6.15, 22.2],
     [6.8, 22.0], [6.8, 10.2], [5.75, 10.0], [5.5, 4], [5.4, 0.6], [5.15, 0], [3.08, 0],
     [3.08, 87.55 - SCREW - 11.53 - 0.6], [3.3, 87.55 - SCREW - 11.53], [3.3, 87.55 - SCREW], [4.1, 87.55 - SCREW + 0.05], [4.1, 87.55],
   ];
-  const howitzer = mesh(latheZ(prof.map(([r, d]) => [r * IN, (zM + d) * IN]), 56), m.paint, recoil, [0, by * IN, 0]);
+  const howitzer = mesh(latheZ(prof.map(([r, d]) => [r * IN, (zM + d) * IN]), 56), cPaint, recoil, [0, by * IN, 0]);
   howitzer.name = 'howitzer';
+  // its section: the profile above and below the bore's axis
+  capYZ(prof.map(([r, d]) => [zM + d, by + r]), capMat, capsR, CUT_X);
+  capYZ(prof.map(([r, d]) => [zM + d, by - r]), capMat, capsR, CUT_X);
   // where the shell leaves the muzzle (for firing)
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, by * IN, zM * IN); recoil.add(muzzle); gun.muzzle = muzzle;
   // the bore: 30 grooves, 0.05 in deep, a uniform twist of one turn in 15 calibres (p. 5); the chamber,
   // coned at its entrance; the breech bush, its threads interrupted (Welin: 8 threaded parts, 4 plain)
   {
     const boreLen = 87.55 - SCREW - 11.53 - 0.6;
-    const bore = buildBore(m, { length: boreLen * IN, radius: 3.0 * IN, depth: 0.05 * IN, grooves: 30, turns: boreLen / 90 });
+    const bore = buildBore({ ...m, boreSteel: cBore }, { length: boreLen * IN, radius: 3.0 * IN, depth: 0.05 * IN, grooves: 30, turns: boreLen / 90 });
     bore.position.set(0, by * IN, (zM + boreLen) * IN);
     recoil.add(bore);
-    const steelIn = m.chamberSteel || (m.chamberSteel = (() => { const c = m.boreSteel.clone(); c.side = THREE.BackSide; return c; })());
-    mesh(latheZ([[3.25, 87.55 - SCREW], [3.25, 87.55 - SCREW - 11.53], [3.02, 87.55 - SCREW - 11.53 - 0.6]].map(([r, d]) => [r * IN, (zM + d) * IN]), 40), steelIn, recoil, [0, by * IN, 0], null, { cast: false });
-    mesh(latheZ([[4.05, 87.6], [4.05, 87.55 - SCREW]].map(([r, d]) => [r * IN, (zM + d) * IN]), 40), steelIn, recoil, [0, by * IN, 0], null, { cast: false });
+    mesh(latheZ([[3.25, 87.55 - SCREW], [3.25, 87.55 - SCREW - 11.53], [3.02, 87.55 - SCREW - 11.53 - 0.6]].map(([r, d]) => [r * IN, (zM + d) * IN]), 40), cInside, recoil, [0, by * IN, 0], null, { cast: false });
+    mesh(latheZ([[4.05, 87.6], [4.05, 87.55 - SCREW]].map(([r, d]) => [r * IN, (zM + d) * IN]), 40), cInside, recoil, [0, by * IN, 0], null, { cast: false });
     for (let i = 0; i < 4; i++) {   // the four plain parts of the bush, between the threaded ones
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      mesh(new THREE.BoxGeometry(0.6 * IN, 0.35 * IN, (SCREW - 0.3) * IN), m.darkSteel, recoil, [Math.cos(a) * 3.95 * IN, (by + Math.sin(a) * 3.95) * IN, (zM + 87.55 - SCREW / 2) * IN], [0, 0, a]);
+      mesh(new THREE.BoxGeometry(0.6 * IN, 0.35 * IN, (SCREW - 0.3) * IN), cDark, recoil, [Math.cos(a) * 3.95 * IN, (by + Math.sin(a) * 3.95) * IN, (zM + 87.55 - SCREW / 2) * IN], [0, 0, a]);
     }
-    gun.boreEye = new THREE.Object3D(); gun.boreEye.position.set(0, by * IN, (zM + 87.55 + 14) * IN); recoil.add(gun.boreEye);
+    // the eye for a look down the bore: on its axis 14 in (0.36 m) behind the breech face
+    gun.boreEye = new THREE.Object3D(); gun.boreEye.position.set(0, by * IN, (zB + 14) * IN); recoil.add(gun.boreEye);
   }
   // the muzzle face, bright where the paint has worn off
-  mesh(new THREE.RingGeometry(3.0 * IN, 5.1 * IN, 40), m.steel, recoil, [0, by * IN, (zM - 0.02) * IN], [0, Math.PI, 0]);
-  // guides along the jacket, and the gunmetal side cover plates joining the front and rear guides
-  // (painted over in service: the bearing faces inside the cradle are not seen)
+  mesh(new THREE.RingGeometry(3.0 * IN, 5.1 * IN, 40), cSteel, recoil, [0, by * IN, (zM - 0.02) * IN], [0, Math.PI, 0]);
+  // the guides along the jacket, which rest and slide on the cradle's guideway strips (their undersides
+  // 4.3 + 0.8 in below the bore, their outer edges over the strips), and the gunmetal side cover plates
+  // joining the front and rear guides (painted over in service)
   for (const s of [-1, 1]) {
-    mesh(new THREE.BoxGeometry(1.6 * IN, 1.4 * IN, (79.5 - 10.2) * IN), m.paintB, recoil, [s * 6.3 * IN, (by - 4.6) * IN, (zM + (10.2 + 79.5) / 2) * IN]);
-    mesh(new THREE.BoxGeometry(0.6 * IN, 3.2 * IN, (79 - 23) * IN), m.paintB, recoil, [s * 6.4 * IN, (by - 2.6) * IN, (zM + 51) * IN]);
-    mesh(cylX(0.6 * IN, 0.8 * IN, 8), m.brass, recoil, [s * 6.8 * IN, (by - 1.2) * IN, (zM + 40) * IN]);   // lubricator plug
+    mesh(new THREE.BoxGeometry(3.15 * IN, 1.28 * IN, (79.5 - 10.2) * IN), cPaintB, recoil, [s * 6.175 * IN, -0.14 * IN, (zM + (10.2 + 79.5) / 2) * IN]);
+    mesh(new THREE.BoxGeometry(0.6 * IN, 3.2 * IN, (79 - 23) * IN), cPaintB, recoil, [s * 6.4 * IN, (by - 2.6) * IN, (zM + 51) * IN]);
+    mesh(cylX(0.6 * IN, 0.8 * IN, 8), cBrass, recoil, [s * 6.8 * IN, (by - 1.2) * IN, (zM + 40) * IN]);   // lubricator plug
   }
   // the breech ring's lug beneath, carrying the buffer and recuperator body by two studs
-  mesh(new THREE.BoxGeometry(9 * IN, 5 * IN, 7.6 * IN), m.paint, recoil, [0, (by - 9.8) * IN, (zM + 83.6) * IN]);
-  for (const s of [-1, 1]) mesh(cylZ(1.1 * IN, 1.6 * IN, 12), m.darkSteel, recoil, [s * 2.6 * IN, (by - 10.6) * IN, (zM + 87.9) * IN]);
+  mesh(new THREE.BoxGeometry(9 * IN, 5 * IN, 7.6 * IN), cPaint, recoil, [0, (by - 9.8) * IN, (zM + 83.6) * IN]);
+  capYZ([[zM + 79.8, by - 7.3], [zM + 87.4, by - 7.3], [zM + 87.4, by - 12.3], [zM + 79.8, by - 12.3]], capMat, capsR, CUT_X);
+  for (const s of [-1, 1]) mesh(cylZ(1.1 * IN, 1.6 * IN, 12), cDark, recoil, [s * 2.6 * IN, (by - 10.6) * IN, (zM + 87.9) * IN]);
   // the buffer and recuperator body: one steel block bored for the buffer above, the liquid cylinder below
-  // and an air cylinder either side, about 79 in long, fixed to the breech ring's lug and recoiling with
-  // the howitzer inside the cradle (Plate XV "B"); its section follows the cradle's, inside it
+  // and an air cylinder either side, fixed to the breech ring's lug and recoiling with the howitzer inside
+  // the cradle (Plate XV "B"); its section follows the cradle's, inside it. Its front end stops short of the
+  // cradle's front cap at run-out, the stuffing boxes between.
+  const zf = cz0 + 2.9, zr = zM + 87;
   {
-    const BODY = [[6.6, -2.9], [6.6, -6.0], [6.0, -7.8], [5.0, -9.4], [3.6, -10.8], [2.0, -11.7], [0, -12.0]];
+    const BODY = [[6.5, -2.9], [6.5, -6.0], [5.9, -7.8], [4.9, -9.4], [3.5, -10.8], [1.9, -11.7], [0, -12.0]];
     const sh = new THREE.Shape();
     const pts = [...BODY.map(([x, y]) => [-x, y]), ...[...BODY].reverse().slice(1)];
     sh.moveTo(pts[0][0] * IN, pts[0][1] * IN); for (const [x, y] of pts.slice(1)) sh.lineTo(x * IN, y * IN); sh.closePath();
-    const zf = zM + 9.5, zr = zM + 87;
-    mesh(new THREE.ExtrudeGeometry(sh, { depth: (zr - zf) * IN, bevelEnabled: true, bevelThickness: 0.4 * IN, bevelSize: 0.3 * IN, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, zf * IN), m.paint, recoil);
+    mesh(new THREE.ExtrudeGeometry(sh, { depth: (zr - zf) * IN, bevelEnabled: true, bevelThickness: 0.4 * IN, bevelSize: 0.3 * IN, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, zf * IN), cPaint, recoil);
     // the guides on its sides that slide in the cradle's under guideways
-    for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.9 * IN, 0.9 * IN, (zr - zf) * IN), m.paintB, recoil, [s * 6.9 * IN, -4.2 * IN, (zf + zr) / 2 * IN]);
+    for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.5 * IN, 0.9 * IN, (zr - zf) * IN), cPaintB, recoil, [s * 6.75 * IN, -4.2 * IN, (zf + zr) / 2 * IN]);
     // the stuffing boxes at its front end, round the piston rod and the ram
-    mesh(cylZ(2.2 * IN, 2.4 * IN, 16), m.darkSteel, recoil, [0, -3.6 * IN, (zf - 1.2) * IN]);
-    mesh(cylZ(2.8 * IN, 2.4 * IN, 16), m.darkSteel, recoil, [0, -9.6 * IN, (zf - 1.2) * IN]);
+    mesh(cylZ(1.6 * IN, 2.4 * IN, 16), cDark, recoil, [0, BUF * IN, (zf - 1.2) * IN]);
+    mesh(cylZ(2.3 * IN, 2.4 * IN, 16), cDark, recoil, [0, LIQ * IN, (zf - 1.2) * IN]);
+    // its cylinders, seen in the cutaway: simple bores (ASSUMED sizes, to fit the section: buffer 3½ in,
+    // liquid cylinder 4 in, air cylinders 2.7 in)
+    const tube = (r, x, y, z0, z1, mat) => mesh(new THREE.CylinderGeometry(r * IN, r * IN, (z1 - z0) * IN, 32, 1, true).rotateX(Math.PI / 2), mat, internals, [x * IN, y * IN, (z0 + z1) / 2 * IN], null, { cast: false });
+    const oil = CR(new THREE.MeshStandardMaterial({ color: 0x6b4a1a, metalness: 0.35, roughness: 0.22 }));
+    const liquid = CR(new THREE.MeshStandardMaterial({ color: 0x4f4636, metalness: 0.4, roughness: 0.25 }));
+    const air = CR(new THREE.MeshStandardMaterial({ color: 0x9c9a92, metalness: 0.6, roughness: 0.35 }));
+    tube(1.75, 0, BUF, zf + 0.2, zr - 4, oil);
+    tube(2.0, 0, LIQ, zf + 0.2, zr - 2.5, liquid);
+    for (const s of [-1, 1]) tube(1.35, s * 4.5, -6.6, zf + 3, zr - 3, air);
+    for (const [y, r] of [[BUF, 1.75], [LIQ, 2.0]]) mesh(new THREE.CircleGeometry(r * IN, 32), oil, internals, [0, y * IN, (zr - (y === BUF ? 4 : 2.5)) * IN], [0, Math.PI, 0], { cast: false });   // bores' rear ends
   }
   // recoil indicator on the guide ring, left
   mesh(new THREE.BoxGeometry(1.2 * IN, 1.6 * IN, 2.2 * IN), m.steel, recoil, [-6.9 * IN, (by - 3) * IN, (zM + 16) * IN]);
   // the clinometer plane on the breech ring, right upper side
-  mesh(new THREE.BoxGeometry(2.4 * IN, 0.3 * IN, 4 * IN), m.steel, recoil, [5.2 * IN, (by + 6.9) * IN, (zM + 83.5) * IN], [0, 0, -0.6]);
+  mesh(new THREE.BoxGeometry(2.4 * IN, 0.3 * IN, 4 * IN), cSteel, recoil, [4.4 * IN, (by + 7.6) * IN, (zM + 83.5) * IN], [0, 0, -0.52]);
   // axis lines cut on top at breech and muzzle (a fine bright line)
-  mesh(new THREE.BoxGeometry(0.08 * IN, 0.05 * IN, 6 * IN), m.steel, recoil, [0, (by + 8.72) * IN, (zM + 83.6) * IN]);
+  mesh(new THREE.BoxGeometry(0.08 * IN, 0.05 * IN, 6 * IN), cSteel, recoil, [0, (by + 8.72) * IN, (zM + 83.6) * IN]);
 
   // ---- the breech: a Welin screw on a bronze carrier hinged on the right, one lever on the right ----
+  // Plates II–IV (general arrangement of the breech mechanism, read at about 70 px to the inch against
+  // the ring and the screw): the carrier hinge pin H is upright, 9.3 in right of the bore's axis and
+  // 3.4 in ahead of the breech face, in a lug above and a lug below on the ring's right side; the
+  // carrier's weight rests on a bronze washer J on the lower lug (p. 7). The screw (8 threaded parts and
+  // 4 plain, stepped, p. 7) turns on a pintle on the carrier's front. Pulling the lever to the rear turns
+  // the screw a twelfth of a turn (unlocked: its threads into the bush's plain parts), then swings screw
+  // and carrier out round the hinge to the right into the loading position, where the control arc holds
+  // them (pp. 6–7). The stepped screw is short enough to swing straight out of its bush.
+  // Open, the carrier stands 135° round (ASSUMED: the handbook gives no angle): the screw then lies out
+  // beside the breech, its pad facing rearwards and outwards, its nearest point 11 in from the bore's axis
+  // over the 30 in behind the face (so well clear of the 5.975-in shell and of the loading tray's trough
+  // and of the tray's bearers, which a swing of less than about 130° would touch).
   const bz = zB;
+  const SX = -HX, FZ = -HZ;                         // (carrier frame: the screw's axis; the breech face)
+  {
+    const z0 = bz - 6.6, z1 = bz - 0.2, dz = z1 - z0, zc = (z0 + z1) / 2;
+    // upper lug
+    mesh(new THREE.BoxGeometry((HX + 1.6 - 6.2) * IN, 2.8 * IN, dz * IN), cPaint, recoil, [(HX + 1.6 + 6.2) / 2 * IN, (by + 5.5) * IN, zc * IN]);
+    // lower lug: a web from the ring and the pin's boss below it, kept above and outside the cradle's
+    // side (the strips, slides and stops) so that it can recoil over them
+    mesh(new THREE.BoxGeometry((HX + 1.6 - 7.2) * IN, 0.35 * IN, dz * IN), cPaint, recoil, [(HX + 1.6 + 7.2) / 2 * IN, (by - 4.475) * IN, zc * IN]);
+    mesh(new THREE.BoxGeometry((HX + 1.6 - 8.6) * IN, 2.3 * IN, dz * IN), cPaint, recoil, [(HX + 1.6 + 8.6) / 2 * IN, (by - 5.45) * IN, zc * IN]);
+    mesh(cylY(0.7 * IN, 13.6 * IN, 14), cDark, recoil, [HX * IN, (by + 0.15) * IN, (bz + HZ) * IN]);                 // hinge pin
+    for (const y of [7.0, -6.65]) mesh(cylY(0.75 * IN, 0.3 * IN, 14), cDark, recoil, [HX * IN, (by + y) * IN, (bz + HZ) * IN]);
+  }
   const carrier = new THREE.Group();
-  carrier.position.set(6.8 * IN, by * IN, (bz + 0.2) * IN);       // the hinge, on the right of the breech ring
+  carrier.position.set(HX * IN, by * IN, (bz + HZ) * IN);   // the hinge
   recoil.add(carrier);
-  // the carrier: a bronze casting hinged on the right, holding the screw's rear end, with the safety
-  // shutter, the axial vent and the firing lock at its centre; the crank and lever on the right. In the
-  // handbook's photographs (Plates IX–XI) it reads as a round boss on the breech face, steel-grey.
-  // the carrier's body: a rounded housing over the screw, stepped, swept out to the hinge (Plates IX–XI)
-  mesh(latheZ([[0, 0], [6.4, 0], [6.4, 1.2], [5.6, 1.6], [5.4, 2.8], [4.2, 3.4], [0, 3.4]].map(([r, z]) => [r * IN, -z * IN]), 36).rotateY(Math.PI), m.darkSteel, carrier, [-6.8 * IN, 0, 0.1 * IN]);
-  mesh(new THREE.BoxGeometry(7.0 * IN, 5.4 * IN, 2.8 * IN), m.darkSteel, carrier, [-2.4 * IN, -0.6 * IN, 1.5 * IN]);   // swept to the hinge
-  mesh(cylZ(2.0 * IN, 2.0 * IN, 20), m.steel, carrier, [-6.8 * IN, 0, 4.3 * IN]);                               // vent axial nut
-  mesh(new THREE.BoxGeometry(2.2 * IN, 3.0 * IN, 2.6 * IN), m.darkSteel, carrier, [-6.8 * IN, 0.4 * IN, 6.0 * IN]);   // lock, slide box
-  mesh(cylY(1.5 * IN, 9 * IN), m.darkSteel, carrier, [0, 0, 0.6 * IN]);   // the hinge
-  // the breech screw, on the carrier's pintle: stepped threads interrupted in four places, the obturator
-  // pad and the axial vent's mushroom head in front (pp. 7, 9); it swings out with the carrier
-  mesh(cylZ(3.95 * IN, (SCREW - 0.5) * IN, 36), m.steel, carrier, [-6.8 * IN, 0, -(SCREW / 2 + 0.05) * IN]);
+  const capsC = new THREE.Group(); capsC.visible = false; carrier.add(capsC);
+  const cB = CC(m.darkSteel), cS = CC(m.steel), cL = CC(m.leather), cBz = CC(m.bronze);
+  // the carrier: a bronze casting (steel-grey in Plates IX–XI), a rounded housing over the screw's rear
+  // end, swept across to the knuckle round the hinge pin, with the safety shutter, the axial vent's nut
+  // and the firing lock at its centre and the crank shaft and lever at its right-hand end
+  {
+    const sh = new THREE.Shape();
+    sh.moveTo(SX, -4.1); sh.lineTo(0.2, -4.1); sh.quadraticCurveTo(1.6, -4.1, 1.6, -2.7); sh.lineTo(1.6, 2.5);
+    sh.quadraticCurveTo(1.6, 3.9, 0.2, 3.9); sh.lineTo(SX, 3.9); sh.absarc(SX, -0.1, 4.0, Math.PI / 2, Math.PI * 1.5, false);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 3.1, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.15, bevelSegments: 2, curveSegments: 12 });
+    mesh(g.translate(0, 0, FZ + 0.2).scale(IN, IN, IN), cB, carrier);
+  }
+  mesh(cylY(1.55 * IN, 7.95 * IN, 18), cB, carrier, [0, -0.2 * IN, 0]);                                      // knuckle
+  mesh(cylY(1.75 * IN, 0.12 * IN, 18), cBz, carrier, [0, -4.24 * IN, 0]);                                // bearing washer
+  mesh(new THREE.BoxGeometry(3.4 * IN, 7.4 * IN, 4.0 * IN), cB, carrier, [-0.6 * IN, -0.15 * IN, (FZ - 1.85) * IN]);   // web to the knuckle
+  mesh(latheZ([[0, 4.6], [3.3, 4.6], [3.6, 4.3], [3.6, 3.2], [0, 3.2]].map(([r, z]) => [r * IN, (FZ + z) * IN]), 36), cB, carrier, [SX * IN, 0, 0]);   // boss
+  mesh(cylZ(1.6 * IN, 0.9 * IN, 20), cS, carrier, [SX * IN, 0, (FZ + 5.05) * IN]);                           // vent axial nut
+  mesh(new THREE.BoxGeometry(2.4 * IN, 3.2 * IN, 2.9 * IN), cB, carrier, [SX * IN, 0.4 * IN, (FZ + 6.95) * IN]);   // lock, in its slide box
+  mesh(cylX(1.25 * IN, 1.2 * IN, 16), cB, carrier, [1.0 * IN, -1.0 * IN, (FZ + 1.6) * IN]);                 // crank shaft bearing
+  // the breech screw on the pintle, turned a twelfth of a turn to unlock: stepped threads interrupted in
+  // four places; the obturator pad and the axial vent's mushroom head in front (pp. 7, 9), which do not turn
+  const screw = new THREE.Group();
+  screw.position.set(SX * IN, 0, 0);
+  carrier.add(screw);
+  mesh(cylZ(3.95 * IN, (SCREW - 0.1) * IN, 40), cS, screw, [0, 0, (FZ - SCREW / 2) * IN]);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    mesh(new THREE.BoxGeometry(2.2 * IN, 0.5 * IN, (SCREW - 0.6) * IN), m.darkSteel, carrier, [(-6.8 + Math.cos(a) * 3.8) * IN, Math.sin(a) * 3.8 * IN, -(SCREW / 2 + 0.05) * IN], [0, 0, a + Math.PI / 2]);
+    mesh(new THREE.BoxGeometry(2.2 * IN, 0.5 * IN, (SCREW - 0.6) * IN), cB, screw, [Math.cos(a) * 3.8 * IN, Math.sin(a) * 3.8 * IN, (FZ - SCREW / 2) * IN], [0, 0, a + Math.PI / 2]);
   }
-  mesh(cylZ(3.15 * IN, 1.1 * IN, 32), m.leather, carrier, [-6.8 * IN, 0, -(SCREW + 0.55) * IN]);      // the pad
-  mesh(cylZ(2.6 * IN, 0.7 * IN, 32), m.steel, carrier, [-6.8 * IN, 0, -(SCREW + 1.4) * IN]);           // the mushroom head
-  // the lever: pivoted on the carrier's right, lying up and across the breech face when shut (Plate X);
-  // pulled to the rear and swung round to the right to open
-  const lever = new THREE.Group();
-  lever.position.set(-1.2 * IN, -2.2 * IN, 3.2 * IN);
-  carrier.add(lever);
-  mesh(cylZ(1.3 * IN, 1.6 * IN, 16), m.darkSteel, lever);                                       // its boss on the crank
+  mesh(cylZ(3.15 * IN, 1.1 * IN, 32), cL, carrier, [SX * IN, 0, (FZ - SCREW - 0.55) * IN]);                        // the pad
+  mesh(latheZ([[0, -SCREW - 1.1], [2.6, -SCREW - 1.1], [2.6, -SCREW - 1.55], [2.2, -SCREW - 1.8], [0, -SCREW - 1.85]].map(([r, z]) => [r * IN, (FZ + z) * IN]), 32), cS, carrier, [SX * IN, 0, 0]);   // mushroom head
+  // their section (in the carrier: the plane through the screw's axis), the axial vent along the middle
   {
-    const l0 = V(0, 0, 0), l1 = v(-4.5, 10.5, 2.0);
-    const bar = mesh(new THREE.BoxGeometry(1.1 * IN, 0.9 * IN, l0.distanceTo(l1)), m.steel, lever);
-    bar.position.copy(l1).multiplyScalar(0.5);
-    bar.quaternion.setFromUnitVectors(V(0, 0, 1), l1.clone().normalize());
-    mesh(cylZ(0.7 * IN, 3.2 * IN, 10), m.darkSteel, lever, [l1.x, l1.y, l1.z + 1.2 * IN]);      // the grip, its catch beneath
+    const z = (d) => FZ + d, vent = (a, b) => [[z(a), -0.2], [z(b), -0.2], [z(b), 0.2], [z(a), 0.2]];
+    capYZ([[z(-0.05), -3.95], [z(-SCREW + 0.05), -3.95], [z(-SCREW + 0.05), 3.95], [z(-0.05), 3.95]], capMat, capsC, SX + CUT_X, [vent(-0.3, -SCREW + 0.3)]);
+    capYZ([[z(-SCREW - 0.02), -3.15], [z(-SCREW - 1.08), -3.15], [z(-SCREW - 1.08), 3.15], [z(-SCREW - 0.02), 3.15]], capPad, capsC, SX + CUT_X, [vent(-SCREW - 0.2, -SCREW - 0.9)]);
+    capYZ([[z(-SCREW - 1.12), -2.6], [z(-SCREW - 1.55), -2.6], [z(-SCREW - 1.8), -2.2], [z(-SCREW - 1.84), 0], [z(-SCREW - 1.8), 2.2], [z(-SCREW - 1.55), 2.6], [z(-SCREW - 1.12), 2.6]], capMat, capsC, SX + CUT_X, [vent(-SCREW - 1.25, -SCREW - 1.65)]);
+    // the carrier's section: its body, the boss, the vent axial nut and the lock (bronze and steel)
+    const capBz = new THREE.MeshStandardMaterial({ color: 0xb39a6c, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide });
+    capYZ([[z(0.05), -4.1], [z(3.45), -4.1], [z(3.45), -3.6], [z(4.3), -3.6], [z(4.6), -3.3], [z(4.6), -1.6], [z(5.5), -1.6], [z(5.5), -1.2], [z(8.4), -1.2], [z(8.4), 2.0], [z(5.5), 2.0], [z(5.5), 1.6], [z(4.6), 1.6], [z(4.6), 3.3], [z(4.3), 3.6], [z(3.45), 3.6], [z(3.45), 3.9], [z(0.05), 3.9]], capBz, capsC, SX + CUT_X, [vent(0.3, 5.3)]);
   }
-  gun.breechCarrier = carrier;
+  // the lever: on the crank shaft at the carrier's right-hand end, beside the hinge; shut, it lies up and
+  // forwards along the ring's right side with its grip above the ring (Plate X); pulled to the rear it
+  // unlocks the screw, and the carrier then swings round to the right with it
+  const lever = new THREE.Group();
+  lever.position.set(2.25 * IN, -1.0 * IN, (FZ + 1.6) * IN);
+  carrier.add(lever);
+  mesh(cylX(1.0 * IN, 1.2 * IN, 16), cB, lever);                                       // its boss on the crank shaft
+  const LV = v(0.3, 11.0, -7.6), LD = LV.clone().normalize();
+  {
+    const bar = mesh(new THREE.BoxGeometry(1.0 * IN, 0.8 * IN, LV.length()), cS, lever);
+    bar.position.copy(LV).multiplyScalar(0.5);
+    bar.quaternion.setFromUnitVectors(V(0, 0, 1), LD);
+    const grip = mesh(cylZ(0.6 * IN, 3.4 * IN, 12), cB, lever);                         // the grip, its catch inside
+    grip.position.copy(LV).addScaledVector(LD, -1.7 * IN);
+    grip.quaternion.setFromUnitVectors(V(0, 0, 1), LD);
+  }
+  gun.breechCarrier = carrier; gun.breechScrew = screw; gun.breechLever = lever;
 
   // ---------------- the sights ----------------
   // On the left, as far back as possible: the rocking-bar sight, moved through the same angle as the
@@ -621,8 +837,8 @@ export function buildHow6(m) {
   const anchor = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x * IN, y * IN, z * IN); parent.add(o); return o; };
   gun.anchors = {
     breech: anchor(recoil, 0, by, zB),                         // the centre of the breech face
-    lock: anchor(carrier, -6.8, 0.4, 6.4),                      // the firing lock, where the lanyard hooks on
-    lever: anchor(lever, -4.5, 10.5, 3.2),                      // the breech lever's handle
+    lock: anchor(carrier, SX, 0.4, FZ + 8.0),                   // the firing lock, where the lanyard hooks on
+    lever: (() => { const o = new THREE.Object3D(); o.position.copy(LV).addScaledVector(LD, -1.7 * IN); lever.add(o); return o; })(),   // the breech lever's grip
     ql: anchor(elev, cw + 2.4, -4.6, 43.5),                     // the quick-loading gear's hand lever
     slideL: anchor(elev, -7.6, -1.6, 50), slideR: anchor(elev, 7.6, -1.6, 50),   // the cradle slides behind the breech
     sightEye: (() => { const o = new THREE.Object3D(); o.position.copy(dial.position).add(new THREE.Vector3(0, 0.086, 0.1)); rocking.add(o); return o; })(),
@@ -642,8 +858,12 @@ export function buildHow6(m) {
   // ---------------- poses ----------------
   // State, applied by update() (the names bake.js puts a gun through to find its moving parts):
   // qeDeg elevation, travDeg traverse (±4°), recoilPos 0–1 of the recoil, breechT 0–1 of the breech open.
+  // The breech opens in two movements of the one lever (pp. 6–7): breechT 0–0.3 the lever comes back and
+  // the screw turns its twelfth of a turn on the pintle (unlocked by 0.22); 0.2–1 screw and carrier swing
+  // round the hinge to the right, BREECH_OPEN radians at 1. Closing runs the same way back.
   gun.root = root; gun.body = body; gun.trav = trav; gun.elev = elev; gun.recoil = recoil; gun.sight = rocking;
-  gun.qeDeg = 0; gun.travDeg = 0; gun.recoilPos = 0; gun.breechT = 0;
+  gun.qeDeg = 0; gun.travDeg = 0; gun.recoilPos = 0; gun.breechT = 0; gun.cutaway = false;
+  const BREECH_OPEN = THREE.MathUtils.degToRad(135), LEVER_PULL = 1.2, ss = THREE.MathUtils.smoothstep;
   gun.update = () => {
     const e = THREE.MathUtils.degToRad(gun.qeDeg);
     elev.rotation.x = e;
@@ -652,7 +872,35 @@ export function buildHow6(m) {
     rocking.rotation.x = THREE.MathUtils.degToRad(gun.arcDeg ?? gun.qeDeg);
     trav.rotation.y = -THREE.MathUtils.degToRad(THREE.MathUtils.clamp(gun.travDeg, -4, 4));
     recoil.position.z = gun.recoilPos * recoilLength(gun.qeDeg);
-    carrier.rotation.y = gun.breechT * 1.75;
+    const t = gun.breechT;
+    lever.rotation.x = LEVER_PULL * ss(t, 0, 0.3);
+    screw.rotation.z = (Math.PI / 6) * ss(t, 0, 0.22);
+    carrier.rotation.y = BREECH_OPEN * ss(t, 0.2, 1);
+    if (gun.cutaway) gun.updateCut();
+  };
+  // ---------------- the cutaway (see "the cutaway" above) ----------------
+  // gun.setCutaway(on): section the howitzer, breech and buffer body, show the section faces and the
+  // body's cylinders, and make the cradle see-through. gun.cutaway says whether it is on.
+  // gun.updateCut(): carry the section planes to where the recoiling parts and the carrier now are; call
+  // it each frame while the cutaway is on (gun.update() does, for changes made through it).
+  gun.updateCut = () => {
+    recoil.updateWorldMatrix(true, false);
+    cutLocalR.forEach((p, i) => cutPlanesR[i].copy(p).applyMatrix4(recoil.matrixWorld));
+    carrier.updateWorldMatrix(true, false);
+    cutLocalC.forEach((p, i) => cutPlanesC[i].copy(p).applyMatrix4(carrier.matrixWorld));
+  };
+  gun.setCutaway = (on) => {
+    gun.cutaway = !!on;
+    capsR.visible = capsC.visible = internals.visible = gun.cutaway;
+    cradleMat.transparent = gun.cutaway;
+    cradleMat.opacity = gun.cutaway ? 0.16 : 1;
+    cradleMat.depthWrite = !gun.cutaway;
+    cradleMat.needsUpdate = true;
+    // (after baking, the cradle's paint is one merged mesh on the cradle group)
+    elev.traverse((o) => { if (o.isMesh && o.material === cradleMat) o.castShadow = !gun.cutaway; });
+    for (const mt of clipR) { mt.clippingPlanes = gun.cutaway ? cutPlanesR : null; mt.needsUpdate = true; }
+    for (const mt of clipC) { mt.clippingPlanes = gun.cutaway ? cutPlanesC : null; mt.needsUpdate = true; }
+    if (gun.cutaway) gun.updateCut();
   };
   gun.setElev = (deg) => { gun.qeDeg = deg; gun.update(); };
   gun.setTrav = (deg) => { gun.travDeg = THREE.MathUtils.clamp(deg, -4, 4); gun.update(); };
