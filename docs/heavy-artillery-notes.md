@@ -214,6 +214,15 @@ The drill book gives the order of things and who does them; it gives no times. O
 
 A siege howitzer can be "your gun", as a field gun can. Choosing one puts the page in heavy mode (`body.heavy-mode`): the Orders panel, the fire bar, the views round the gun and the part labels are the howitzer's, and the field guns' own controls are put away. The separate Heavies panel of the first version was folded into these (30 Nov 2026, at the user's request).
 
+## Further corrections (30 Nov 2026, after the user's review)
+
+- **The round stays in the bore.** Once rammed, the shell (and the cartridge behind it) stays seated in the chamber until fired, so it can be seen from the muzzle, down the bore and in the cutaway. A howitzer waiting for orders is loaded.
+- **The breech by hand.** Between rounds the breech can be opened and shut by hand (Open breech, `B`). An order to fire shuts it first. Opened, it shows the loaded cartridge's base and red igniter.
+- **On its platform.** The wheels stand on the planks (2½ in), not in them.
+- **The carriage on firing.** It rocks back about its spade, lifting the wheels by up to 0.5° at low elevation (less as the elevation rises, the shock going into the ground). The spade beds itself in over the first rounds: 5 cm, then 2½ cm, then a few mm a round. **ASSUMED amounts.** The drill's instruction to take the dial sight off "for the first two rounds or until the spade is properly embedded" shows that the carriage moved until it was bedded. The field guns already jump about their spades (up to 0.9°).
+- **The lanyard.** The No. 33 lanyard, its steel firing wedge hooked on the lock and a wooden toggle in No. 2's hand, sagging while he waits and snatched straight as he fires. **ASSUMED:** its length (about 12 ft), thickness and the toggle's form; the handbook names it but does not describe it.
+- **In the interface.** An R.F.A./R.G.A. switch on the dock moves between the field brigade and the heavy batteries; the gun map shows only that arm's guns. For the howitzer: laying by range and line and by deflection (the saddle's 4° either way), the breech by hand, the bore view, the cutaway, part labels.
+
 ## Still to research or do
 
 - A **1916 or 1918 gun drill** for the 6-in 26-cwt, to check the 1920 drill against.
