@@ -76,7 +76,7 @@ export function buildHeavies(scene, m, targets) {
       scene.add(gun.root);
       pieces.push({ gun, x, z, yaw, no: n });
     }
-    buildPosition(scene, m, pieces, rand);
+    out.shellRack = buildPosition(scene, m, pieces, rand).userData.shellRack;
     // the four drawn as instances of a spare build, each following its own howitzer's moving parts
     const template = buildHow6(m);
     bakeGun(template, template.keep);
@@ -186,6 +186,7 @@ export function buildHeavies(scene, m, targets) {
   // each frame (after world matrices are up to date): copy moved howitzers into their instances
   out.update = (dt, cam) => {
     if (out.ctx) for (const p of out.pieces) p.drill.update(dt);
+    if (out.shellRack) out.shellRack.flush();
     for (const b of out.batteries) b.instancer.update(cam);
   };
   out.moved = (piece) => { for (const b of out.batteries) { const k = b.pieces.indexOf(piece); if (k >= 0) b.instancer.dirty[k] = true; } };
@@ -259,8 +260,19 @@ function buildPosition(scene, m, pieces, rand) {
       const [px, pz] = W(1.4 + k * 0.17 + (row % 2) * 0.08, 2.0 + row * 0.18);
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28).multiply(up);
       M.compose(new THREE.Vector3(px, gy + 0.005, pz), q, new THREE.Vector3(1, 1, 1));
-      shells.set(nShell++, M);
+      const slot = nShell++;
+      shells.set(slot, M);
+      (p.stack = p.stack || []).push({ slot, m: M.clone(), pos: new THREE.Vector3(px, gy, pz) });
     }
+    // No. 9 takes the shell for each round from the stack, the nearest row first; when it is nearly gone
+    // more are brought up from the battery's store (not shown) and it is made up again
+    p.stackLeft = p.stack.length;
+    p.takeShell = () => {
+      if (p.stackLeft <= 4) { for (const st of p.stack) shells.set(st.slot, st.m); p.stackLeft = p.stack.length; }
+      const st = p.stack[--p.stackLeft];
+      shells.set(st.slot, null); shells.dirty = true;
+      return st.pos.clone();
+    };
     // cartridges in their boxes, to the left rear (ASSUMED: plain wooden boxes; the 1916 packing has not
     // been found), a box open with two cartridges in it
     for (let k = 0; k < 4; k++) {
@@ -310,5 +322,6 @@ function buildPosition(scene, m, pieces, rand) {
   }
   shells.flush();
   scene.add(group);
+  group.userData.shellRack = shells;
   return group;
 }

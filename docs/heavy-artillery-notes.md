@@ -178,6 +178,13 @@ The drill book gives the order of things and who does them; it gives no times. O
 - **All the times.** Chosen so a round takes about 25 s from the shot, plus about 2 s from "Ready", which is within the 2 rounds a minute quoted as the maximum.
 - **The ramming.** The book has Nos. 4 and 5 "on the rammer facing the rear … bending forward from the hips", gripping its butt. This is read as the two men standing either side of the stave behind the breech, facing the trail end, and driving the rammer home by pulling on the butt.
 - **The tray.** Its size: a 28-in trough, with bearers 41 in long so they can be carried by men standing outside the trail.
+- **The rammer's length** (5 ft 3 in, revised from 6½ ft) and where Nos. 4 and 5 stand on it: astride the trail's side brackets just in front of the top plate, as the drill's "one foot inside the trail arm, the other against the rear pump bracket" suggests, facing the rear with the butt in front of them.
+- **The sights** stay at the laid elevation while the quick-loading gear takes the cradle to the loading position: "no movement of the sights takes place" (handbook p. 25).
+- **No. 1's arm** is not raised at "Ready": the drill has him do it only for a salvo or quick battery fire under 6 seconds (p. 9).
+- **The shell stack.** Each round's shell is taken from the stack by No. 9, standing on its base. The stack goes down a shell a round, and is made up again when four are left (the bringing up is not shown).
+- **The cradle behind the breech** (corrected 30 Nov 2026 after the user spotted a large flat plate there): an open trough, its side plates' tops the "cradle slides" ending in small stops, with no top plate (Plates IX–X; p. 16). The breech carrier was reshaped to the stepped, rounded housing in those plates, with its lever lying up across the breech face when shut.
+
+**Checked by measurement over a full round** (devtools-style script, 30 frames a second): no man's body jumps (all under 2.2 m/s); no jump of the shell, cartridge, tray or rammer between frames; men's feet clear of the trail and wheels, except the drill's own foot inside the trail arm on the rammer, and for single frames while a man turns.
 - **The rammer.** 6½ ft long, with the white band (handbook p. 59) 18 in from the head.
 - **Where the shell and cartridge stand.** Nos. 7–10 "with the shell" and "with the cartridges" are placed at the shell stack (right rear) and the cartridge boxes (left rear).
 - **No. 1's posts.** His waiting post (left, forward of No. 5, where he can see the breech and the sights) and where he stands to lay for elevation.

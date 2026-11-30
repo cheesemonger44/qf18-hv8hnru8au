@@ -67,9 +67,10 @@ function buildTray(m) {
   return g;
 }
 // The rammer: an elm head on an ash stave, with a white band painted on the stave to show when the shell
-// is home (handbook, p. 59). Its length is ASSUMED: 6½ ft, so that Nos. 4 and 5 can stand clear of the
-// breech on the trail, facing the rear, and pull on its butt.
-export const RAMMER_LEN = 78 * IN;
+// is home (handbook, p. 59). Its length is ASSUMED: 5 ft 3 in, so that Nos. 4 and 5, standing either side of
+// it just in front of the trail's top plate (the drill: one foot inside the trail arm, the other against
+// the rear pump bracket), facing the rear, have its butt in front of them to pull on.
+export const RAMMER_LEN = 63 * IN;
 function buildRammer(m) {
   const g = new THREE.Group();
   // head at z = 0, the stave running back along +z
@@ -128,10 +129,13 @@ export class Drill6 {
       if (o0 < ORDER.shot && this.order >= ORDER.shot) {
         this.order = null; this.cycle = 0; this.round++; this.said.clear();
         H6.fireOne(p);
+        this.took = false; this.carryPose = null; this.cartPose = null; this.cartFrom = null;
       }
     } else if (this.ready && p.wantFire) { p.wantFire = false; this.order = 0; }
     else if (this.cycle < T.done) this.cycle += dt;
     const t = this.cycle;
+    // the shell for the next round comes off the stack beside the trail as No. 9 lifts it
+    if (t >= T.issue[0] && t < T.done && !this.took) { this.took = true; this.stackFrom = p.takeShell ? p.takeShell() : null; }
     const say = (key, role, text, at) => { if (t >= at && !this.said.has(key)) { this.said.add(key); this.say(role, text); } };
     if (t < T.done) {
       say('load', 'no1', 'Load!', T.ql[0]);
@@ -150,7 +154,10 @@ export class Drill6 {
       e = Math.abs(d) < 1e-3 ? qe : g.qeDeg + Math.sign(d) * Math.min(Math.abs(d), dt * 1.2);
     }
     this.laying = Math.abs(e - g.qeDeg) > 1e-4 && (t >= T.done || t < T.ql[0]);
-    if (Math.abs(e - g.qeDeg) > 1e-5) { g.setElev(e); H6.moved(p); }
+    // (the elevating arc, and the sights with it, stay at the laid elevation while the quick-loading gear
+    // takes the cradle to the loading position and back)
+    const arc = (t >= T.ql[0] && t < T.toFire[1]) ? qe : e;
+    if (Math.abs(e - g.qeDeg) > 1e-5 || Math.abs(arc - (g.arcDeg ?? e)) > 1e-5) { g.arcDeg = arc; g.setElev(e); H6.moved(p); }
     const b = t >= T.done ? 0 : t < T.close[0] ? win(T.open, t) : 1 - win(T.close, t);
     if (Math.abs(b - g.breechT) > 1e-4) { g.setBreech(b); H6.moved(p); }
     this.placeThings(t, dt);
@@ -180,7 +187,10 @@ export class Drill6 {
       if (t < T.place[1]) {
         // carried (crew6.js sets carryPose while he has it); into the tray at the end
         const inTray = this.trayPoint(26 * IN, P2, Q2);
-        if (this.carryPose && t < T.place[0]) { sh.position.copy(this.carryPose.p); sh.quaternion.copy(this.carryPose.q); }
+        if (!this.carryPose && t < T.carry[0] && this.stackFrom) {
+          // (before the men have it: standing in the stack where No. 9 takes it from)
+          sh.position.copy(this.stackFrom).y += 0.005; sh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0));
+        } else if (this.carryPose && t < T.place[0]) { sh.position.copy(this.carryPose.p); sh.quaternion.copy(this.carryPose.q); }
         else if (this.carryPose) {
           const k = win(T.place, t);
           sh.position.copy(this.carryPose.p).lerp(inTray.p, k); sh.quaternion.copy(this.carryPose.q).slerp(inTray.q, k);
@@ -196,7 +206,10 @@ export class Drill6 {
     const c = this.cart;
     c.visible = cyc && t >= T.cIssue[0] && t < T.close[0] + 0.6;
     if (c.visible) {
-      if (t < T.cLoad[0] && this.cartPose) { c.position.copy(this.cartPose.p); c.quaternion.copy(this.cartPose.q); this.cartFrom = { p: this.cartPose.p.clone(), q: this.cartPose.q.clone() }; }
+      if (t < T.cLoad[0] && !this.cartPose) {
+        // (in its box, before No. 10 takes it out)
+        this.W(-1.95, 0.25, 2.45, c.position); c.quaternion.copy(this.g.root.getWorldQuaternion(new THREE.Quaternion()));
+      } else if (t < T.cLoad[0] && this.cartPose) { c.position.copy(this.cartPose.p); c.quaternion.copy(this.cartPose.q); this.cartFrom = { p: this.cartPose.p.clone(), q: this.cartPose.q.clone() }; }
       else if (t >= T.cLoad[0]) {
         // No. 6 brings it into line behind the open breech, then slides it in along the bore till it lies
         // against the shell's base, the igniter towards the vent and just clear of the mushroom head

@@ -397,9 +397,14 @@ export function buildHow6(m) {
   };
   const along = (shape, z0, z1, bevel = 0.15) => new THREE.ExtrudeGeometry(shape, { depth: (z1 - z0) * IN, bevelEnabled: bevel > 0, bevelThickness: bevel * IN, bevelSize: bevel * IN, bevelSegments: 1, curveSegments: 4 }).translate(0, 0, z0 * IN);
   mesh(along(section(OUT, false), cz0, cz1), m.paint, elev);
-  // the rear of the cradle, behind the breech, deepened where the loading tray rests and the cradle
-  // clamp's pins go (Plate XV "A")
-  mesh(along(section(OUT.map(([x, y]) => [x * 0.97, y < -6 ? y - 1.4 : y]), true), 40, cz1 - 0.5, 0.1).translate(0, -0.6 * IN, 0), m.paint, elev);
+  // Behind the breech the cradle runs on as an open trough, its two side plates' tops the "cradle slides" on
+  // which the loading tray's frame rests, each ending in a small upturned stop (Plates IX and X), with a lug
+  // beneath for the cradle clamp's pins (p. 16). (There is no top plate: the howitzer recoils into it.)
+  for (const s of [-1, 1]) {
+    mesh(new THREE.BoxGeometry(1.6 * IN, 0.9 * IN, (cz1 - 34) * IN), m.paint, elev, [s * 7.6 * IN, -1.0 * IN, (34 + cz1) / 2 * IN]);
+    mesh(new THREE.BoxGeometry(1.6 * IN, 2.2 * IN, 1.4 * IN), m.paint, elev, [s * 7.6 * IN, -0.4 * IN, (cz1 - 0.7) * IN]);
+  }
+  mesh(new THREE.BoxGeometry(5 * IN, 2.2 * IN, 6 * IN), m.paint, elev, [0, -14.2 * IN, (cz1 - 6) * IN]);
   for (const s of [-1, 1]) {
     // the top guideways the howitzer's guides slide in, bright where they are worn
     mesh(new THREE.BoxGeometry(0.25 * IN, 0.3 * IN, (cz1 - cz0 - 4) * IN), m.steel, elev, [s * 7.6 * IN, -1.0 * IN, (cz0 + cz1) / 2 * IN]);
@@ -516,20 +521,24 @@ export function buildHow6(m) {
   // the carrier: a bronze casting hinged on the right, holding the screw's rear end, with the safety
   // shutter, the axial vent and the firing lock at its centre; the crank and lever on the right. In the
   // handbook's photographs (Plates IX–XI) it reads as a round boss on the breech face, steel-grey.
-  mesh(cylZ(5.6 * IN, 2.6 * IN, 36), m.darkSteel, carrier, [-6.8 * IN, 0, 1.3 * IN]);
-  mesh(new THREE.BoxGeometry(6.6 * IN, 3.6 * IN, 2.2 * IN), m.darkSteel, carrier, [-3.2 * IN, 0, 1.2 * IN]);   // arm to the hinge
-  mesh(cylZ(2.0 * IN, 2.0 * IN, 20), m.steel, carrier, [-6.8 * IN, 0, 3.3 * IN]);                               // vent axial nut
-  mesh(new THREE.BoxGeometry(2.2 * IN, 3.0 * IN, 2.6 * IN), m.darkSteel, carrier, [-6.8 * IN, 0.4 * IN, 5.2 * IN]);   // lock, slide box
-  mesh(cylY(1.5 * IN, 8 * IN), m.darkSteel, carrier, [0, 0, 0.6 * IN]);   // the hinge
+  // the carrier's body: a rounded housing over the screw, stepped, swept out to the hinge (Plates IX–XI)
+  mesh(latheZ([[0, 0], [6.4, 0], [6.4, 1.2], [5.6, 1.6], [5.4, 2.8], [4.2, 3.4], [0, 3.4]].map(([r, z]) => [r * IN, -z * IN]), 36).rotateY(Math.PI), m.darkSteel, carrier, [-6.8 * IN, 0, 0.1 * IN]);
+  mesh(new THREE.BoxGeometry(7.0 * IN, 5.4 * IN, 2.8 * IN), m.darkSteel, carrier, [-2.4 * IN, -0.6 * IN, 1.5 * IN]);   // swept to the hinge
+  mesh(cylZ(2.0 * IN, 2.0 * IN, 20), m.steel, carrier, [-6.8 * IN, 0, 4.3 * IN]);                               // vent axial nut
+  mesh(new THREE.BoxGeometry(2.2 * IN, 3.0 * IN, 2.6 * IN), m.darkSteel, carrier, [-6.8 * IN, 0.4 * IN, 6.0 * IN]);   // lock, slide box
+  mesh(cylY(1.5 * IN, 9 * IN), m.darkSteel, carrier, [0, 0, 0.6 * IN]);   // the hinge
+  // the lever: pivoted on the carrier's right, lying up and across the breech face when shut (Plate X);
+  // pulled to the rear and swung round to the right to open
   const lever = new THREE.Group();
-  lever.position.set(0.8 * IN, -1.5 * IN, 2.4 * IN);
+  lever.position.set(-1.2 * IN, -2.2 * IN, 3.2 * IN);
   carrier.add(lever);
+  mesh(cylZ(1.3 * IN, 1.6 * IN, 16), m.darkSteel, lever);                                       // its boss on the crank
   {
-    const l0 = V(0, 0, 0), l1 = v(1.4, -9.5, 11);
+    const l0 = V(0, 0, 0), l1 = v(-4.5, 10.5, 2.0);
     const bar = mesh(new THREE.BoxGeometry(1.1 * IN, 0.9 * IN, l0.distanceTo(l1)), m.steel, lever);
     bar.position.copy(l1).multiplyScalar(0.5);
     bar.quaternion.setFromUnitVectors(V(0, 0, 1), l1.clone().normalize());
-    mesh(cylY(0.75 * IN, 4 * IN), m.darkSteel, lever, [l1.x, l1.y - 1.0 * IN, l1.z]);
+    mesh(cylZ(0.7 * IN, 3.2 * IN, 10), m.darkSteel, lever, [l1.x, l1.y, l1.z + 1.2 * IN]);      // the grip, its catch beneath
   }
   gun.breechCarrier = carrier;
 
@@ -586,7 +595,7 @@ export function buildHow6(m) {
   gun.anchors = {
     breech: anchor(recoil, 0, by, zB),                         // the centre of the breech face
     lock: anchor(carrier, -6.8, 0.4, 6.4),                      // the firing lock, where the lanyard hooks on
-    lever: anchor(lever, 1.4, -10.5, 11),                       // the breech lever's handle
+    lever: anchor(lever, -4.5, 10.5, 3.2),                      // the breech lever's handle
     ql: anchor(elev, cw + 2.4, -4.6, 43.5),                     // the quick-loading gear's hand lever
     slideL: anchor(elev, -7.6, -1.6, 50), slideR: anchor(elev, 7.6, -1.6, 50),   // the cradle slides behind the breech
     sightEye: (() => { const o = new THREE.Object3D(); o.position.copy(dial.position).add(new THREE.Vector3(0, 0.086, 0.1)); rocking.add(o); return o; })(),
@@ -607,7 +616,9 @@ export function buildHow6(m) {
   gun.update = () => {
     const e = THREE.MathUtils.degToRad(gun.qeDeg);
     elev.rotation.x = e;
-    rocking.rotation.x = e;     // the sights follow the elevation through the parallel motion
+    // the sights follow the elevating arc through the parallel motion, not the cradle: when the
+    // quick-loading gear drops the howitzer to load, "no movement of the sights takes place" (p. 25)
+    rocking.rotation.x = THREE.MathUtils.degToRad(gun.arcDeg ?? gun.qeDeg);
     trav.rotation.y = -THREE.MathUtils.degToRad(THREE.MathUtils.clamp(gun.travDeg, -4, 4));
     recoil.position.z = gun.recoilPos * recoilLength(gun.qeDeg);
     carrier.rotation.y = gun.breechT * 1.75;
