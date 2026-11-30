@@ -55,7 +55,7 @@
   <div class="t3" id="status"></div>
 </header>
 
-<!-- Panels: one at a time, opened from the dock (or keys 1–6), above the scene -->
+<!-- Panels: one at a time, opened from the dock (or keys 1–7), above the scene -->
 <aside id="panel" hidden>
   <div class="pop-head"><span id="pop-title"></span><button id="pop-close" aria-label="Close panel" title="Close (Esc)">×</button></div>
   <div class="panes">
@@ -182,6 +182,38 @@
       </section>
     </div>
 
+    <div class="pane" data-pane="heavy" role="tabpanel" hidden>
+      <section>
+        <p class="scope-note">A siege battery of the Royal Garrison Artillery, four 6-inch 26-cwt howitzers of the corps heavy artillery, about 1,100 yds behind the brigade. It was not under the brigade's orders: it fired to the corps' plan, on trenches, strong points and the enemy's batteries. Here you can direct it, as the corps would.</p>
+        <div class="target-row">
+          <label for="sel-heavy-target">Target</label>
+          <select id="sel-heavy-target"></select>
+        </div>
+        <div class="readout">
+          <div title="From the centre of the battery"><span>Range</span><b id="hv-range">—</b></div>
+          <div title="Quadrant elevation for the range, full charge"><span>Q.E.</span><b id="hv-qe">—</b></div>
+          <div title="Time of flight"><span>Flight</span><b id="hv-tof">—</b></div>
+        </div>
+        <div class="line-note" id="hv-note"></div>
+        <div class="grid2">
+          <button id="hv-fire-one" title="No. 1 howitzer fires one round">One round</button>
+          <button id="hv-fire-bty" class="primary" title="Battery fire, 10 seconds: Nos. 1 to 4 in turn from the right">Battery fire</button>
+        </div>
+      </section>
+      <section>
+        <h3>Look at it</h3>
+        <div class="grid3">
+          <button data-hview="battery">Battery</button>
+          <button data-hview="side">Side</button>
+          <button data-hview="breech">Breech</button>
+          <button data-hview="front">Muzzle</button>
+          <button data-hview="layer">Layer's side</button>
+          <button data-hview="target">Target</button>
+        </div>
+        <p class="hint">Follow the shell (on the fire bar) rides with the next round fired.</p>
+      </section>
+    </div>
+
     <div class="pane" data-pane="sky" role="tabpanel" hidden>
       <section>
         <h3>Time of day <small id="sky-date"></small></h3>
@@ -271,6 +303,7 @@
   <button data-tab="gun" title="Your gun and its mechanism (4)">Gun<kbd>4</kbd></button>
   <button data-tab="sky" title="Time of day and weather (5)">Sky<kbd>5</kbd></button>
   <button data-tab="settings" title="Settings and the map (6)">Settings<kbd>6</kbd></button>
+  <button data-tab="heavy" id="tab-heavy" title="The heavy artillery behind the brigade (7)" hidden>Heavies<kbd>7</kbd></button>
   <button id="btn-start" title="Start here: the tutorial, a fire mission or the barrage">Start here</button>
   <button id="btn-help" class="help" title="Keys and mouse (?)">?</button>
 </nav>

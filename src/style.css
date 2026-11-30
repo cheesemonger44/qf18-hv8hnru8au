@@ -389,6 +389,13 @@ body.touring #help, body.flying #help { display: none; }
 #dock button:hover { background: rgba(255,255,255,0.07); color: var(--ink); }
 #dock button.on { background: rgba(201,162,90,0.22); color: var(--brass-hi); }
 #dock button kbd { font-size: 9px; margin-left: 6px; padding: 0 4px; opacity: 0.7; vertical-align: 1px; }
+/* (seven panels and Start here: tighter on middling screens so the dock stays clear of the fire bar) */
+@media (max-width: 1180px) and (min-width: 721px) {
+  #dock { max-width: calc(100vw - 250px); overflow-x: auto; scrollbar-width: none; }
+  #dock button { padding: 6px 7px; font-size: 13px; letter-spacing: 0.03em; }
+  #dock button kbd { margin-left: 4px; }
+}
+@media (max-width: 960px) and (min-width: 721px) { #dock button kbd { display: none; } }
 #dock button.help { font-family: var(--ui); font-size: 13px; font-weight: 600; padding: 6px 12px; border-left: 1px solid rgba(239,230,207,0.12); border-radius: 0 5px 5px 0; }
 
 #firebar {

@@ -131,7 +131,10 @@ instancing as the field guns. What comes from where:
 | Trunnion position, cradle extent, saddle and trail outlines, spade, handwheels | Plates VII and VIII (scale 1/18), read on a 3-in grid | ±1 in |
 | Wheels: 14 oak spokes (double-spoke, back row dished), 7 ash felloes, 6-in tyre, 14 nave bolts, 14 tyre bolts | text p. 14; Plates IX–XI | spoke section and nave flange size ASSUMED from the photographs |
 | Breech: Welin screw on a carrier hinged on the right, single lever on the right | text pp. 6–7; Plates II–IV, X | carrier and lever drawn simplified |
-| Recoil: about 52 in level to 24 in at 45°, linear between | text p. 12 | the handbook gives only the two ends; linear in between is ASSUMED (as for the 4.5-in) |
+| Recoil: 54 in level to 24 in at 45°, linear between | Plates VII and XV (54 in nominal, 56 in metal to metal); the text p. 12 says "approximately 52" | the handbook gives only the two ends; linear in between is ASSUMED (as for the 4.5-in) |
+| Cradle: in section a deep U narrowing to a rounded keel, the buffer cylinder high in it and the recuperator's liquid cylinder low; 62.7 in from the trunnions to its rear end; front cap to the same section | Plate XXI Fig. 1 (the cradle's end with the cap off), Plate XV (scale 1/8.5), Plates VII and XI | first built as a rectangular box, which looked wrong against photographs (user feedback, 30 Nov 2026); rebuilt to the plates |
+| Trunnions 4.3 in below the bore axis | Plate XV (dimensioned) | first read as 3½ in off Plate VII |
+| Buffer and recuperator body: one block, about 79 in long, fixed to the breech ring's lug, recoiling inside the cradle; piston rod and ram fixed to the front cap | text p. 18; Plate XV | its section is ASSUMED to follow the cradle's inside it (no section of the body found) |
 | Sights: No. 7 dial sight on the left (rocking bar, range drum, cross level), No. 1 dial sight on a pillar on the right, eyepiece 4 ft 9¾ in | text pp. 12, 15, 25; table p. 23 | reuses the project's No. 7 dial sight model for both; the No. 1 is a different, older pattern (Plate XXVI), not yet modelled separately |
 | Brakes | text p. 15; Plates VII, VIII, XII | arm, block and screw positions approximate |
 | Cradle front cap, gravity tank, quick-loading lever, cut-off gear, depression stop, recoil scale | text pp. 16–18; Plates VIII, XI | shapes simplified from the plan and photographs |
@@ -147,6 +150,16 @@ instancing as the field guns. What comes from where:
 - Position from P-SEPT15: low sandbag wall round the front and flanks, planks under the wheels and baulks under the trail, the spade's pit, shells stood on their bases to the right rear (24 per howitzer: **ASSUMED** number), cartridge boxes to the left rear (**ASSUMED**: plain wooden boxes; the 1916 packing of 6-in cartridges has not been found), a dug-out between each pair of howitzers (**ASSUMED**, as in the field batteries).
 - No empty cases on the ground: B.L. charges are in silk bags and burn away.
 - Sited in open pasture in front of a wood about 1,100 yds behind A Battery (see Siting above).
+
+## Firing (src/heavies.js; the Heavies panel)
+
+- **Laying:** the battery is laid from its centre on the chosen target, the four howitzers parallel (as the field batteries are, so their rounds spread across the battery's front). Elevation from a trajectory fitted to 1,400 ft/s and 9,500 yds at 45° (see above). With *Corrections of the moment* on, the same correction for the reported wind and the air's temperature and barometer as the field guns'. Checked: four rounds at 5,450 yds fell 4–23 yds from the range, spread 107 yds across the line, about the width of the battery's front.
+- The fitted trajectory's maximum comes out at about 9,625 yds a little below 45°, against the 9,500 yds quoted: to revisit with a range table.
+- **Battery fire:** Nos. 1 to 4 in turn, 10 seconds apart (**ASSUMED**: within the 2 rounds a minute quoted as the maximum, W-6).
+- **Scatter:** the 4.5-in's figures (**ASSUMED**: no 6-in 50% zones found yet).
+- **Recoil and run-up:** out in 0.09 s, back in about 2 s (**ASSUMED**: the handbook gives no times).
+- **The burst and crater:** scaled from the 4.5-in's by the cube root of the H.E. filling, 11 lb 5 oz against 4.3 lb: a crater about 4.2 m across and 1.3 m deep (**ASSUMED**: no measured 6-in crater found). The sound is sound design, not a recording.
+- **Not modelled yet:** the detachment and its drill (the shells fire themselves); the lower charges; shrapnel and gas shell.
 
 ## Still to research or do
 

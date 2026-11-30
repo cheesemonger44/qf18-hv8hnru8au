@@ -1660,7 +1660,7 @@ async function main() {
     const still = wind.meanMph < 5 && tempF < 50 ? 0.7 : 1;
     fx.smoke.rise = THREE.MathUtils.clamp(0.55 + (tempF - 30) / 80, 0.5, 1.5) * still;
     fx.smoke.ageing = THREE.MathUtils.clamp(1 - (55 - tempF) / 140, 0.7, 1.3);
-    brigade.relayAll();
+    brigade.relayAll(); if (heavies) heavies.relay();
     syncAirUI();
   };
   // from the weather, unless you have set it yourself (and only when the rounded temperature changes)
@@ -1673,11 +1673,11 @@ async function main() {
   };
   $('sl-temp').addEventListener('input', (e) => { airState.manual = true; applyAir(+e.target.value, AIR.inHg); });
   $('sl-baro').addEventListener('input', (e) => { airState.manual = true; applyAir(AIR.tempF, +e.target.value); });
-  $('sl-wspd').addEventListener('input', (e) => { wind.set(+e.target.value, wind.meanFrom); cond.reported.copy(wind.aloft); brigade.relayAll(); applyAir(AIR.tempF, AIR.inHg); tipLast = ''; windTip(); });
-  $('sl-wdir').addEventListener('input', (e) => { wind.set(wind.meanMph, +e.target.value); cond.reported.copy(wind.aloft); brigade.relayAll(); syncAirUI(); tipLast = ''; windTip(); });
+  $('sl-wspd').addEventListener('input', (e) => { wind.set(+e.target.value, wind.meanFrom); cond.reported.copy(wind.aloft); brigade.relayAll(); if (heavies) heavies.relay(); applyAir(AIR.tempF, AIR.inHg); tipLast = ''; windTip(); });
+  $('sl-wdir').addEventListener('input', (e) => { wind.set(wind.meanMph, +e.target.value); cond.reported.copy(wind.aloft); brigade.relayAll(); if (heavies) heavies.relay(); syncAirUI(); tipLast = ''; windTip(); });
   document.querySelectorAll('[data-gusty]').forEach((b) => b.addEventListener('click', () => { wind.gusty = +b.dataset.gusty; syncAirUI(); }));
   $('btn-correct').addEventListener('click', () => {
-    cond.correct = !cond.correct; brigade.relayAll(); syncAirUI();
+    cond.correct = !cond.correct; brigade.relayAll(); if (heavies) heavies.relay(); syncAirUI();
     caption(cond.correct ? 'Corrections of the moment: the guns allow for the wind and the air' : 'Corrections off: the guns are laid by the range table alone', 2.6);
   });
   document.querySelectorAll('[data-weather]').forEach((b) => b.addEventListener('click', () => airFromWeather(true)));
@@ -1800,9 +1800,9 @@ async function main() {
     });
   });
   // ---------------- the controls ----------------
-  // The scene has the screen. A dock at the foot opens one panel at a time (or keys 1–6), the fire bar
+  // The scene has the screen. A dock at the foot opens one panel at a time (or keys 1–7), the fire bar
   // stays at hand, and everything frequent has a key (? lists them). H hides all of it.
-  const PANELS = { orders: 'Orders', barrage: 'Creeping barrage', view: 'Views', gun: 'Your gun', sky: 'Time and weather', settings: 'Settings' };
+  const PANELS = { orders: 'Orders', barrage: 'Creeping barrage', view: 'Views', gun: 'Your gun', sky: 'Time and weather', settings: 'Settings', heavy: 'Heavy artillery' };
   let openPane = null;
   const showPanel = (t) => {
     openPane = t && t !== openPane ? t : null;
@@ -1847,6 +1847,57 @@ async function main() {
       if (state.camMode !== 'orbit') setCamMode('orbit');
       flyTo(new THREE.Vector3(st.x + st.view[0], st.y + st.view[1], st.z + st.view[2]), new THREE.Vector3(st.x, st.y + 1, st.z), 2.0);
     });
+  }
+  // ---------------- the heavy artillery (src/heavies.js): the Heavies panel ----------------
+  if (heavies) {
+    const bat = heavies.batteries[0];
+    heavies.ctx = {
+      shells, fx, audio, craters, sched, ease, cond,
+      hooks: {
+        onShell: (s) => { if (state.shellCam && state.camMode !== 'shell') { state.lastBurst = null; followShell(s); } },
+        onBurst: (bp, s) => { if (s === state.followed) state.lastBurst = bp; infantry.blast(bp, 2.0); },
+        onFire: (pos) => { state.blast = { pos: pos.clone(), time: clockT }; shake(Math.min(1.4, 12 / (camDist(pos) + 2))); },
+      },
+    };
+    $('tab-heavy').hidden = false;
+    const sel = $('sel-heavy-target');
+    for (const t of TARGETS) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; sel.appendChild(o); }
+    const yds = (x) => Math.round(x / 25) * 25;
+    const fmt = (x) => x.toLocaleString('en-GB');
+    const readout = () => {
+      sel.value = bat.target.id;
+      $('hv-range').textContent = `${fmt(yds(bat.rangeYds))} yds`;
+      $('hv-qe').textContent = `${bat.qe.toFixed(1)}°`;
+      $('hv-tof').textContent = `${bat.tof.toFixed(0)} s`;
+      $('hv-note').textContent = bat.rangeYds > bat.maxYds ? `Out of range: the 6-in howitzer reaches ${fmt(bat.maxYds)} yds with its full charge.`
+        : `Laid on the ${bat.target.name.toLowerCase()}, ${fmt(yds(bat.maxYds - bat.rangeYds))} yds inside its reach.`;
+    };
+    heavies.relay();
+    readout();
+    sel.addEventListener('change', () => { const t = TARGETS.find((x) => x.id === sel.value); if (t) { heavies.lay(bat, t); readout(); } });
+    $('hv-fire-one').addEventListener('click', () => { if (bat.rangeYds <= bat.maxYds) heavies.fire(bat, 'one'); });
+    $('hv-fire-bty').addEventListener('click', () => { if (bat.rangeYds <= bat.maxYds) heavies.fire(bat, 'battery', 10); });
+    // views, in the frame of No. 1 howitzer (or the battery's)
+    const HV = {
+      battery: () => { const r = new THREE.Matrix4().makeRotationY(bat.pieces[0].gun.root.rotation.y), c = bat.centre; return [c.clone().add(V3(-34, 12, 40).applyMatrix4(r)), c.clone().add(V3(-2, 0, -6).applyMatrix4(r))]; },
+      side: () => [[-8.5, 1.4, 1.2], [0, 0.95, 1.2]],
+      breech: () => [[1.6, 1.9, 3.4], [0, 1.15, 0.9]],
+      front: () => [[2.4, 1.1, -5.0], [0, 0.95, -0.6]],
+      layer: () => [[-2.6, 1.75, 2.6], [-0.2, 1.2, 0.2]],
+      target: () => {
+        const T = bat.target, from = bat.centre, look = T.look || 70;
+        const TP = V3(T.x, H(T.x, T.z), T.z);
+        const back = V3(from.x - T.x, 0, from.z - T.z).normalize(), side = V3(-back.z, 0, back.x);
+        const eye = TP.clone().addScaledVector(back, look * 3.0).addScaledVector(side, look * 1.3);
+        return [eye.setY(Math.max(TP.y, H(eye.x, eye.z)) + look * 0.85), TP.clone().setY(TP.y + 2)];
+      },
+    };
+    document.querySelectorAll('[data-hview]').forEach((b) => b.addEventListener('click', () => {
+      if (state.camMode !== 'orbit') setCamMode('orbit');
+      let [e, t] = HV[b.dataset.hview]();
+      if (Array.isArray(e)) { const g = bat.pieces[0].gun.root; g.updateMatrixWorld(true); e = g.localToWorld(V3(...e)); t = g.localToWorld(V3(...t)); }
+      flyTo(e, t, 1.8, ['side', 'breech', 'front', 'layer'].includes(b.dataset.hview) ? 36 : 42);
+    }));
   }
   if (hqLabel) {
     hqLabel.element.title = 'Click to go to brigade headquarters';
@@ -2518,7 +2569,7 @@ async function main() {
       if (!barrage.on) $('btn-barrage').click();
     } else {
       flyTo(...VIEWS.overview(), 2.0);
-      caption('Press F to fire · 1–6 open the panels · ? for all the keys', 5);
+      caption('Press F to fire · 1–7 open the panels · ? for all the keys', 5);
     }
   });
   $('btn-mission').addEventListener('click', () => openTutorial('mission'));
@@ -2606,7 +2657,7 @@ async function main() {
     else if (k === 'm') { setSound(!state.sound); caption(state.sound ? 'Sound on' : 'Sound off', 1.2); }
     else if (k === 'h') setClean(!document.body.classList.contains('clean'));
     else if (k === '?' || k === '/') showHelp($('helpbox').hidden);
-    else if (k >= '1' && k <= '6' && !e.shiftKey) showPanel(Object.keys(PANELS)[+k - 1]);
+    else if (k >= '1' && k <= (heavies ? '7' : '6') && !e.shiftKey) showPanel(Object.keys(PANELS)[+k - 1]);
     else if (k === 'v' && state.camMode !== 'free') {
       const seq = ['overview', 'battery', 'brigade', 'target', 'barrage'];
       state.viewI = ((state.viewI ?? 0) + (e.shiftKey ? seq.length - 1 : 1)) % seq.length;
@@ -2759,7 +2810,7 @@ async function main() {
     shells.wind.copy(wind.aloft);
     WIND.copy(wind.surface);
     cond.reportT += dt;
-    if (cond.reportT > 150) { cond.reportT = 0; cond.reported.copy(wind.aloft); brigade.relayAll(); }
+    if (cond.reportT > 150) { cond.reportT = 0; cond.reported.copy(wind.aloft); brigade.relayAll(); if (heavies) heavies.relay(); }
     if (Math.floor(wind.t / 2) !== Math.floor((wind.t - dt) / 2)) windTip();   // the tooltip, every couple of seconds
     // the sun's shadow map covers a few metres round whatever you are looking at
     const sf = state.camMode === 'orbit' ? controls.target
@@ -3017,7 +3068,7 @@ async function main() {
   {
     const skip = (() => { try { return localStorage.getItem('qf.start') === 'off'; } catch (e) { return false; } })();
     if (!skip && !new URL(location.href).searchParams.has('nostart')) showStart(true);
-    else setTimeout(() => caption('Press F to fire · 1–6 open the panels · ? for all the keys', 5), 900);
+    else setTimeout(() => caption('Press F to fire · 1–7 open the panels · ? for all the keys', 5), 900);
   }
 
   // expose for debugging in the console

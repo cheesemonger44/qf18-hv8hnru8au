@@ -406,16 +406,17 @@ Behind the brigade, on the summer farmland, stands a **siege battery of the Roya
 - **How many.** On 1 July 1916 the British had 427 heavy guns and howitzers on 25,000 yds of front, about one to every 58½ yds (Official History). On our 750 yds that is about 13. In the proportions of the day that makes a battery each of 60-pounders and 6-inch howitzers and a section each of 8-inch and 9.2-inch howitzers: twelve pieces. The 6-inch howitzers are the first in place; the others follow.
 - **The howitzer** is built from the War Office handbook of the B.L. 6-inch 26-cwt Mk I howitzer on its Mk I travelling carriage (1919), from its dimension tables, descriptions and scale drawings:
   - a howitzer 87.55 in long (13.3 calibres of bore), firing a 100-lb shell
-  - a U-shaped cradle that carries it at full recoil (about 52 in level, cut down to 24 in at 45°)
+  - a deep cradle, narrowing to a rounded keel, that carries it at full recoil (54 in level, cut down to 24 in at 45°)
   - a saddle traversing 4° either way on a box trail with a spade
   - 5-ft wheels with fourteen spokes and 6-in tyres
   - the No. 7 dial sight on the left and the No. 1 on the right
   - no shield
 - **The position** follows a photograph of a 6-inch howitzer in action on the Somme in September 1916: no deep pit, a low wall of sandbags, planks and timber underfoot, and the shells stood on their bases beside the trail. There are no empty cases: the charges were in silk bags.
 - **Where.** No rule for siting siege batteries has been found. They stand about 1,100 yds behind A Battery, in front of a wood, laid on the hostile battery at 5,600 yds, well within their 9,500-yd reach.
+- **The Heavies panel** (`7`) directs the battery as the corps would: choose its target (it reaches the railhead at about 8,300 yds, which the field guns can't), see the range, elevation and time of flight, fire one round or the battery (Nos. 1 to 4 in turn, 10 seconds apart), and look at the battery, a howitzer from the side, the breech, the muzzle, the layer's side or the target. *Follow the shell* rides with the next round. With *Corrections of the moment* on, the howitzers are laid for the day's wind and air, like the field guns.
 - Every figure, its source, and what is assumed: [docs/heavy-artillery-notes.md](docs/heavy-artillery-notes.md).
 
-Not yet done: the detachments and their drill, firing, the 60-pounders and the 8-inch and 9.2-inch howitzers, and the other maps.
+Not yet done: the detachments and their drill (for now the howitzers fire themselves), the lower charges, the 60-pounders and the 8-inch and 9.2-inch howitzers, and the other maps.
 
 ## What is simplified, and why
 
@@ -457,11 +458,12 @@ An earlier version had the recoil gear in a cradle *under* the barrel. That was 
 The scene has the screen. Three things sit over it, and all of them can be hidden with `H`:
 
 - **The title**, top left, with a line under it giving your gun, its battery, what it is laid on, the time and the weather.
-- **The dock**, bottom left, opens one panel at a time above it (or press `1`–`6`; press again, `Esc` or × to close):
+- **The dock**, bottom left, opens one panel at a time above it (or press `1`–`7`; press again, `Esc` or × to close):
   - **Orders** (`1`): the batteries firing when *Brigade* is chosen, the target, ammunition and (for howitzers) charge, then the laying controls (range, angle of sight, deflection) with the Q.E., fuze setting and rounds fired. The Q.E. and fuze are as your gun is actually laid, wind allowance included. The 18-pr elevates no more than 16° in all, angle of sight included (the howitzer 45°). If the range and angle of sight together ask for more, the gun stops at its limit. The Q.E. then shows what is left for the range, and a note gives the range that reaches. The fuze is set for that elevation, so it matches the shell's real flight. Hover over **Fuze** for who set it.
   - **Barrage** (`2`): the creeping barrage.
   - **Views** (`3`): cameras round the gun and further off, the observation posts, the look-through views, the free camera and the cinematic orbit.
   - **Gun** (`4`): your gun among the sixteen, the laying tutorial, the fire mission, the ammunition, the night tour, and the mechanism (breech, cutaway, part labels, slow motion).
+  - **Heavies** (`7`, on the summer farmland): the siege battery behind the brigade: its target, fire, and views of it (see *The heavy artillery*).
   - **Start here**: the start screen again.
   - **Sky** (`5`): the time of day, the weather, and the air and the wind.
   - **Settings** (`6`): trajectory, sound, gun crews, words of command, map labels (every name over the map, the barrage's included), who's who (the labels on the men), fire along the front, flares at night, period film, units, and the map. **Period film** (off by default) is a filter over the whole picture: much less colour, warm highlights and cool shadows, faded blacks, a heavier vignette and coarser grain, like a tinted period photograph. **Units** chooses imperial (yards, feet, feet per second, miles an hour, as the Royal Artillery used, and the default) or metric. The orders and range tables stay in yards inside the program, and the gun's own range drum is still figured in yards, as it was on the real gun.
@@ -481,7 +483,7 @@ Press `?` for all the keys:
 | `F` · `Shift`+`F` | Fire the order · keep firing on or off |
 | `Y` · `T` | Follow the shell · show its trajectory |
 | `B` · `X` | Open or close the breech · slow motion |
-| `1`–`6` · `?` · `H` · `Esc` | Open a panel · keys and mouse · hide all controls · close the panel or leave a view |
+| `1`–`7` · `?` · `H` · `Esc` | Open a panel · keys and mouse · hide all controls · close the panel or leave a view |
 | `V` (`Shift`+`V` back) | Next view: overview, battery, brigade, target, barrage |
 | `O` (`Shift`+`O` back) | Next observation post |
 | `G` | Naked eye or field glasses (at a post, or Downrange) |

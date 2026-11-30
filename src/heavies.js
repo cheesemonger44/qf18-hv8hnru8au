@@ -21,7 +21,14 @@ import { mulberry } from './environment.js';
 import { strip, faceWay, merge, mergeAll, sandbagTexture, spoilTexture } from './trenches.js';
 import { bakeObject, bakeGun, Instancer, Rack } from './bake.js';
 import { ballisticsFor } from './ballistics.js';
-import { buildHow6, buildShell6, H6 } from './heavy/how6.js';
+import { AIR } from './air.js';
+import { buildHow6, buildShell6, H6, recoilLength } from './heavy/how6.js';
+
+const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
+// The 6-in H.E. burst and crater against the 4.5-in's (4.3 lb of amatol: a crater about 3 m across and
+// 1 m deep): 11 lb 5 oz of H.E. (handbook, p. 61). Scaled by the cube root of the filling (ASSUMED: no
+// measured 6-in crater has been found): about 4.2 m across and 1.3 m deep.
+const BURST6 = 2.0, CRATER6 = { r: 2.1, d: 1.3 };
 
 const YD = 0.9144;
 // The 6-in 26-cwt's ballistics with the full charge: 1,400 ft/s and 9,500 yds with the 100-lb shell
@@ -75,12 +82,105 @@ export function buildHeavies(scene, m, targets) {
     template.root.updateMatrixWorld(true);
     scene.updateMatrixWorld(true);
     bat.instancer = new Instancer(scene, template, pieces.map((p) => p.gun));
-    out.batteries.push(Object.assign(bat, { pieces, target: t, rangeYds, qe }));
+    const centre = new THREE.Vector3(pieces.reduce((a, p) => a + p.x, 0) / pieces.length, 0, pieces.reduce((a, p) => a + p.z, 0) / pieces.length);
+    centre.y = H(centre.x, centre.z);
+    pieces.forEach((p) => { p.bat = bat; });
+    out.batteries.push(Object.assign(bat, { pieces, target: t, rangeYds, qe, centre, yaw }));
     out.pieces.push(...pieces);
   }
+  // ---- laying and firing (main.js gives out.ctx: shells, fx, audio, craters, sched, ease, hooks) ----
+  const B = ballisticsFor(HOW6_SPEC);
+  const ch = HOW6_SPEC.charges[0];
+  out.bal = B;
+  out.ctx = null;
+  // Lay a battery on a target: the line from the battery's centre, every howitzer parallel to it (their
+  // trails shifted round by handspikes for a big switch, the saddle's 4° of traverse for the rest), and
+  // the elevation for the range from the range table. Takes a few seconds unless `now`.
+  out.lay = (bat, target, now = false) => {
+    const c = bat.centre, dx = target.x - c.x, dz = target.z - c.z;
+    bat.target = target;
+    bat.rangeYds = Math.hypot(dx, dz) * 1.0936;
+    bat.maxYds = B.rangeMax(0, 'he');
+    // from the range table; then, with "corrections of the moment" on, allowing for the reported wind and
+    // the air's temperature and barometer, as the field guns do (src/piece.js, aim)
+    const yaw0 = Math.atan2(-dx, -dz), qe0 = B.yardsToQE(bat.rangeYds, 0, 'he');
+    let qe = qe0, yaw = yaw0;
+    const cond = out.ctx && out.ctx.cond;
+    if (cond && cond.correct) {
+      const w = cond.reported, RA = cond.airReported;
+      const R = (p) => Math.hypot(p.x, p.z), ang = (p) => Math.atan2(-p.x, -p.z);
+      const T = B.fly(qe0, 0, yaw0), slope = (R(B.fly(qe0 + 0.05, 0, yaw0)) - R(T)) / 0.05;
+      for (let i = 0; i < 3; i++) {
+        const A = B.fly(qe, 0, yaw, RA.mvF, w.x, w.z, 0.02, RA.rho);
+        yaw += ang(T) - ang(A);
+        if (Math.abs(slope) > 1e-3) qe += (R(T) - R(A)) / slope;
+      }
+      qe = THREE.MathUtils.clamp(qe, 0, 45);
+    }
+    bat.qe = qe; bat.qe0 = qe0;
+    bat.tof = B.trajectory(bat.qe, 0).tof;
+    for (const p of bat.pieces) {
+      const y0 = p.gun.root.rotation.y, q0 = p.gun.qeDeg;
+      let dy = yaw - y0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      const set = (k) => { p.gun.root.rotation.y = y0 + dy * k; p.gun.setElev(q0 + (bat.qe - q0) * k); p.yaw = p.gun.root.rotation.y; out.moved(p); };
+      if (now || !out.ctx) set(1);
+      else out.ctx.sched.tween(Math.min(8, 2 + Math.abs(dy) * 20 + Math.abs(bat.qe - q0) * 0.15), set, out.ctx.ease.inOut);
+    }
+  };
+  const pool = [];
+  const projectile = () => pool.pop() || (() => { const g = new THREE.Group(); const sh = buildShell6(m); g.add(sh); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g; })();
+  // Fire one howitzer: the shell leaves along the bore, with a little scatter, flies through the air of the
+  // day and the wind, and bursts on impact; the howitzer recoils and the recuperator runs it back up.
+  out.fireOne = (p) => {
+    const { shells, fx, audio, craters, sched, ease, hooks = {} } = out.ctx;
+    const g = p.gun;
+    g.root.updateMatrixWorld(true);
+    const pos = g.muzzle.getWorldPosition(new THREE.Vector3());
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(g.recoil.getWorldQuaternion(new THREE.Quaternion()));
+    const D2R = Math.PI / 180, across = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+    // (scatter: the same order as the 4.5-in's, ASSUMED: no 6-in figures found yet)
+    dir.applyAxisAngle(across, gauss() * 0.02 * D2R).applyAxisAngle(new THREE.Vector3(0, 1, 0), gauss() * 0.05 * D2R).normalize();
+    const proj = projectile();
+    const s = shells.launch(proj, pos.clone().addScaledVector(dir, 0.5), dir, {
+      speed: ch.mv * (1 + gauss() * 0.0035) * AIR.mvF, k: ch.k * AIR.rho,
+      onImpact: (pt) => {
+        fx.groundBurst(pt, BURST6);
+        if (craters) craters.add(pt, CRATER6);
+        audio.burst(pt, 'he6');
+        hooks.onBurst && hooks.onBurst(pt, s);
+      },
+      onDone: () => pool.push(proj),
+    });
+    s.from = pos.clone(); s.nature = 'he'; s.heavy = true; s.tofEst = p.bat.tof;
+    s.kindLabel = `H.E., 100-lb · siege battery No. ${p.no}`;
+    hooks.onShell && hooks.onShell(s, p);
+    fx.muzzleBlast(pos, dir, 1.6);
+    audio.gun(pos, 'how6');
+    hooks.onFire && hooks.onFire(pos, p);
+    // recoil, about 52 in level and less as the elevation rises; the recuperator returns it in about two
+    // seconds (ASSUMED: the handbook gives no time)
+    return (async () => {
+      await sched.tween(0.09, (k) => { g.setRecoil(k); out.moved(p); }, ease.outQuad);
+      await sched.wait(0.15);
+      await sched.tween(2.0, (k) => { g.setRecoil(1 - k); out.moved(p); }, ease.inOut);
+    })();
+  };
+  // lay every battery again on its target (the weather report has changed, or corrections were turned on or off)
+  out.relay = () => { for (const b of out.batteries) out.lay(b, b.target); };
+  // Battery fire: Nos. 1 to 4 in turn from the right, `interval` seconds apart
+  out.fire = async (bat, which = 'battery', interval = 10) => {
+    if (!out.ctx) return;
+    const list = which === 'battery' ? bat.pieces : [bat.pieces[0]];
+    for (let i = 0; i < list.length; i++) {
+      if (i) await out.ctx.sched.wait(interval);
+      out.fireOne(list[i]);
+    }
+  };
+
   // each frame (after world matrices are up to date): copy moved howitzers into their instances
   out.update = (cam) => { for (const b of out.batteries) b.instancer.update(cam); };
   out.moved = (piece) => { for (const b of out.batteries) { const k = b.pieces.indexOf(piece); if (k >= 0) b.instancer.dirty[k] = true; } };
+  for (const b of out.batteries) out.lay(b, b.target, true);
   return out;
 }
 

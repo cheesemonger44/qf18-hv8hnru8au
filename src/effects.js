@@ -421,13 +421,14 @@ export function buildEffects(scene, tex, fog, audio) {
     }
   };
 
-  fx.muzzleBlast = (pos, dir) => {
+  // k: how much bigger than the field guns' (the heavies' larger charges)
+  fx.muzzleBlast = (pos, dir, k = 1) => {
     flashLight.position.copy(pos).addScaledVector(dir, 0.6);
     flashT = 0;
     // fireball: a few bright puffs pushed down the line of fire
     for (let i = 0; i < 12; i++) {
-      const v = dir.clone().multiplyScalar(rnd(4, 26)).add(rndDir().multiplyScalar(rnd(1, 5)));
-      fire.emit({ pos: pos.clone().addScaledVector(dir, rnd(0.1, 0.9)), vel: v, life: rnd(0.05, 0.11), size0: rnd(0.3, 0.6), size1: rnd(0.9, 1.8),
+      const v = dir.clone().multiplyScalar(rnd(4, 26) * k).add(rndDir().multiplyScalar(rnd(1, 5) * k));
+      fire.emit({ pos: pos.clone().addScaledVector(dir, rnd(0.1, 0.9)), vel: v, life: rnd(0.05, 0.11) * Math.sqrt(k), size0: rnd(0.3, 0.6) * k, size1: rnd(0.9, 1.8) * k,
         color: _col.setRGB(9, 5.2, 2.2), alpha: 1, drag: 8, buoy: 0, fadeIn: 0.001, grow: 0.3, wind: 0 });
     }
     // side flash (the muzzle "star")
@@ -437,10 +438,10 @@ export function buildEffects(scene, tex, fog, audio) {
         color: _col.setRGB(8, 4.5, 1.8), alpha: 0.9, drag: 10, buoy: 0, fadeIn: 0.001, wind: 0 });
     }
     // the big cloud of smoke (cordite still gives a greyish-white cloud)
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < Math.round(90 * Math.min(k, 1.6)); i++) {
       const fwd = Math.pow(Math.random(), 0.7);
-      const v = dir.clone().multiplyScalar(rnd(2, 40) * fwd).add(rndDir().multiplyScalar(rnd(0.5, 7)));
-      smoke.emit({ pos: pos.clone().addScaledVector(dir, rnd(0, 1.2)), vel: v, life: rnd(5, 11), size0: rnd(0.3, 0.8), size1: rnd(3.2, 6.5),
+      const v = dir.clone().multiplyScalar(rnd(2, 40) * fwd * k).add(rndDir().multiplyScalar(rnd(0.5, 7) * k));
+      smoke.emit({ pos: pos.clone().addScaledVector(dir, rnd(0, 1.2)), vel: v, life: rnd(5, 11), size0: rnd(0.3, 0.8) * k, size1: rnd(3.2, 6.5) * k,
         color: smokeCol(rnd(0.78, 0.95)), alpha: rnd(0.35, 0.6), drag: rnd(1.6, 3.2), buoy: rnd(0.15, 0.45), fadeIn: 0.03, grow: 0.28 });
     }
     // dust thrown up from the ground under the muzzle
