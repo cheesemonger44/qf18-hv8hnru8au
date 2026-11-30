@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side by side</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="src/compare.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<!-- The guns side by side, at true scale, with their particulars compared. Not part of the demonstration's
+     battlefield: a plain ground, the guns as built in src/gun.js, src/howitzer.js and src/heavy/how6.js. -->
+<div id="layout">
+  <section id="stage">
+    <div id="scene"></div>
+    <header id="head">
+      <a class="back" href="index.html">← Back to the battery</a>
+      <h1>Side by side</h1>
+      <div class="sub">The guns at true scale · the ground ruled in 1-metre squares · scale poles 6 ft, banded by the foot</div>
+    </header>
+    <div id="bar">
+      <div class="grp" role="group" aria-label="View">
+        <span class="lbl">View</span>
+        <button data-view="three" class="on">Three-quarter</button>
+        <button data-view="side">Side</button>
+        <button data-view="front">Front</button>
+        <button data-view="plan">From above</button>
+      </div>
+      <div class="grp" role="group" aria-label="Arrangement">
+        <span class="lbl">Stand them</span>
+        <button data-arr="abreast" class="on" title="Wheel to wheel, all facing the same way, muzzles in line">Abreast</button>
+        <button data-arr="file" title="One after another, broadside on, so each profile can be seen whole from the side">End to end</button>
+      </div>
+      <div class="grp" role="group" aria-label="Elevation">
+        <span class="lbl">Elevation</span>
+        <button data-elev="0">Level</button>
+        <button data-elev="10" class="on">10°</button>
+        <button data-elev="max">Full</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="dims" checked> Dimensions</label>
+    </div>
+    <div id="loading">Building the guns…</div>
+  </section>
+
+  <aside id="panel">
+    <h2>The particulars</h2>
+    <p class="lede">Figures from the War Office handbooks and other sources the demonstration was built from. A dash means the figure is not in them; nothing has been filled in by guesswork. Hover over a figure for where it comes from.</p>
+    <div class="tablewrap"><table id="stats"></table></div>
+
+    <h2>Reach</h2>
+    <p class="lede" id="range-lede"></p>
+    <div class="rangebar">
+      <div class="grp" role="group" aria-label="Measured from">
+        <button data-from="gun" class="on">From each gun</button>
+        <button data-from="map" title="Each battery where it stands on the summer farmland map: D Battery about 440 yds behind A, the siege battery about 1,100 yds behind">As placed on the map</button>
+      </div>
+    </div>
+    <div id="chart"></div>
+
+    <h2>Sources</h2>
+    <div id="sources" class="sources"></div>
+  </aside>
+</div>
+<script type="module" src="src/compare.js"></script>
+</body>
+</html>

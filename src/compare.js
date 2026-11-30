@@ -1,0 +1,733 @@
+// compare.html: the guns side by side, at true scale, on a plain ruled ground, with their particulars
+// and their reach compared. The guns are the demonstration's own models (src/gun.js, src/howitzer.js,
+// src/heavy/how6.js), built with the same materials and drawn with the same renderer settings as main.js.
+//
+// Every figure in GUNS is taken from the project's own researched notes and code, and says where it came
+// from (the `src` of each figure is shown when you hover over it):
+//   README.md                         the 18-pounder and 4.5-inch sections, "How accurate is the 18-pounder?",
+//                                     the creeping barrage, the craters, the heavy artillery, Downrange
+//   docs/heavy-artillery-notes.md     the 6-inch 26-cwt: War Office handbook (1919), drill (1920), numbers on the Somme
+//   docs/research-6in-ranges-ammo.md  the 6-inch's velocity and range (US Handbook of Ordnance Data, 1918), charges,
+//                                     shells; the 18-pr's and 4.5-in's recoil from their handbooks (1913, 1915)
+//   src/guns/qf18.js, src/guns/how45.js, src/effects.js, src/heavies.js   range table figures, velocities, charges
+// A figure that is not in those is null and shows as a dash. Nothing is filled in by guesswork.
+//
+// ADDING A GUN: append an entry to GUNS below. It needs
+//   id, name, short (for the chart), sub (the line under the label), colour (for its label, column and bar)
+//   build(m, tex) → the builder's `gun` object (with gun.root, a THREE.Group, the piece pointing along −Z,
+//                   the ground at y = 0, as all the builders here do)
+//   pose(gun, deg) → lay it at `deg` of elevation with the breech closed and the gun run up
+//   elevMax        → the greatest elevation, used by the "Full" button
+//   stats          → the table's figures (keys as in ROWS; a string, { v, src, note }, or null for a dash)
+//   ranges         → { max, charges: [{ n, yds, assumed? }] | null, alt?: string } for the reach chart
+//   mapYdsBehind   → how far behind A Battery it stands on the summer farmland map (yards), or null if it
+//                    isn't on the map yet
+// Everything else (spacing, scale poles, dimension lines, the camera's views, the table and chart) follows
+// from the list, so the 60-pounder and the 8-inch and 9.2-inch howitzers can go in as they are built.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { buildMaterials } from './textures.js';
+import { buildGun } from './gun.js';
+import { buildHowitzer } from './howitzer.js';
+import { buildHow6 } from './heavy/how6.js';
+import { bakeGun } from './bake.js';
+
+const $ = (id) => document.getElementById(id);
+const FT = 0.3048, IN = 0.0254;
+
+// ---------------------------------------------------------------- the sources
+// Short keys for the figures' sources; the long form is listed under the table.
+const S = {
+  h18: 'Handbook for the 18-pr Q.F. Gun, War Office, 1913 (docs/research-6in-ranges-ammo.md §3)',
+  w18: 'Wikipedia and a militaria article (README: How accurate is the 18-pounder?)',
+  d18: 'Mk I carriage rear elevation, 1/12 scale, measured (README: How accurate is the 18-pounder?)',
+  rt18: '18-pr range table: 6,525 yds at 16° (src/guns/qf18.js); 492 m/s (src/effects.js)',
+  h45: 'Handbook for the 4.5-inch Q.F. Howitzer, War Office, 1915 (docs/research-6in-ranges-ammo.md §3)',
+  rt45: '4.5-in. How. Mk II range table, worn gun (src/guns/how45.js; README: What works: the 4.5-inch howitzer)',
+  m45: 'src/howitzer.js and src/guns/how45.js (from the handbook and museum photographs)',
+  h6: 'Handbook of the B.L. 6-inch 26-cwt. Mk I Howitzer, War Office, 1919 (docs/heavy-artillery-notes.md)',
+  od18: 'US Handbook of Ordnance Data, 15 Nov 1918, p. 58 (docs/research-6in-ranges-ammo.md §1)',
+  w6: 'Wikipedia, relaying Clarke (2005) and Farndale (docs/heavy-artillery-notes.md)',
+  gd6: 'Gun Drill for the 6-inch B.L. 26-cwt Howitzer, General Staff, 1920 (docs/heavy-artillery-notes.md)',
+  mk18: 'Explanatory List of Service Markings, 1918, Plate II: a cartridge filled 27.10.16 (docs/research-6in-ranges-ammo.md)',
+  toa: 'Treatise on Ammunition, 1915, Table 19 (docs/research-6in-ranges-ammo.md §2)',
+  oh: 'Official History (Edmonds, 1916 vol. 1), as tabulated by The Long, Long Trail (docs/heavy-artillery-notes.md)',
+  readme: 'README.md',
+  brig: 'README: The brigade (four guns to a battery from May 1916)',
+  barr: 'README: The creeping barrage (a typical figure; it varied from one attack to another)',
+  crat: 'README: Craters',
+  det: 'README: The gun detachments',
+};
+const f = (v, src, note) => ({ v, src, note });
+
+// ---------------------------------------------------------------- the guns
+const GUNS = [
+  {
+    id: 'qf18', name: '18-pounder', short: '18-pounder', sub: 'Field gun · R.F.A.', colour: '#c9a25a',
+    build: (m, tex) => buildGun(m, tex),
+    pose: (g, deg) => {
+      Object.assign(g, { qeDeg: deg, qeTarget: deg, aosDeg: 0, aosTarget: 0, travDeg: 0, travTarget: 0, recoilPos: 0, breechT: 0, jumpAngle: 0 });
+      g.update(0);
+    },
+    elevMax: 16,
+    mapYdsBehind: 0,   // A Battery (B and C stand level with it, 330 yds either side)
+    ranges: { max: 6525, charges: null },
+    stats: {
+      designation: 'Ordnance, Q.F. 18-pr. Mk II on Carriage, Field, Mk I',
+      kind: 'Field gun',
+      arm: f('Royal Field Artillery: three batteries of four in each field brigade', S.brig),
+      calibre: f('3.3 in', S.w18),
+      barrel: f('8 ft 1 in; 18 grooves', S.w18),
+      breech: f('Single-motion interrupted screw', S.w18),
+      weight: null,
+      length: null,
+      boreH: f('1.03 m (3 ft 4½ in), level with the trunnions', S.d18),
+      wheels: f('4 ft 8 in, 12 spokes', S.w18),
+      track: f('63 in', S.d18),
+      shield: f('Steel, splinter-proof, with a lower shield', S.d18),
+      shell: f('18½ lb', S.crat),
+      natures: f('Shrapnel (375 balls); H.E. (under a pound of filling)', S.readme),
+      loading: f('Fixed: shell and brass case in one round', 'src/guns/qf18.js'),
+      mv: f('1,615 ft/s (492 m/s)', S.rt18),
+      range: f('6,525 yds at 16°', S.rt18),
+      elev: f('−5° to +16°', S.w18),
+      trav: f('4½° each side', S.w18),
+      recoil: f('About 41 in, the same at every elevation; hydraulic buffer and running-out springs, in a case above the barrel', S.h18),
+      detachment: f('Six: Nos. 1 to 6', S.det),
+      laying: f('Two men: the layer for line and angle of sight, No. 2 for range (independent line of sight)', S.readme),
+      rofNormal: f('About 4 rounds a minute in a creeping barrage', S.barr),
+      rofMax: null,
+      tasks: f('Cutting the wire and men in the open, with shrapnel; trenches and strong points; the creeping barrage', 'README: Targets and The creeping barrage; Official History captions via The Long, Long Trail'),
+      somme: f('808', S.oh, 'on 25,000 yds of front'),
+    },
+  },
+  {
+    id: 'how45', name: '4.5-inch howitzer', short: '4.5-in how.', sub: 'Field howitzer · R.F.A.', colour: '#7fb3a8',
+    build: (m, tex) => buildHowitzer(m, tex),
+    pose: (g, deg) => {
+      Object.assign(g, { qeDeg: deg, qeTarget: deg, drumDeg: deg, aosDeg: 0, aosTarget: 0, travDeg: 0, travTarget: 0, recoilPos: 0, breechT: 0, jumpAngle: 0 });
+      g.update(0);
+    },
+    elevMax: 45,
+    mapYdsBehind: 440,   // D (Howitzer) Battery, about 440 yds behind A
+    // src/guns/how45.js CHARGES: the range table's greatest range for each charge
+    ranges: { max: 6600, charges: [{ n: '1', yds: 2700 }, { n: '2', yds: 3300 }, { n: '3', yds: 3900 }, { n: '4', yds: 4900 }, { n: '5', yds: 6600 }] },
+    stats: {
+      designation: 'Ordnance, Q.F. 4.5-in. Howitzer Mk I on Carriage, Field, 4.5-in. How. Mk I',
+      kind: 'Field howitzer',
+      arm: f('Royal Field Artillery: the howitzer battery (D) of each field brigade, four howitzers', S.brig),
+      calibre: '4.5 in',
+      barrel: f('13.4 calibres; 32 grooves', S.m45),
+      breech: f('Horizontal sliding block', S.m45),
+      weight: null,
+      length: null,
+      boreH: f('Trunnions 3 ft 9½ in up', S.m45),
+      wheels: f('4 ft 8 in, 12 spokes (as the 18-pr’s)', S.m45),
+      track: null,
+      shield: f('Steel, slotted for high-angle fire; no lower shield', 'README: What works: the 4.5-inch howitzer (museum photographs)'),
+      shell: f('35 lb', S.crat),
+      natures: f('Shrapnel; H.E. (4.3 lb of amatol); gas (the howitzers’ alone among the field pieces)', 'README: Craters and Gas shell; src/guns/how45.js'),
+      loading: f('Separate: shell, then a short brass cartridge of a core and four increments', S.rt45),
+      mv: f('550 to 1,000 ft/s, by charge (1 to 5)', S.rt45),
+      range: f('6,600 yds (charge 5)', S.rt45, 'charges 1–4: 2,700, 3,300, 3,900, 4,900 yds'),
+      elev: f('−5° to +45°', S.m45),
+      trav: f('3° each side', S.m45),
+      recoil: f('40 in level, cut down to 20 in at 45°; hydraulic buffer and running-out springs', S.h45),
+      detachment: f('Six: Nos. 1 to 6', S.det),
+      laying: f('One man, from the left: dial sight on a reciprocating carrier', S.readme),
+      rofNormal: null,
+      rofMax: null,
+      tasks: f('Trenches and strong points, with H.E. falling steeply; gas shell on hostile batteries. No part in the creeping barrage', 'README: Gas shell and The creeping barrage'),
+      somme: f('202', S.oh, 'on 25,000 yds of front'),
+    },
+  },
+  {
+    id: 'how6', name: '6-inch 26-cwt howitzer', short: '6-in 26-cwt', sub: 'Siege howitzer · R.G.A.', colour: '#d08a66',
+    build: (m) => { const g = buildHow6(m); bakeGun(g, g.keep); return g; },
+    pose: (g, deg) => {
+      Object.assign(g, { travDeg: 0, recoilPos: 0, breechT: 0 });
+      g.setElev(deg);
+    },
+    elevMax: 45,
+    mapYdsBehind: 1100,   // the siege battery, about 1,100 yds behind A Battery
+    // src/heavies.js HOW6_SPEC: charge 4 from the US Handbook of Ordnance Data; 1–3 from ASSUMED velocities
+    ranges: { max: 10000, charges: [{ n: '1', yds: 4100, assumed: true }, { n: '2', yds: 6100, assumed: true }, { n: '3', yds: 7600, assumed: true }, { n: '4', yds: 10000 }], alt: 'Clarke gives 9,500 yds, Farndale 9,800' },
+    stats: {
+      designation: 'Ordnance, B.L. 6-inch 26-cwt. Howitzer Mk I on Carriage, Travelling, Mk I',
+      kind: 'Siege (heavy) howitzer',
+      arm: f('Royal Garrison Artillery: a siege battery of four (six from 1917), under the corps heavy artillery', 'docs/heavy-artillery-notes.md: Organisation and numbers'),
+      calibre: f('6 in', S.h6),
+      barrel: f('87.55 in long; bore 13.3 calibres; 30 grooves; wire-wound. The howitzer alone 25½ cwt (2,856 lb)', S.h6),
+      breech: f('Welin screw on a carrier hinged on the right; fired by lanyard', S.h6),
+      weight: f('72 cwt 2 qr 22 lb (8,142 lb; 3,693 kg)', S.h6, 'carriage with howitzer; limber 10 cwt more'),
+      length: f('17 ft 6 in (5.33 m)', S.h6, 'carriage with howitzer'),
+      boreH: f('4 ft 3 in, spade buried; 5 ft 9 in greatest, firing', S.h6),
+      wheels: f('5 ft, 14 oak spokes, 6-in tyres', S.h6),
+      track: f('6 ft 7 in; 7 ft 10 in over the axle', S.h6),
+      shield: f('None', S.h6),
+      shell: f('100 lb (H.E. Mk XVI: 11 lb 5 oz of H.E.)', S.h6),
+      natures: f('H.E. Chemical shell is in the 1919 handbook (its 1916 filling not known). 6-in howitzer shrapnel existed, but nothing shows the 26-cwt firing it in 1916', `${S.h6}; ${S.toa}`),
+      loading: f('Separate: shell rammed, then the charge in silk bags, no case. Four portions in 1916 (charges 1–4)', S.mk18),
+      mv: f('1,240 ft/s, full charge', S.od18, 'the lower charges’ not recorded'),
+      range: f('10,000 yds, full charge', S.od18, 'Clarke 9,500; Farndale 9,800'),
+      elev: f('0° to +45°', S.h6),
+      trav: f('4° each side, on the saddle', S.h6),
+      recoil: f('About 52 in level (54 in on the plates), cut down to 24 in at 45°; hydraulic buffer and hydro-pneumatic recuperator', S.h6),
+      detachment: f('Ten: Nos. 1 to 10', S.gd6),
+      laying: f('No. 3 for line at the dial sight, No. 1 for elevation', S.gd6),
+      rofNormal: f(null, null, 'the drill gives no times; the demonstration’s takes about 25 s a round'),
+      rofMax: f('2 rounds a minute', S.w6),
+      tasks: f('The corps’ fire plan: trenches, emplacements, strong points and hostile batteries; roads and railways', 'docs/heavy-artillery-notes.md: Tasks on the Somme (Official History via The Long, Long Trail)'),
+      somme: f('104', S.oh, 'on 25,000 yds of front'),
+    },
+  },
+];
+
+// The table's rows: [key, heading]; a key of null starts a section.
+const ROWS = [
+  [null, 'What it was'],
+  ['designation', 'Designation'], ['kind', 'Type'], ['arm', 'Manned by'],
+  [null, 'The piece'],
+  ['calibre', 'Calibre'], ['barrel', 'Barrel'], ['breech', 'Breech'], ['weight', 'Weight in action'],
+  ['length', 'Length overall'], ['boreH', 'Height of bore'], ['wheels', 'Wheels'], ['track', 'Track'], ['shield', 'Shield'],
+  [null, 'Measured off the models, as shown'],
+  ['mLen', 'Length overall'], ['mH', 'Greatest height'], ['mW', 'Greatest width'],
+  [null, 'Ammunition and ballistics'],
+  ['shell', 'Shell'], ['natures', 'Natures'], ['loading', 'Loading'], ['mv', 'Muzzle velocity'], ['range', 'Greatest range'],
+  ['elev', 'Elevation'], ['trav', 'Traverse'], ['recoil', 'Recoil'],
+  [null, 'In action'],
+  ['detachment', 'Detachment'], ['laying', 'Laying'], ['rofNormal', 'Rate of fire, usual'], ['rofMax', 'Rate of fire, greatest'],
+  ['tasks', 'Usual tasks, 1916'], ['somme', 'On the Somme, 1 July 1916'],
+];
+
+// Distances on the summer farmland map, in yards in front of A Battery (the 18-pounders): README, Downrange
+// and Open farmland, summer. Illustrative ground, not a particular place.
+const MAP_REFS = [
+  { yds: 1600, name: 'British front', full: 'British front line, about 1,600 yds' },
+  { yds: 1850, name: 'German front', full: 'German front line, about 1,850 yds (no man’s land about 250 yds)' },
+  { yds: 3100, name: 'Village', full: 'The village, about 3,100 yds' },
+  { yds: 4400, name: 'Hostile battery', full: 'The German field battery, about 4,400 yds' },
+  { yds: 5250, name: 'Second position', full: 'The German second position, about 5,200–5,300 yds' },
+  { yds: 7200, name: 'Railhead', full: 'The railhead and dumps, about 7,200 yds' },
+];
+
+// ---------------------------------------------------------------- formatting
+const ftIn = (m) => {
+  let inches = Math.round(m / IN);
+  const ft = Math.floor(inches / 12); inches -= ft * 12;
+  return inches ? `${ft} ft ${inches} in` : `${ft} ft`;
+};
+const dimText = (m) => `${m.toFixed(2)} m · ${ftIn(m)}`;
+const yds = (n) => n.toLocaleString('en-GB');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------------------------------------------------------------- the table
+function buildTable() {
+  const t = $('stats');
+  let h = '<thead><tr><th></th>';
+  for (const g of GUNS) h += `<th style="--c:${g.colour}">${esc(g.name)}</th>`;
+  h += '</tr></thead><tbody>';
+  for (const [key, head] of ROWS) {
+    if (!key) { h += `<tr class="sec"><th colspan="${GUNS.length + 1}">${esc(head)}</th></tr>`; continue; }
+    h += `<tr><th>${esc(head)}</th>`;
+    for (const g of GUNS) {
+      if (key[0] === 'm' && key !== 'mv') { h += `<td class="model" id="${key}-${g.id}">…</td>`; continue; }
+      const c = g.stats[key];
+      const o = c == null ? { v: null } : typeof c === 'string' ? { v: c } : c;
+      const title = o.src ? ` title="${esc(o.src)}"` : '';
+      const note = o.note ? `<span class="note">${esc(o.note)}</span>` : '';
+      h += o.v == null ? `<td class="none"${title}>—${note}</td>` : `<td${title}>${esc(o.v)}${note}</td>`;
+    }
+    h += '</tr>';
+  }
+  t.innerHTML = h + '</tbody>';
+}
+
+function buildSources() {
+  $('sources').innerHTML = [
+    '<b>6-inch 26-cwt howitzer:</b> War Office, <i>Handbook of the B.L. 6-inch 26-cwt. Mk I Howitzer on Mk I Travelling Carriage</i>, 1919 (dimensions, weights, recoil, ammunition); US Ordnance Department, <i>Handbook of Ordnance Data</i>, 1918 (muzzle velocity and range); General Staff, <i>Gun Drill for the 6-inch B.L. 26-cwt Howitzer</i>, 1920 (the detachment); <i>Explanatory List of Service Markings</i>, 1918 (the four charges of 1916); Clarke and Farndale as relayed by Wikipedia (other ranges, rate of fire). The ranges of charges 1–3 rest on assumed velocities.',
+    '<b>18-pounder:</b> the Mk I carriage drawings, Wikipedia and a militaria article, as listed in the README’s <i>How accurate is the 18-pounder?</i>; <i>Handbook for the 18-pr Q.F. Gun</i>, 1913 (recoil); the range table (6,525 yds at 16°).',
+    '<b>4.5-inch howitzer:</b> the 4.5-in. How. Mk II range table (charges, velocities, ranges); <i>Handbook for the 4.5-inch Q.F. Howitzer</i>, 1915 (recoil); museum photographs (the shield).',
+    '<b>Numbers on the Somme:</b> the Official History (Edmonds, <i>Military Operations, France and Belgium, 1916</i>, vol. 1), as tabulated by The Long, Long Trail.',
+    '<b>Distances on the map:</b> the demonstration’s summer farmland, which is typical ground, not a particular place.',
+    'All as gathered in the project’s README.md, docs/heavy-artillery-notes.md and docs/research-6in-ranges-ammo.md, which give pages and plates.',
+  ].map((p) => `<p>${p}</p>`).join('');
+}
+
+// ---------------------------------------------------------------- the reach chart
+let chartFrom = 'gun';
+function buildChart() {
+  const onMap = chartFrom === 'map';
+  $('range-lede').textContent = onMap
+    ? 'Each piece’s greatest range, from where its battery stands on the summer farmland: yards in front of A Battery, the 18-pounders. The ticks are the map’s targets.'
+    : 'Each piece’s greatest range in yards, from the gun. For the howitzers, each band ends at the greatest range of that charge. The ticks are the farmland map’s distances from the 18-pounders.';
+  const W = 440, L = 84, R = 12, rowH = 36, axisH = 36;
+  const off = (g) => (onMap && g.mapYdsBehind != null ? g.mapYdsBehind : 0);
+  const lo = Math.min(0, ...GUNS.map((g) => -off(g)));
+  const hi = Math.max(...GUNS.map((g) => g.ranges.max - off(g)), ...MAP_REFS.map((r) => r.yds));
+  const x0 = Math.floor(lo / 1000) * 1000, x1 = Math.ceil((hi + 200) / 1000) * 1000;
+  const X = (y) => L + (y - x0) / (x1 - x0) * (W - L - R);
+  // the map's labels, each in the first row where it doesn't run into the one before
+  const rowEnds = [];
+  const refs = MAP_REFS.map((r) => {
+    const x = X(r.yds), w = r.name.length * 5.6 + 6;
+    let a = x - w / 2; a = Math.max(L - 20, Math.min(W - R - w, a));
+    let row = rowEnds.findIndex((end) => a > end);
+    if (row < 0) { row = rowEnds.length; rowEnds.push(0); }
+    rowEnds[row] = a + w;
+    return { ...r, x, a, w, row };
+  });
+  const top = 14 + rowEnds.length * 12 + 14;
+  const H = top + GUNS.length * rowH + axisH;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Greatest range of each piece, in yards">`;
+  s += '<defs>';
+  for (const g of GUNS) s += `<pattern id="hatch-${g.id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="${g.colour}" opacity="0.28"/><line x1="0" y1="0" x2="0" y2="5" stroke="${g.colour}" stroke-width="2.2"/></pattern>`;
+  s += '</defs>';
+  // grid and axis
+  const bottom = top + GUNS.length * rowH;
+  s += '<g class="axis">';
+  for (let y = x0; y <= x1; y += 1000) {
+    const x = X(y);
+    s += `<line x1="${x}" y1="${top - 4}" x2="${x}" y2="${bottom}" stroke="rgba(239,230,207,${y === 0 ? 0.35 : 0.08})"/>`;
+    if ((y / 1000) % 2 === 0 || x1 - x0 <= 8000) s += `<text x="${x}" y="${bottom + 13}" text-anchor="${y === x1 ? 'end' : 'middle'}">${y === 0 ? '0' : yds(y)}</text>`;
+  }
+  s += `<text x="${W - R}" y="${bottom + 30}" text-anchor="end">${onMap ? 'yards in front of A Battery' : 'yards from the gun'}</text></g>`;
+  // the map's distances, labels staggered in two rows
+  s += '<g class="ref">';
+  for (const r of refs) {
+    const ly = 12 + r.row * 12;
+    s += `<line x1="${r.x}" y1="${ly + 3}" x2="${r.x}" y2="${bottom}" stroke="rgba(239,230,207,0.32)" stroke-dasharray="2 3"><title>${esc(r.full)}</title></line>`;
+    s += `<text x="${r.a + r.w / 2}" y="${ly}" text-anchor="middle"><title>${esc(r.full)}</title>${esc(r.name)}</text>`;
+  }
+  s += '</g>';
+  // a row for each piece
+  GUNS.forEach((g, i) => {
+    const yMid = top + i * rowH + rowH / 2, bh = 15, by = yMid - bh / 2 + 2;
+    const start = -off(g);
+    s += `<text class="gunlab" x="${L - 10}" y="${yMid + 5}" text-anchor="end">${esc(g.short || g.name)}</text>`;
+    const ch = g.ranges.charges || [{ n: '', yds: g.ranges.max }];
+    let prev = 0;
+    ch.forEach((c, k) => {
+      const a = X(start + prev), b = X(start + c.yds), w = Math.max(0, b - a);
+      const op = ch.length === 1 ? 0.9 : 0.35 + 0.6 * (k + 1) / ch.length;
+      const fill = c.assumed ? `url(#hatch-${g.id})` : g.colour;
+      s += `<rect x="${a}" y="${by}" width="${w}" height="${bh}" fill="${fill}" opacity="${c.assumed ? 1 : op}"><title>${esc(g.name)}${c.n ? `, charge ${c.n}` : ''}: ${yds(c.yds)} yds${c.assumed ? ' (from an assumed velocity)' : ''}</title></rect>`;
+      if (c.n && w > 11) s += `<text class="chg${op < 0.65 || c.assumed ? ' lt' : ''}" x="${a + w / 2}" y="${by + bh - 4}" text-anchor="middle">${c.n}</text>`;
+      prev = c.yds;
+    });
+    const endX = X(start + g.ranges.max);
+    s += `<text class="val" x="${endX + 4}" y="${by - 3}" text-anchor="${endX > W - 50 ? 'end' : 'start'}">${yds(g.ranges.max)}</text>`;
+    if (onMap && start < 0) s += `<circle cx="${X(start)}" cy="${by + bh / 2}" r="2.6" fill="${g.colour}"/>`;
+  });
+  s += '</svg>';
+  const assumed = GUNS.filter((g) => g.ranges.charges?.some((c) => c.assumed));
+  let note = '<p class="chart-note">';
+  note += GUNS.filter((g) => g.ranges.charges).map((g) => `${esc(g.name)}: charges ${g.ranges.charges.map((c) => `${c.n} ${yds(c.yds)}`).join(', ')} yds.`).join(' ');
+  if (assumed.length) note += ` Hatched: worked out from assumed velocities, since no range table of the time has been found (${assumed.map((g) => esc(g.name)).join(', ')}).`;
+  for (const g of GUNS) if (g.ranges.alt) note += ` ${esc(g.name)}: ${esc(g.ranges.alt)}.`;
+  if (onMap) note += ' The dot marks where each battery stands.';
+  else note += ' D Battery stands about 440 yds behind A, the siege battery about 1,100 yds: see “As placed on the map”.';
+  note += '</p>';
+  $('chart').innerHTML = s + note;
+}
+
+// ---------------------------------------------------------------- the scene
+const host = $('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// as main.js: AgX tone mapping and sRGB output, so the materials look as they do in the demonstration
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 0.9;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+host.appendChild(renderer.domElement);
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.style.position = 'absolute';
+labelRenderer.domElement.style.inset = '0';
+labelRenderer.domElement.style.pointerEvents = 'none';
+host.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+const SKY = new THREE.Color(0xc9d3d8);
+scene.background = SKY;
+scene.fog = new THREE.Fog(SKY, 80, 300);
+
+// reflections: a pale sky over a grey-green ground, as main.js's sky and ground domes give
+{
+  const pm = new THREE.PMREMGenerator(renderer);
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xb9c8d6, side: THREE.BackSide })));
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x59604a, side: THREE.BackSide })));
+  scene.environment = pm.fromScene(env, 0.04).texture;
+  pm.dispose();
+}
+const sun = new THREE.DirectionalLight(0xfff0dc, 3.2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.02;
+sun.shadow.radius = 3;
+scene.add(sun, sun.target);
+scene.add(new THREE.HemisphereLight(0xdde6ee, 0x6a6e58, 0.9));
+const SUN_DIR = new THREE.Vector3(-0.55, 0.8, -0.35).normalize();   // high, from the front-left
+
+// the ground: plain, light grey-green, ruled in metre squares with a stronger line every 5 m
+function gridTexture() {
+  const px = 64, n = 5, c = document.createElement('canvas');
+  c.width = c.height = px * n;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = 'rgba(40, 48, 32, 0.16)';
+  for (let i = 0; i < n; i++) { g.fillRect(i * px, 0, 1.5, c.height); g.fillRect(0, i * px, c.width, 1.5); }
+  g.fillStyle = 'rgba(40, 48, 32, 0.32)';
+  g.fillRect(0, 0, 3, c.height); g.fillRect(0, 0, c.width, 3);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+const GROUND = 500;
+const groundTex = gridTexture();
+groundTex.repeat.set(GROUND / 5, GROUND / 5);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND, GROUND).rotateX(-Math.PI / 2),
+  new THREE.MeshStandardMaterial({ color: 0xb4baa6, map: groundTex, roughness: 1, metalness: 0 }));
+ground.receiveShadow = true;
+scene.add(ground);
+
+const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 1000);
+camera.position.set(14, 9, -18);   // (until the guns are built and the first view is fitted to them)
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 1;
+controls.maxDistance = 300;
+
+// ---------------------------------------------------------------- scale and dimension furniture
+const inkMat = new THREE.LineBasicMaterial({ color: 0x23251d });
+const RED = new THREE.MeshStandardMaterial({ color: 0xb4342a, roughness: 0.7 });
+const WHITE = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.7 });
+const DARK = new THREE.MeshStandardMaterial({ color: 0x3a3d35, roughness: 0.9 });
+
+// A scale pole 6 ft high, banded red and white by the foot
+function scalePole() {
+  const g = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, FT, 12), i % 2 ? WHITE : RED);
+    m.position.y = FT * (i + 0.5);
+    m.castShadow = true;
+    g.add(m);
+  }
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.02, 16), DARK);
+  foot.position.y = 0.01; g.add(foot);
+  return g;
+}
+
+// A plain figure of a man 6 ft tall (1.83 m), facing +Z
+function figure() {
+  const g = new THREE.Group();
+  const part = (geo, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, DARK); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = true; g.add(m); };
+  const H = 6 * FT;
+  for (const s of [-1, 1]) {
+    part(new THREE.CapsuleGeometry(0.075, 0.74, 4, 10), s * 0.1, 0.45, 0);            // legs
+    part(new THREE.CapsuleGeometry(0.052, 0.58, 4, 10), s * 0.25, 1.17, 0, s * 0.07); // arms
+  }
+  part(new THREE.CapsuleGeometry(0.17, 0.42, 4, 12), 0, 1.15, 0);                     // body
+  g.children.at(-1).scale.z = 0.6;
+  part(new THREE.CylinderGeometry(0.055, 0.06, 0.08, 10), 0, 1.53, 0);                // neck
+  part(new THREE.SphereGeometry(0.11, 16, 12), 0, H - 0.13, 0);                       // head (crown at 6 ft)
+  g.children.at(-1).scale.set(0.9, 1.15, 1);
+  const d = document.createElement('div'); d.className = 'lab-pole'; d.textContent = 'a man 6 ft tall';
+  const lab = new CSS2DObject(d); lab.position.y = H + 0.16; g.add(lab);
+  return g;
+}
+
+function dimLabel(text, colour) {
+  const d = document.createElement('div'); d.className = 'lab-dim'; d.textContent = text;
+  if (colour) d.style.setProperty('--c', colour);
+  return new CSS2DObject(d);
+}
+// A dimension line between a and b, with end ticks along `tick` (a direction), labelled in the middle
+function dimLine(a, b, tick, text, labelOffset, colour) {
+  const g = new THREE.Group();
+  const t = tick.clone().multiplyScalar(0.12);
+  const pts = [a, b, a.clone().add(t), a.clone().sub(t), b.clone().add(t), b.clone().sub(t)];
+  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), inkMat));
+  const lab = dimLabel(text, colour);
+  lab.position.copy(a).add(b).multiplyScalar(0.5).add(labelOffset || new THREE.Vector3());
+  g.add(lab);
+  return g;
+}
+
+// ---------------------------------------------------------------- measuring a gun
+// Its true extent (every vertex of every visible mesh) in the space of `space`, with the point where
+// it stands highest.
+const _v = new THREE.Vector3(), _mat = new THREE.Matrix4();
+function measure(root, space) {
+  space.updateMatrixWorld(true);
+  const inv = space.matrixWorld.clone().invert();
+  const box = new THREE.Box3();
+  const top = new THREE.Vector3(0, -Infinity, 0);
+  const shown = (o) => { for (let p = o; p && p !== space; p = p.parent) if (!p.visible) return false; return true; };
+  root.traverse((o) => {
+    if (!o.isMesh || !shown(o)) return;
+    const pos = o.geometry.attributes.position;
+    if (!pos) return;
+    _mat.multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < pos.count; i++) {
+      _v.fromBufferAttribute(pos, i).applyMatrix4(_mat);
+      box.expandByPoint(_v);
+      if (_v.y > top.y) top.copy(_v);
+    }
+  });
+  return { box, top };
+}
+
+// ---------------------------------------------------------------- building the line
+const entries = [];
+let arrangement = 'abreast', elevMode = '10';
+// (on a phone the dimension labels would crowd the guns out: off to start with there)
+let showDims = !window.matchMedia('(max-width: 600px)').matches;
+$('dims').checked = showDims;
+
+function poseAll() {
+  for (const e of entries) {
+    const deg = elevMode === 'max' ? e.def.elevMax : +elevMode;
+    e.def.pose(e.gun, deg);
+    // the front of the gun (the muzzle) at z = 0 of its holder, centred across it
+    e.gun.root.position.set(0, 0, 0);
+    const { box } = measure(e.gun.root, e.holder);
+    e.gun.root.position.set(-(box.min.x + box.max.x) / 2, 0, -box.min.z);
+    const mm = measure(e.gun.root, e.holder);
+    e.box = mm.box; e.top = mm.top;
+    // what the models measure, into the table
+    const len = e.box.max.z - e.box.min.z, h = e.box.max.y, w = e.box.max.x - e.box.min.x;
+    const cell = (k, v) => { const td = $(`${k}-${e.def.id}`); if (td) td.textContent = dimText(v); };
+    cell('mLen', len); cell('mH', h); cell('mW', w);
+    for (const k of ['mLen', 'mH', 'mW']) { const td = $(`${k}-${e.def.id}`); if (td) td.title = `Measured off the model at ${deg}° elevation, the trail spade buried`; }
+    e.label.position.set(0, h + 0.8, (e.box.min.z + e.box.max.z) * 0.45);
+  }
+  arrange();
+}
+
+// The scale pole and the dimension lines, on the side of the gun the side view looks at: s = +1 its
+// right, −1 its left. The length is along the ground; the height is taken at its highest point.
+const ROOM = 1.3;   // the room they take beside the gun
+// (a label's element leaves the page only when the label itself is removed, not a group it is in)
+const empty = (g) => {
+  g.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); if (o.geometry && !o.isMesh) o.geometry.dispose(); });
+  g.clear();
+};
+function furnish(e, s) {
+  empty(e.furn); empty(e.dims);
+  const len = e.box.max.z - e.box.min.z, h = e.box.max.y;
+  const xD = s > 0 ? e.box.max.x + 0.32 : e.box.min.x - 0.32;
+  const len3 = dimLine(new THREE.Vector3(xD, 0.012, e.box.min.z), new THREE.Vector3(xD, 0.012, e.box.max.z),
+    new THREE.Vector3(1, 0, 0), `length ${dimText(len)}`, new THREE.Vector3(0, 0.05, len * 0.22), e.def.colour);
+  const hgt = dimLine(new THREE.Vector3(xD, 0, e.top.z), new THREE.Vector3(xD, h, e.top.z),
+    new THREE.Vector3(0, 0, 1), `height ${dimText(h)}`, new THREE.Vector3(0, h / 2 + 0.14, 0), e.def.colour);
+  // a dashed line across from the highest point to the height line
+  const lead = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(xD, h, e.top.z), e.top.clone()]),
+    new THREE.LineDashedMaterial({ color: 0x23251d, dashSize: 0.06, gapSize: 0.05 }));
+  lead.computeLineDistances();
+  e.dims.add(len3, hgt, lead);
+  e.dims.visible = showDims;
+  const pole = scalePole();
+  // beside the wheels, so their height reads against it
+  const axleZ = e.gun.root.position.z;   // (the builders put the axle at z = 0 of the gun)
+  pole.position.set(s > 0 ? e.box.max.x + 0.95 : e.box.min.x - 0.95, 0, axleZ + 0.15);
+  e.furn.add(pole);
+  e.fbox = e.box.clone().expandByPoint(new THREE.Vector3(pole.position.x + 0.1 * s, 6 * FT, pole.position.z));
+}
+
+function arrange() {
+  // Abreast: wheel to wheel, all facing −Z, fronts in line, the first on the right (numbered from the
+  //   right, as a battery is), so from the front-right the smallest stands nearest.
+  // End to end: broadside on, each pointing −X, one after another from the left, so the side view (from
+  //   +Z, the guns' left) shows every profile whole.
+  const abreast = arrangement === 'abreast';
+  let x = 0;
+  for (const e of entries) {
+    furnish(e, abreast ? 1 : -1);
+    if (abreast) {
+      x -= e.box.max.x + ROOM;
+      e.holder.rotation.y = 0;
+      e.holder.position.set(x, 0, 0);
+      x += e.box.min.x - 1.0;
+    } else {
+      e.holder.rotation.y = Math.PI / 2;     // −Z → −X; the gun's left (−X) → +Z
+      e.holder.position.set(x, 0, 0);
+      x += e.box.max.z - e.box.min.z + 1.8;
+    }
+  }
+  hideLabels();
+  // the man, at the near end of the line, facing the three-quarter view
+  if (abreast) {
+    // in the gap between the first two, a little ahead of the muzzles
+    const a = entries[0], b = entries[1] || entries[0];
+    man.position.set((a.holder.position.x + a.box.min.x + b.holder.position.x + b.box.max.x) / 2, 0, -1.2);
+    man.rotation.y = Math.PI * 0.75;
+  } else {
+    man.position.set(-1.8, 0, 1.4);
+    man.rotation.y = -Math.PI * 0.25;
+  }
+  scene.updateMatrixWorld(true);
+  // the bounds of the whole line, for the shadow and the views
+  bounds.makeEmpty();
+  for (const e of entries) bounds.union(e.box.clone().applyMatrix4(e.holder.matrixWorld));
+  bounds.expandByObject(man);
+  bounds.min.y = 0;
+  const c = bounds.getCenter(new THREE.Vector3()), r = bounds.getSize(new THREE.Vector3()).length() / 2 + 1;
+  sun.position.copy(c).addScaledVector(SUN_DIR, 40);
+  sun.target.position.copy(c);
+  Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 });
+  sun.shadow.camera.updateProjectionMatrix();
+}
+
+// ---------------------------------------------------------------- the views
+const bounds = new THREE.Box3();
+const UP = new THREE.Vector3(0, 1, 0);
+const VIEWS = {
+  // (in a tall, narrow frame, more from the side, so the line recedes rather than spreading across it)
+  three: { fov: 26, dir: (F, Sd, aspect) => F.clone().multiplyScalar(aspect < 1 ? 0.42 : 0.8).addScaledVector(Sd, 0.75).addScaledVector(UP, 0.48) },
+  side: { fov: 9, dir: (F, Sd) => Sd.clone().addScaledVector(UP, 0.045) },
+  front: { fov: 12, dir: (F) => F.clone().addScaledVector(UP, 0.08) },
+  plan: { fov: 14, dir: (F) => UP.clone().addScaledVector(F, -0.002) },
+};
+let view = 'three';
+const anim = { t: 1, p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Vector3(), q1: new THREE.Vector3(), f0: 24, f1: 24 };
+function goView(name, instant = false) {
+  view = name; userMoved = false;
+  const V = VIEWS[name];
+  const abreast = arrangement === 'abreast';
+  const F = abreast ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(-1, 0, 0);   // the way the guns point
+  const Sd = abreast ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);    // the side the side view looks at
+  const dir = V.dir(F, Sd, camera.aspect).normalize();
+  const centre = bounds.getCenter(new THREE.Vector3());
+  centre.y = Math.max(0.6, bounds.max.y * 0.45);
+  // fit the line to the view: the nearest distance at which every corner of its bounds (with room for
+  // the labels above, and the buttons below) is inside the frame
+  const fwd = dir.clone().negate();
+  const upHint = Math.abs(fwd.y) > 0.99 ? F : UP;
+  const right = new THREE.Vector3().crossVectors(fwd, upHint).normalize();
+  const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+  const tv = Math.tan(THREE.MathUtils.degToRad(V.fov / 2)), th = tv * camera.aspect;
+  // (each gun's own box with its furniture, which fits the line much closer than one box round it all)
+  const pts = [];
+  for (const e of entries) {
+    const b = e.fbox;
+    for (let i = 0; i < 8; i++) {
+      pts.push(new THREE.Vector3(i & 1 ? b.max.x + 0.3 : b.min.x - 0.3, i & 2 ? b.max.y + 0.8 : 0, i & 4 ? b.max.z : b.min.z).applyMatrix4(e.holder.matrixWorld));
+    }
+  }
+  const mb = new THREE.Box3().setFromObject(man);
+  for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i & 1 ? mb.max.x : mb.min.x, i & 2 ? mb.max.y + 0.3 : 0, i & 4 ? mb.max.z : mb.min.z));
+  let dist = 0;
+  for (const p of pts) {
+    _v.copy(p).sub(centre);
+    const d = _v.dot(dir);
+    dist = Math.max(dist, d + Math.abs(_v.dot(right)) / (th * 0.86), d + Math.abs(_v.dot(up)) / (tv * 0.8));
+  }
+  // the haze: only well beyond the guns, however far back the long lens puts the camera
+  scene.fog.near = dist + 30; scene.fog.far = dist + 260;
+  anim.p0.copy(camera.position); anim.q0.copy(controls.target); anim.f0 = camera.fov;
+  anim.p1.copy(centre).addScaledVector(dir, dist); anim.q1.copy(centre); anim.f1 = V.fov;
+  anim.t = instant ? 1 : 0;
+  if (instant) apply(1);
+  for (const b of document.querySelectorAll('[data-view]')) b.classList.toggle('on', b.dataset.view === name);
+}
+function apply(k) {
+  const s = k * k * (3 - 2 * k);
+  camera.position.lerpVectors(anim.p0, anim.p1, s);
+  controls.target.lerpVectors(anim.q0, anim.q1, s);
+  camera.fov = anim.f0 + (anim.f1 - anim.f0) * s;
+  camera.updateProjectionMatrix();
+}
+// a drag of the mouse ends a move between views
+let userMoved = false;
+controls.addEventListener('start', () => { anim.t = 1; userMoved = true; });
+
+// ---------------------------------------------------------------- size and the loop
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h);
+  labelRenderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+// (the view is fitted again to the new frame, unless you have moved the camera yourself since)
+new ResizeObserver(() => { resize(); if (entries.length && !userMoved) goView(view, true); }).observe(host);
+
+const man = figure();
+man.visible = false;   // (until the guns are built)
+man.traverse((o) => { if (o.isCSS2DObject) o.visible = false; });
+scene.add(man);
+
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (anim.t < 1) { anim.t = Math.min(1, anim.t + dt / 0.9); apply(anim.t); }
+  controls.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+});
+
+// ---------------------------------------------------------------- start
+buildTable();
+buildSources();
+buildChart();
+resize();
+
+// (built after a frame, so the page and the loading note show first: the materials take a moment)
+requestAnimationFrame(() => setTimeout(() => {
+  const { m, tex } = buildMaterials();
+  for (const def of GUNS) {
+    const gun = def.build(m, tex);
+    const holder = new THREE.Group(); holder.name = `holder-${def.id}`;
+    holder.add(gun.root);
+    gun.root.traverse((o) => { if (o.isMesh) { o.castShadow = o.castShadow !== false; } });
+    const furn = new THREE.Group(), dims = new THREE.Group();
+    holder.add(furn, dims);
+    const d = document.createElement('div');
+    d.className = 'lab-name'; d.style.setProperty('--c', def.colour);
+    d.innerHTML = `${esc(def.name)}<small>${esc(def.sub)}</small>`;
+    const label = new CSS2DObject(d);
+    holder.add(label);
+    scene.add(holder);
+    entries.push({ def, gun, holder, furn, dims, label });
+  }
+  poseAll();
+  man.traverse((o) => { o.visible = true; });
+  goView('three', true);
+  $('loading').classList.add('done');
+  window.__compare = { scene, camera, controls, entries, renderer, goView, poseAll };
+}, 30));
+
+// ---------------------------------------------------------------- controls
+for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => goView(b.dataset.view);
+for (const b of document.querySelectorAll('[data-arr]')) b.onclick = () => {
+  arrangement = b.dataset.arr;
+  document.querySelectorAll('[data-arr]').forEach((x) => x.classList.toggle('on', x === b));
+  arrange();
+  goView(view);
+};
+for (const b of document.querySelectorAll('[data-elev]')) b.onclick = () => {
+  elevMode = b.dataset.elev;
+  document.querySelectorAll('[data-elev]').forEach((x) => x.classList.toggle('on', x === b));
+  poseAll();
+  goView(view);
+};
+$('dims').onchange = (ev) => { showDims = ev.target.checked; for (const e of entries) e.dims.visible = showDims; hideLabels(); };
+// CSS2D labels inside a hidden group still show: hide their elements too
+function hideLabels() { for (const e of entries) e.dims.traverse((o) => { if (o.isCSS2DObject) o.element.style.display = showDims ? '' : 'none'; }); }
+for (const b of document.querySelectorAll('[data-from]')) b.onclick = () => {
+  chartFrom = b.dataset.from;
+  document.querySelectorAll('[data-from]').forEach((x) => x.classList.toggle('on', x === b));
+  buildChart();
+};
