@@ -30,6 +30,20 @@ const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(
 // 1 m deep): 11 lb 5 oz of H.E. (handbook, p. 61). Scaled by the cube root of the filling (ASSUMED: no
 // measured 6-in crater has been found): about 4.2 m across and 1.3 m deep.
 const BURST6 = 2.0, CRATER6 = { r: 2.1, d: 1.3 };
+const PLANK = 0.06;
+let RUNUP6 = 2.0;     // seconds for the recuperator to run the howitzer back up (see the notes)   // the platform's planks, under the wheels
+// The carriage on firing: it rocks back about its spade, the wheels lifting a little at low elevations
+// (most of the shock going into the ground at high ones), and the spade beds itself in over the first
+// rounds, the carriage sliding back a little each time: the drill has No. 3 take the dial sight off "for
+// the first two rounds or until the spade is properly embedded". (The amounts are ASSUMED.)
+const SPADE_LOCAL = { y: -0.34, z: 3.35 };
+function placeRoot(p) {
+  const r = p.gun.root, a = p.jumpA || 0, sl = p.slide || 0, yaw = r.rotation.y;
+  const Py = SPADE_LOCAL.y, Pz = SPADE_LOCAL.z;
+  const oy = Py - (Py * Math.cos(a) - Pz * Math.sin(a)), oz = Pz - (Py * Math.sin(a) + Pz * Math.cos(a)) + sl;
+  r.rotation.x = a;
+  r.position.set(p.base.x + Math.sin(yaw) * oz, p.base.y + oy, p.base.z + Math.cos(yaw) * oz);
+}
 
 const YD = 0.9144;
 // The 6-in 26-cwt's ballistics with the full charge: 1,400 ft/s and 9,500 yds with the 100-lb shell
@@ -69,12 +83,14 @@ export function buildHeavies(scene, m, targets) {
       const x = bat.x + Math.cos(yaw) * off, z = bat.z - Math.sin(yaw) * off;
       const gun = buildHow6(m);
       bakeGun(gun, gun.keep);
-      gun.root.position.set(x, H(x, z), z);
+      // (on its platform: the wheels stand on the planks, 2½ in thick, not in them)
+      gun.root.rotation.order = 'YXZ';
+      gun.root.position.set(x, H(x, z) + PLANK, z);
       gun.root.rotation.y = yaw;
       gun.setElev(qe);
       gun.setTrav((rand() - 0.5) * 0.6);
       scene.add(gun.root);
-      pieces.push({ gun, x, z, yaw, no: n, id: `S${n}`, heavy: true });
+      pieces.push({ gun, x, z, yaw, no: n, id: `S${n}`, heavy: true, base: gun.root.position.clone() });
     }
     out.shellRack = buildPosition(scene, m, pieces, rand).userData.shellRack;
     // the four drawn as instances of a spare build, each following its own howitzer's moving parts
@@ -105,6 +121,7 @@ export function buildHeavies(scene, m, targets) {
     // from the range table; then, with "corrections of the moment" on, allowing for the reported wind and
     // the air's temperature and barometer, as the field guns do (src/piece.js, aim)
     const yaw0 = Math.atan2(-dx, -dz), qe0 = B.yardsToQE(bat.rangeYds, 0, 'he');
+    bat.line0 = yaw0;   // (the line to the target, before any correction)
     let qe = qe0, yaw = yaw0;
     const cond = out.ctx && out.ctx.cond;
     if (cond && cond.correct) {
@@ -126,7 +143,7 @@ export function buildHeavies(scene, m, targets) {
       // the line: the trail shifted round (handspikes, or the saddle's traverse for a small switch); the
       // elevation is laid by No. 1 at the elevating handwheel, between rounds (src/heavy/drill6.js)
       if (p.drill) p.drill.qeTarget = bat.qe;
-      const set = (k) => { p.gun.root.rotation.y = y0 + dy * k; if (!p.drill || now) p.gun.setElev(q0 + (bat.qe - q0) * k); p.yaw = p.gun.root.rotation.y; out.moved(p); };
+      const set = (k) => { p.gun.root.rotation.y = y0 + dy * k; placeRoot(p); if (!p.drill || now) p.gun.setElev(q0 + (bat.qe - q0) * k); p.yaw = p.gun.root.rotation.y; out.moved(p); };
       if (now || !out.ctx) set(1);
       else out.ctx.sched.tween(Math.min(8, 2 + Math.abs(dy) * 20 + Math.abs(bat.qe - q0) * 0.15), set, out.ctx.ease.inOut);
     }
@@ -164,10 +181,25 @@ export function buildHeavies(scene, m, targets) {
     // recoil, about 52 in level and less as the elevation rises; the recuperator returns it in about two
     // seconds (ASSUMED: the handbook gives no time)
     return (async () => {
+      // the carriage rocks back on its spade and settles; the spade beds in over the first rounds
+      const n = p.drill ? p.drill.round : 9, lift = 0.5 * Math.PI / 180 * Math.cos(g.qeDeg * Math.PI / 180) ** 2;
+      const bed = n <= 1 ? 0.05 : n === 2 ? 0.025 : 0.003, slide0 = p.slide || 0;
+      sched.tween(0.12, (k) => { p.jumpA = lift * k; p.slide = slide0 + bed * 0.7 * k; placeRoot(p); out.moved(p); }, ease.outQuad)
+        .then(() => sched.tween(0.45, (k) => { p.jumpA = lift * (1 - k); p.slide = slide0 + bed * (0.7 + 0.3 * k); placeRoot(p); out.moved(p); }, ease.inOut));
       await sched.tween(0.09, (k) => { g.setRecoil(k); out.moved(p); }, ease.outQuad);
       await sched.wait(0.15);
-      await sched.tween(2.0, (k) => { g.setRecoil(1 - k); out.moved(p); }, ease.inOut);
+      await sched.tween(RUNUP6, (k) => { g.setRecoil(1 - k); out.moved(p); }, ease.inOut);
     })();
+  };
+  // by range and line: a point that far out along the battery's present line (from its centre)
+  out.layRange = (bat, yds) => {
+    const c = bat.centre, yaw = bat.line0 ?? bat.pieces[0].gun.root.rotation.y, d = yds / 1.0936;
+    out.lay(bat, { id: '', name: `by range and line, ${Math.round(yds / 25) * 25} yds`, x: c.x - Math.sin(yaw) * d, z: c.z - Math.cos(yaw) * d, look: 70 });
+  };
+  // deflection: each howitzer's saddle traversed on its trail (4° either way), right +
+  out.setDefl = (bat, deg) => {
+    bat.defl = THREE.MathUtils.clamp(deg, -4, 4);
+    for (const p of bat.pieces) { p.gun.setTrav(bat.defl); out.moved(p); }
   };
   // lay every battery again on its target (the weather report has changed, or corrections were turned on or off)
   out.relay = () => { for (const b of out.batteries) out.lay(b, b.target); };
@@ -192,7 +224,11 @@ export function buildHeavies(scene, m, targets) {
   };
   out.moved = (piece) => { for (const b of out.batteries) { const k = b.pieces.indexOf(piece); if (k >= 0) b.instancer.dirty[k] = true; } };
   // each howitzer's drill: the service of the piece, round by round, with or without the men drawn
-  for (const p of out.pieces) { p.drill = new Drill6(p, m, scene, out); p.drill.qeTarget = p.gun.qeDeg; }
+  for (const p of out.pieces) {
+    p.drill = new Drill6(p, m, scene, out); p.drill.qeTarget = p.gun.qeDeg;
+    // the sounds of the work at the breech (src/audio.js)
+    p.drill.sfx = (kind) => { const a = out.ctx && out.ctx.audio; if (a && a.heavy) a.heavy(kind, p.gun.anchors.breech.getWorldPosition(new THREE.Vector3())); };
+  }
   for (const b of out.batteries) out.lay(b, b.target, true);
   return out;
 }

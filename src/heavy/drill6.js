@@ -94,11 +94,20 @@ export class Drill6 {
     this.shell = buildShell6(m); this.cart = buildCartridge6(m); this.tray = buildTray(m); this.rammer = buildRammer(m);
     for (const o of [this.shell, this.cart]) o.traverse((c) => { if (c.isMesh) c.castShadow = true; });
     this.group.add(this.shell, this.cart, this.tray, this.rammer);
-    // the lanyard, from the lock to No. 2's hand while he fires
-    this.lanyard = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x8a7a5a }));
-    this.lanyard.frustumCulled = false; this.lanyard.visible = false;
-    this.group.add(this.lanyard);
+    // The firing lanyard (No. 33, with its steel firing wedge): a hemp cord from the lock to the wooden
+    // toggle in No. 2's right hand, sagging while he waits and snatched straight as he fires. (Its length,
+    // about 12 ft, and thickness are ASSUMED; the handbook names it but does not describe it.)
+    this.ropeMat = new THREE.MeshStandardMaterial({ color: 0x9a8662, roughness: 0.95 });
+    this.lanyard = new THREE.Mesh(new THREE.BufferGeometry(), this.ropeMat);
+    this.lanyard.frustumCulled = false; this.lanyard.visible = false; this.lanyard.castShadow = true;
+    this.toggle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.11, 10).rotateZ(Math.PI / 2), m.wheel);
+    this.wedge = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.045, 0.012), m.steel);
+    this.toggle.visible = this.wedge.visible = false;
+    this.group.add(this.lanyard, this.toggle, this.wedge);
     this.lanyardHand = new THREE.Vector3();
+    this.taut = 0;                // 0 slack … 1 snatched straight
+    this.manualOpen = false;      // the breech opened by hand (between rounds)
+    this.sfx = () => {};          // (sounds: set by heavies.js)
     this.said = new Set();
     this.say = () => {};
   }
@@ -131,16 +140,35 @@ export class Drill6 {
         H6.fireOne(p);
         this.took = false; this.carryPose = null; this.cartPose = null; this.cartFrom = null;
       }
-    } else if (this.ready && p.wantFire) { p.wantFire = false; this.order = 0; }
+    } else if (this.ready && p.wantFire) {
+      // (if the breech has been opened by hand, it is shut first)
+      if (this.manualOpen) { this.manualOpen = false; this.sfx('breechClose'); }
+      if (g.breechT < 0.01) { p.wantFire = false; this.order = 0; }
+    }
     else if (this.cycle < T.done) this.cycle += dt;
     const t = this.cycle;
     // the shell for the next round comes off the stack beside the trail as No. 9 lifts it
     if (t >= T.issue[0] && t < T.done && !this.took) { this.took = true; this.stackFrom = p.takeShell ? p.takeShell() : null; }
     const say = (key, role, text, at) => { if (t >= at && !this.said.has(key)) { this.said.add(key); this.say(role, text); } };
+    const sound = (key, at) => { if (t >= at && !this.said.has('s:' + key + at)) { this.said.add('s:' + key + at); this.sfx(key); } };
     if (t < T.done) {
       say('load', 'no1', 'Load!', T.ql[0]);
       say('home', 'no1', 'Home!', T.home[0]);
       say('in', 'no6', 'In!', T.cLoad[1]);
+      // the sounds of the work (src/audio.js, heavy())
+      sound('spade', 0.06);
+      sound('shellLift', T.issue[0] + 0.3);
+      sound('qlUp', T.ql[0]);
+      sound('breechOpen', T.open[0]);
+      sound('shellTray', T.place[1] - 0.5);
+      sound('trayOnCradle', T.lift[1] - 0.15);
+      sound('push', T.push[0]);
+      sound('ram', T.home[0] + 0.35);
+      sound('trayBack', T.tBack[1] - 0.1);
+      sound('cartIn', T.cLoad[0] + 0.7);
+      sound('breechClose', T.close[0]);
+      sound('qlDown', T.toFire[0]);
+      sound('lock', T.lock[0] + 0.3);
     }
     // the howitzer: elevation (the quick-loading gear takes it to 7½° to load and back), breech
     const qe = this.qeTarget;
@@ -158,7 +186,12 @@ export class Drill6 {
     // takes the cradle to the loading position and back)
     const arc = (t >= T.ql[0] && t < T.toFire[1]) ? qe : e;
     if (Math.abs(e - g.qeDeg) > 1e-5 || Math.abs(arc - (g.arcDeg ?? e)) > 1e-5) { g.arcDeg = arc; g.setElev(e); H6.moved(p); }
-    const b = t >= T.done ? 0 : t < T.close[0] ? win(T.open, t) : 1 - win(T.close, t);
+    let b = t >= T.done ? null : t < T.close[0] ? win(T.open, t) : 1 - win(T.close, t);
+    if (b === null) {
+      // between rounds: open or shut by hand, about a second either way
+      const want = this.manualOpen ? 1 : 0;
+      b = g.breechT + Math.sign(want - g.breechT) * Math.min(Math.abs(want - g.breechT), dt * 1.0);
+    }
     if (Math.abs(b - g.breechT) > 1e-4) { g.setBreech(b); H6.moved(p); }
     this.placeThings(t, dt);
   }
@@ -182,8 +215,11 @@ export class Drill6 {
     // its base is flush with the breech face; rammed home 12 in further (ASSUMED: from the chamber's
     // length, 11.53 in, the cartridge filling it behind the shell)
     const sh = this.shell;
-    sh.visible = cyc && t >= T.issue[0] && t < T.close[1];
-    if (sh.visible) {
+    // (once rammed it stays in the bore, seated, until it is fired: it can be seen down the bore from the
+    // muzzle, and in the cutaway)
+    sh.visible = !cyc || t >= T.issue[0];
+    if (!cyc) { g.borePoint(-12 * IN, sh.position); g.boreQuat(sh.quaternion); }
+    else if (sh.visible) {
       if (t < T.place[1]) {
         // carried (crew6.js sets carryPose while he has it); into the tray at the end
         const inTray = this.trayPoint(26 * IN, P2, Q2);
@@ -200,12 +236,12 @@ export class Drill6 {
         const d = t < T.home[0] ? 26 * IN * (1 - win(T.push, t)) : -12 * IN * win([T.home[0] + 0.3, T.home[1]], t);
         g.borePoint(d, sh.position); g.boreQuat(sh.quaternion);
       }
-      sh.visible = !(t > T.home[1] + 0.5 && t > T.close[1] - 0.6);   // (inside, once the breech is shut)
     }
     // ---- the cartridge ----
     const c = this.cart;
-    c.visible = cyc && t >= T.cIssue[0] && t < T.close[0] + 0.6;
-    if (c.visible) {
+    c.visible = !cyc || t >= T.cIssue[0];
+    if (!cyc) { g.borePoint(-0.75 * IN, c.position); g.boreQuat(c.quaternion); }   // (in the chamber, behind the shell)
+    else if (c.visible) {
       if (t < T.cLoad[0] && !this.cartPose) {
         // (in its box, before No. 10 takes it out)
         this.W(-1.95, 0.25, 2.45, c.position); c.quaternion.copy(this.g.root.getWorldQuaternion(new THREE.Quaternion()));
@@ -243,11 +279,20 @@ export class Drill6 {
       r.quaternion.copy(Q0).slerp(Q2, k);
     }
     // ---- the lanyard: hooked on at "Ready" until just after the shot ----
-    const on = this.order !== null || (t < 0.6);
-    this.lanyard.visible = on && this.lanyardHand.lengthSq() > 0;
+    const on = this.order !== null || (cyc && t < 0.8);
+    this.lanyard.visible = this.toggle.visible = this.wedge.visible = on && this.lanyardHand.lengthSq() > 0;
     if (this.lanyard.visible) {
-      const a = g.anchors.lock.getWorldPosition(P), pos = this.lanyard.geometry.attributes.position;
-      pos.setXYZ(0, a.x, a.y, a.z); pos.setXYZ(1, this.lanyardHand.x, this.lanyardHand.y, this.lanyardHand.z); pos.needsUpdate = true;
+      const a = g.anchors.lock.getWorldPosition(P), h = this.lanyardHand;
+      // slack while No. 2 waits; straight as he jerks it (and for a moment after)
+      const pull = this.order !== null && this.order > ORDER.shot - 0.2 || (cyc && t < 0.25);
+      this.taut += ((pull ? 1 : 0) - this.taut) * Math.min(1, (pull ? 30 : 4) * 0.016);
+      const len = a.distanceTo(h), sag = (1 - this.taut) * Math.min(0.35, 0.12 + len * 0.12);
+      const pts = [];
+      for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(a.clone().lerp(h, u).add(new THREE.Vector3(0, -Math.sin(Math.PI * u) * sag, 0))); }
+      this.lanyard.geometry.dispose();
+      this.lanyard.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0045, 5, false);
+      this.toggle.position.copy(h); this.toggle.quaternion.copy(g.root.getWorldQuaternion(Q));
+      this.wedge.position.copy(a); this.wedge.quaternion.copy(Q);
     }
   }
   // a point along the tray's trough: d metres behind its front, on its axis, and the way it points

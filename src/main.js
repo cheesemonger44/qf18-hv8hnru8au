@@ -777,6 +777,7 @@ async function main() {
       : bats.length === 4 ? 'Fire the brigade' : `Fire ${bats.join(', ')}`;
     refreshBigLabels();
     if (HV) syncHeavy();
+    syncArm();
     refreshStatus();
   };
   // Orders to one battery. Choosing a target lays the battery on it from its own position: the trails
@@ -1553,11 +1554,26 @@ async function main() {
   }));
   document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => selectAny(b.dataset.pick)));
 
-  const updateBreechButton = () => { $('btn-breech').innerHTML = (gun.breechT > 0.5 ? 'Close breech' : 'Open breech') + ' <kbd>B</kbd>'; };
-  $('btn-breech').addEventListener('click', () => P.toggleBreech());
+  const updateBreechButton = () => { $('btn-breech').innerHTML = ((HV ? HV.drill.manualOpen : gun.breechT > 0.5) ? 'Close breech' : 'Open breech') + ' <kbd>B</kbd>'; };
+  // the breech of your gun, or of your siege howitzer (between rounds: while it is loading, No. 2 works it)
+  const toggleBreech = () => {
+    if (!HV) { P.toggleBreech(); return; }
+    const d = HV.drill;
+    if (!d.ready) { caption('The detachment is loading: No. 2 works the breech', 2.4); return; }
+    d.manualOpen = !d.manualOpen; d.sfx(d.manualOpen ? 'breechOpen' : 'breechClose');
+    caption(d.manualOpen ? 'Breech open. It is loaded: the cartridge fills the chamber, its red igniter towards you, the shell rammed home beyond it' : 'Breech closed', 3.2);
+    updateBreechButton();
+  };
+  $('btn-breech').addEventListener('click', toggleBreech);
   const tog = (id, fn) => $(id).addEventListener('click', (e) => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); fn(on); });
   // the gun in cutaway is drawn from its own meshes, whose materials are sectioned
-  tog('btn-cutaway', (on) => { brigade.setOwnMeshes(P, on); gun.setCutaway(on); P.touched = true; refreshLabels(); });
+  tog('btn-cutaway', (on) => {
+    if (HV) {
+      if (!HV.gun.setCutaway) { caption('No cutaway of the 6-inch yet', 2); $('btn-cutaway').classList.remove('on'); return; }
+      hbat.instancer.setOwn(hbat.pieces.indexOf(HV), on); HV.gun.setCutaway(on); heavies.moved(HV); return;
+    }
+    brigade.setOwnMeshes(P, on); gun.setCutaway(on); P.touched = true; refreshLabels();
+  });
   tog('btn-labels', (on) => { state.labels = on; refreshLabels(); });
   tog('btn-nets', (on) => { emp.setNets(on); caption(on ? 'Camouflage nets up: as the guns would look to an observer in the air' : 'Camouflage nets down', 2.5); });
   tog('btn-slow', (on) => { state.slow = on; setTimeScale(); });
@@ -1811,7 +1827,15 @@ async function main() {
     const v = b.dataset.view;
     if (v === 'cinema') return;
     b.addEventListener('click', () => {
-      if (HV) { const hv = heavyView(v); if (hv) { setCamMode('orbit'); flyTo(...hv, v === 'target' ? 2.2 : 1.4, HVIEWS[v] ? 36 : 42); return; } }
+      if (HV) {
+        const hv = heavyView(v); if (hv) { setCamMode('orbit'); flyTo(...hv, v === 'target' ? 2.2 : 1.4, HVIEWS[v] ? 36 : 42); return; }
+        if (v === 'bore') {
+          const d = HV.drill;
+          if (d.ready && !d.manualOpen) { toggleBreech(); }
+          else if (!d.ready && HV.gun.breechT < 0.5) caption('The breech is shut: the detachment is loading', 2.4);
+          setCamMode('bore'); return;
+        }
+      }
       if (EYES[v]) { lookThrough(v); return; }
       setCamMode('orbit');
       flyTo(...VIEWS[v](), v === 'target' || v === 'brigade' || v === 'barrage' ? 2.2 : 1.4);
@@ -1899,12 +1923,14 @@ async function main() {
     }
     sel.addEventListener('change', () => {
       const t = TARGETS.find((x) => x.id === sel.value);
-      if (!t) return;
+      if (!t) { heavies.layRange(hbat, hbat.rangeYds); syncPanel(); return; }
       heavies.lay(hbat, t);
       caption(`Siege battery: target ${t.name.toLowerCase()} — H.E.` + (hbat.rangeYds > hbat.maxYds ? ' · out of range' : ''), 3);
       syncPanel();
     });
     document.querySelectorAll('[data-hinterval]').forEach((bt) => bt.addEventListener('click', () => { state.hInterval = +bt.dataset.hinterval; syncPanel(); }));
+    $('sl-hv-range').addEventListener('input', (e) => { heavies.layRange(hbat, +e.target.value); syncPanel(); });
+    $('sl-hv-defl').addEventListener('input', (e) => { heavies.setDefl(hbat, +e.target.value); syncPanel(); });
     heavies.relay();
     // part labels, with the handbook's names
     const PARTS = [
@@ -1965,13 +1991,15 @@ async function main() {
     $('hv-scope-note').textContent = state.scope === 'gun'
       ? `One round from your howitzer, ${HV.id}: No. 1 orders “Ready” and “Fire” as soon as his detachment has it loaded and laid.`
       : `“Battery fire, ${state.hInterval} seconds”: the siege battery's four howitzers fire in turn from No. 1, each as soon as it is loaded and laid.`;
-    $('sel-heavy-target').value = t.id;
+    $('sel-heavy-target').value = t.id || '';
+    $('sl-hv-range').value = String(Math.round(b.rangeYds / 25) * 25); $('v-hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} yds`;
+    $('sl-hv-defl').value = String(b.defl || 0); $('v-hv-defl').textContent = `${Math.abs(b.defl || 0).toFixed(1)}° ${(b.defl || 0) > 0.05 ? 'right' : (b.defl || 0) < -0.05 ? 'left' : ''}`;
     $('hv-lay-for').textContent = 'for the siege battery';
     $('hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} yds`;
     $('hv-qe').textContent = `${b.qe.toFixed(1)}°`;
     $('hv-tof').textContent = `${b.tof.toFixed(0)} s`;
     $('hv-note').textContent = b.rangeYds > b.maxYds ? `Out of range: the 6-in howitzer reaches about ${fmt(b.maxYds)} yds with its full charge.`
-      : `Laid on the ${t.name.toLowerCase()}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} yds inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
+      : `${t.id ? `Laid on the ${t.name.toLowerCase()}` : 'Laid by range and line'}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} yds inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
     document.querySelectorAll('[data-hinterval]').forEach((e) => e.classList.toggle('on', +e.dataset.hinterval === state.hInterval));
     const d = HV.drill;
     $('hv-drill').textContent = d.order !== null ? `${HV.id}: “Ready”…` : d.ready ? `${HV.id}: loaded and laid, ready to fire.` : `${HV.id}: loading (${Math.round(d.t)} s since the round).`;
@@ -1981,10 +2009,14 @@ async function main() {
     if (tut.open) closeTutorial();
     if (state.camMode !== 'orbit') setCamMode('orbit');
     if (gun && gun.cutaway) { gun.setCutaway(false); brigade.setOwnMeshes(P, false); $('btn-cutaway').classList.remove('on'); }
+    if (HV && HV.gun.cutaway) { HV.gun.setCutaway(false); hbat.instancer.setOwn(hbat.pieces.indexOf(HV), false); $('btn-cutaway').classList.remove('on'); }
     const cur = HV ? HV.gun.root : P.site;
     const rel = fly && camera.position.distanceTo(cur.position) < 60 ? { pos: cur.worldToLocal(camera.position.clone()), tgt: cur.worldToLocal(controls.target.clone()) } : null;
-    HV = hp;
+    HV = hp; state.lastHeavy = hp.id;
     document.body.classList.add('heavy-mode');
+    // down the bore, from behind the open breech
+    EYES.bore = { eye: () => HV.gun.boreEye, aim: () => HV.gun.recoil, fov: 24, near: 0.004, note: 'Down the bore of the 6-inch, from behind the open breech' };
+    updateBreechButton();
     if (state.scope === 'brigade') state.scope = 'battery';
     document.title = `6-inch Howitzer · Siege battery No. ${hp.no}`;
     document.querySelector('#title .t1').textContent = 'Ordnance, B.L. 6-in. 26-cwt. Howitzer Mk I';
@@ -1998,10 +2030,23 @@ async function main() {
     caption(`You are now with No. ${hp.no} howitzer, the siege battery`, 2.4);
     const url = new URL(location.href); url.searchParams.set('gun', hp.id); history.replaceState(null, '', url);
   }
+  // the arm: R.F.A. (the field brigade) or R.G.A. (the heavy batteries)
+  if (heavies) {
+    $('arm-pick').hidden = false;
+    document.querySelectorAll('[data-arm]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.arm === 'rga') selectAny(state.lastHeavy || 'S1'); else if (HV) selectPiece(P.id);
+    }));
+  }
+  const syncArm = () => {
+    document.querySelectorAll('[data-arm]').forEach((b) => { const on = (b.dataset.arm === 'rga') === !!HV; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    if ($('gp-label')) $('gp-label').textContent = HV ? 'The siege battery, R.G.A.' : 'The sixteen guns';
+  };
   // leave the siege battery for a field gun
   function leaveHeavy() {
     if (!HV) return;
+    if (HV.gun.cutaway) { HV.gun.setCutaway(false); hbat.instancer.setOwn(hbat.pieces.indexOf(HV), false); $('btn-cutaway').classList.remove('on'); }
     HV = null;
+    buildEyes();
     document.body.classList.remove('heavy-mode');
     setupPage(spec, P);
     refreshLabels();
@@ -2767,7 +2812,7 @@ async function main() {
     if (tut.open && k === 'arrowleft') { e.preventDefault(); $('tut-back').click(); return; }
     if (k === 'f' && e.shiftKey) { $('chk-rapid').checked = !$('chk-rapid').checked; $('chk-rapid').dispatchEvent(new Event('change')); caption($('chk-rapid').checked ? 'Keep firing: on' : 'Keep firing: off', 1.5); }
     else if (k === 'f') fireOrder();
-    else if (k === 'b') P.toggleBreech();
+    else if (k === 'b') toggleBreech();
     else if (k === 't') setArc(!arc.on);
     else if (k === 'y') { setFollow(!state.shellCam); caption(state.shellCam ? 'Follow the shell: on' : 'Follow the shell: off', 1.5); }
     else if (k === 'c') toggleFree();
@@ -2794,7 +2839,7 @@ async function main() {
       setCamMode('op');
     }
     else if (k === '[' || k === ']') {
-      const ids = [...brigade.pieces.map((q2) => q2.id), ...(heavies ? heavies.pieces.map((q2) => q2.id) : [])], i = ids.indexOf(HV ? HV.id : P.id);
+      const ids = HV ? heavies.pieces.map((q2) => q2.id) : brigade.pieces.map((q2) => q2.id), i = ids.indexOf(HV ? HV.id : P.id);
       selectAny(ids[(i + (k === ']' ? 1 : ids.length - 1)) % ids.length]);
     }
     else if (k === ',' || k === '.') { state.tod = (state.tod + (k === '.' ? 0.25 : -0.25) + 24) % 24; applySky(); }
