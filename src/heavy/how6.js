@@ -74,10 +74,20 @@ export function buildShell6(m) {
 
 // Cartridge, B.L., 6-inch 26-cwt Howitzer: cordite in silk, 11.25 in long and 5.1 in across, a core and
 // two sections stitched to it (charges 1, 2 and 3), with the igniter at the base (Plate XLVII).
+// The core runs the full length; Nos. 2 and 3 sections, half-rings either side of it, are stitched to it in
+// four places and each made in two lengths, 3.5 in at the base and 7 in in front; the bags' ends are turned
+// over and sewn. Base at z = 0 (the igniter, red), front to −Z.
 export function buildCartridge6(m) {
   const g = new THREE.Group();
-  mesh(cylZ(2.55 * IN, 11.25 * IN, 28), m.cordite || m.canvas, g, [0, 0, -5.6 * IN]);
-  mesh(cylZ(1.2 * IN, 0.25 * IN, 20), m.redBand, g, [0, 0, 0.05 * IN]);                // igniter pad
+  const silk = m.cordite || m.canvas;
+  const seam = m.seam || (m.seam = new THREE.MeshStandardMaterial({ color: 0x8a7a58, roughness: 0.95 }));
+  mesh(latheZ([[0, 0.1], [2.3, 0.1], [2.55, -0.25], [2.55, -11.0], [2.3, -11.25], [0, -11.25]].map(([r, z]) => [r * IN, z * IN]), 28), silk, g);
+  mesh(cylZ(2.57 * IN, 0.12 * IN, 28), seam, g, [0, 0, -3.5 * IN]);                   // where the sections' two lengths meet
+  for (const a of [0, Math.PI]) {                                                      // the joins between the sections, either side
+    const s = mesh(new THREE.BoxGeometry(0.12 * IN, 0.08 * IN, 10.8 * IN), seam, g, [Math.cos(a) * 2.56 * IN, Math.sin(a) * 0.0, -5.6 * IN]);
+    s.rotation.z = a;
+  }
+  mesh(cylZ(1.15 * IN, 0.2 * IN, 20), m.redBand, g, [0, 0, 0.18 * IN]);               // igniter pad
   return g;
 }
 

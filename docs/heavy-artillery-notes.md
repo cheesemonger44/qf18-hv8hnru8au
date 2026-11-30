@@ -169,7 +169,7 @@ The drill book gives the order of things and who does them; it gives no times. O
 | 13.6–14.4 | "Home!"; rammed home | No. 1; Nos. 4 and 5 |
 | 14.4–16.8 | the rammer put back; the tray put back on the trail | No. 5; Nos. 4 and 5 |
 | 10.2–15.4 | a cartridge issued, brought, shown to No. 1 charge number up | No. 10; No. 6; No. 1 |
-| 16.8–18.2 | the cartridge placed in the chamber; "In!" | No. 6 |
+| 16.8–18.2 | the cartridge brought into line behind the open breech, then slid in along the bore till it lies against the shell's base, igniter to the vent (drill p. 16); "In!" | No. 6 |
 | 18.3–21.9 | the breech closed; lowered to the firing position; a tube in the vent and the lock closed | No. 2 |
 | 21.9–24.9 | laid: No. 3 for line at the dial sight, No. 1 for elevation | Nos. 1 and 3 |
 | at the order | "No. … Ready!": No. 2 hooks the lanyard on and steps clear of the wheel; Nos. 3, 4, 5 step clear, facing the front; "Fire!" 1.6 s later, the shot 0.3 s after | No. 1; No. 2 |
@@ -182,6 +182,7 @@ The drill book gives the order of things and who does them; it gives no times. O
 - **Where the shell and cartridge stand.** Nos. 7–10 "with the shell" and "with the cartridges" are placed at the shell stack (right rear) and the cartridge boxes (left rear).
 - **No. 1's posts.** His waiting post (left, forward of No. 5, where he can see the breech and the sights) and where he stands to lay for elevation.
 - **The shell's travel in the chamber.** Rammed 12 in past flush with the breech face.
+- **The cartridge's seat.** Its base about ¾ in inside the breech face, its front against the shell. Its bag follows Plate XLVII: a core, with Nos. 2 and 3 sections stitched either side, each in two lengths (3.5 in and 7 in), the igniter at the base. (At first it was moved straight from No. 6's hands to its seat in one movement and was hard to see go in; corrected after the user noticed no propellant being loaded, 30 Nov 2026.)
 
 **Not modelled yet:**
 - No. 3 taking the dial sight off for the first two rounds.

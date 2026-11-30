@@ -198,11 +198,23 @@ export class Drill6 {
     if (c.visible) {
       if (t < T.cLoad[0] && this.cartPose) { c.position.copy(this.cartPose.p); c.quaternion.copy(this.cartPose.q); this.cartFrom = { p: this.cartPose.p.clone(), q: this.cartPose.q.clone() }; }
       else if (t >= T.cLoad[0]) {
-        // into the chamber behind the shell, its base (and igniter) at the breech face
-        const k = win(T.cLoad, t);
-        const from = this.cartFrom ? this.cartFrom.p : g.borePoint(0.4);
-        g.borePoint(0, P2).lerp(from, 1 - k); c.position.copy(P2);
-        g.boreQuat(Q2); c.quaternion.copy(this.cartFrom ? this.cartFrom.q : Q2).slerp(Q2, Math.min(1, k * 1.5));
+        // No. 6 brings it into line behind the open breech, then slides it in along the bore till it lies
+        // against the shell's base, the igniter towards the vent and just clear of the mushroom head
+        // (drill, p. 16): its base about ¾ in inside the breech face (ASSUMED), its front against the
+        // shell rammed 12 in in.
+        const LEN = 11.25 * IN, mid = T.cLoad[0] + (T.cLoad[1] - T.cLoad[0]) * 0.45;
+        g.boreQuat(Q2);
+        if (t < mid) {
+          const k = win([T.cLoad[0], mid], t);
+          const from = this.cartFrom ? this.cartFrom.p : g.borePoint(LEN + 0.5);
+          g.borePoint(LEN + 0.3, P2);
+          c.position.copy(from).lerp(P2, k);
+          c.quaternion.copy(this.cartFrom ? this.cartFrom.q : Q2).slerp(Q2, k);
+        } else {
+          const k = win([mid, T.cLoad[1]], t);
+          g.borePoint(LEN + 0.3 + (-0.75 * IN - LEN - 0.3) * k, P2);
+          c.position.copy(P2); c.quaternion.copy(Q2);
+        }
       }
     }
     // ---- the rammer ----
