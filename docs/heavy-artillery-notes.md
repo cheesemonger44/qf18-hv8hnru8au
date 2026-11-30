@@ -1,0 +1,157 @@
+# Heavy artillery: research notes and sources
+
+Working notes for adding the Royal Garrison Artillery's heavy guns and howitzers to the demonstration,
+starting on the open farmland map (summer 1916). For each fact: where it came from, and how it was used
+in the model. Anything not found in a source is marked **ASSUMED**, with the reasoning.
+
+Source quality, best first: (A) period War Office handbooks, range tables and drill books; (B) official
+histories and period manuals; (C) standard secondary works (Hogg & Thurston, Farndale, Clarke); (D)
+web summaries (Wikipedia, historyofwar.org), used only as leads or where they cite (A)–(C).
+
+## Sources consulted
+
+| Key | Source | Grade | Where | Used for |
+|---|---|---|---|---|
+| H6-1919 | *Handbook of the B.L. 6-inch 26-cwt. Mark I Howitzer on Mark I Travelling Carriage (Land Service)*, War Office, 1919 (corrected to June 1919), 140 pp. incl. 48 plates | A | Ordnance Society scan: ordnancesociety.org.uk/wp-content/uploads/2020/11/bl-6-inch-26-cwt-mk-i-how.pdf | 6-in howitzer: all dimensions, weights, mechanisms, plates, ammunition |
+| USHA-1920 | *Handbook of Artillery, including mobile, anti-aircraft and trench matériel*, US Ordnance Dept., May 1920 | A/B | archive.org item handbookofartill00unitrich | 9.2-in and 8-in howitzers (to read) |
+| W-60 | Wikipedia, "BL 60-pounder gun" (oldid 1356559362) | D | en.wikipedia.org | leads; cites War Office handbooks 1907/1921, Hogg & Thurston 1972, Farndale 1986 |
+| W-6 | Wikipedia, "BL 6-inch 26 cwt howitzer" (oldid 1376523837) | D | en.wikipedia.org | leads; cites Hogg & Thurston pp. 126–7, Clarke 2005 p. 37, Farndale pp. 129–30 |
+| W-92 | Wikipedia, "BL 9.2-inch howitzer" (oldid 1380261316) | D | en.wikipedia.org | leads; cites 1931 handbook, US Handbook of Artillery 1920, Farndale p. 139 |
+| HoW-60, HoW-6 | historyofwar.org articles on the 60-pdr and 6-in 26-cwt | D | historyofwar.org | cross-checks only |
+
+## BL 6-inch 26-cwt howitzer Mk I on travelling carriage Mk I
+
+All from H6-1919 unless stated. Book page / plate given; PDF page in brackets.
+
+### Howitzer (Part I, p. 5 [PDF 13]; Plate I [PDF 92])
+- Steel, wire construction: A tube, muzzle stop ring, layers of steel wire, jacket, guide ring, breech ring, breech bush.
+- Weight incl. breech mechanism 1 ton 5 cwt 2 qr (2,856 lb). Length total **87.55 in**. Calibre 6 in. Bore 79.8 in = 13.3 calibres. Chamber 6.45 in dia (OCR "0'45"; to confirm), 11.53 in long.
+- Rifling polygroove, 30 grooves, 0.349 in wide, 0.05 in deep, uniform 1 turn in 15 calibres.
+- Breech ring screwed over jacket at rear, with a lug underneath that carries the buffer/recuperator body (recoils with the howitzer). Guide ring shrunk round jacket towards the muzzle. Longitudinal guide projections on the jacket and guide ring slide in the cradle's top guideways; gunmetal side cover plates join front and rear guides.
+- Recoil indicator on guide ring, left side, reads a recoil scale on the cradle.
+- Clinometer plane on right upper side of breech ring.
+- Breech: Welin parallel screw, 12 parts (8 threaded, 4 plain, stepped diameters), on a bronze carrier hinged on the **right** of the breech ring; single lever on the right: pull to the rear unlocks and swings the screw out; one thrust closes and locks (pp. 6–7).
+- Obturation: steep-coned pad (asbestos) on a mushroom-head axial vent (de Bange type) (p. 9).
+- Firing: percussion "tube, S.A. cartridge" in the axial vent, fired by lanyard from the right: Martini-Metford converted lock (No. 35 lanyard, firing peg) or lock P.H. in slide box V (No. 33 lanyard) (pp. 7–9).
+
+### Carriage (Part II, pp. 12–23 [PDF 20–31]; Plates VII–XI [PDF 99–103])
+- Fires 0° to 45°. Howitzer recoils on a cradle, hydraulic buffer + hydro-pneumatic recuperator; cut-off gear shortens recoil from **about 52 in level to 24 in at 45°** (text p. 12; Plate VII marks "54.0 Recoil" and "24.0 Recoil").
+- Quick-loading gear: a lever on the right of the cradle drops the howitzer to the **loading angle of 7½°** and back to the laid elevation without disturbing the sights (p. 12, p. 17). Wood block depression stop under the cradle.
+- Saddle pivoted at its front on the trail transom; rear end traverses **4° right and 4° left**; screw traversing gear on the left, ¼° per turn of the handwheel (p. 16).
+- Elevating gear on the left of the saddle at the rear: oblique shaft, handwheel, worm, pinion on an elevating arc; **1° per turn**; scale to 45° (p. 23).
+- Trail: two nickel-steel side brackets, transom at front, top and bottom plates at rear; top plate has **two slats** so loading numbers don't slip; spade underneath at the rear, trail eye, lifting handles, handspike sockets; stowage for rammer, piassava brush, two handspikes, loading tray, end stave, lubricating can; leather pocket on right for vent rimers; clips for the portable air compressor on the top plate (p. 13).
+- Draught link at front of trail, housed when not used by a wire sling over the chase in front of the guide ring (p. 13, Fig. A).
+- Axletree 1st class "B" No. 306, cranked (p. 14).
+- **Wheels** 1st class "B" No. 12: double-spoke, **5 ft diameter, 6 in steel tyre**, **14 oak spokes** (back spokes dished, front straight), **7 ash felloes**, 14 nave bolts, 14 tyre bolts (p. 14).
+- Girdles (Plates XIII–XIV): 10 steel channels + 10 wood shoes per wheel, pinned in an endless band; or extension felloes (7, ash, with steel strake). When girdles are on, brake arms are folded into the trail (pp. 14–15).
+- Brakes: swinging arm, each side independent, C.I. block on the tyre, handwheel on a screw from a bracket on the axletree (p. 15, Plate XII).
+- Cradle: U-shaped, trunnions near its centre with roller bearings and hinged capsquares; projects behind the breech to support the howitzer recoiled and as a rest for the loading tray (p. 16).
+- Buffer and recuperator in one steel cylinder block under the barrel, inside the cradle, attached to the breech ring lug; recoils with the howitzer; piston rod and ram fixed to the cradle's front cap (p. 18).
+- Sights: rocking-bar sight + No. 5 carrier with **No. 7 dial sight on the left**; **No. 1 dial sight on a pillar on the right** (p. 12); sights driven through a parallel motion from the elevating arc, placed as far back as possible (p. 25).
+- **No shield** (none mentioned; none in Plates VII–XI).
+
+### Dimensions and weights (pp. 23–24 [PDF 31–32])
+| Item | ft in | metres |
+|---|---|---|
+| Height to axis of howitzer, trail spade buried | 4 3 | 1.295 |
+| Height to open sight line | 4 10 | 1.473 |
+| Height to No. 7 dial sight line | 5 4.8 | 1.646 |
+| Height to No. 7 dial sight eyepiece | 4 9¾ | 1.467 |
+| Max height, carriage over sight, firing | 5 9 | 1.753 |
+| Max height, travelling, sight removed | 5 5½ | 1.664 |
+| Width max over axles | 7 10 | 2.388 |
+| Length of carriage with howitzer | 17 6 | 5.334 |
+| Greatest projection beyond track of wheels each side | 0 7½ | 0.19 |
+| Wheel track, carriage | 6 7 | 2.007 |
+| Wheel height, carriage | 5 0 | 1.524 |
+| Elevation max / depression (firing) | 45° / 0° | |
+| Slope of trail, spade buried | 2.027 in 10 | 11.5° |
+| Weight, carriage (1st class wheels, no girdles) | 47 cwt 0 qr 22 lb | 2,397 kg |
+| Weight, carriage with howitzer | 72 cwt 2 qr 22 lb | 3,693 kg (8,142 lb: matches W-6) |
+| Limber | 10 cwt | 508 kg |
+| Pressure of trail on ground | 2 cwt | |
+
+Plate VII (side elevation, scale 1/18): axle centre to spade ~131.75 in; bore axis 51.0 in above ground; spade depth 13.5 in.
+
+### Measured from the plates (inches; x from axle centre, + to the rear; y above ground, spade buried; z + to the gun's right)
+Plate VII (side elevation, PDF 99) and Plate VIII (plan, PDF 100) were rendered at high resolution and a
+grid laid over them, calibrated on the 60-in wheel and the 79-in track. Readings are good to about ±1 in.
+- Bore axis y ≈ 51–52 (table: 51). Muzzle x ≈ −61. Breech face x ≈ +26 (muzzle + 87.55).
+- Trunnion axis x ≈ −8, about 3½ in below the bore axis (the 45° outline's axis passes ~3½ in above it).
+- Cradle: x −51 to +54 (it projects behind the breech to carry the recoiling howitzer), side depth from just under the barrel (y ≈ 46) down to y ≈ 33.5; front cap x −61 to −51 hanging to y ≈ 32.
+- Saddle side pieces z ≈ ±11.5, from x ≈ −30 to +30, carrying the trunnion bearings with capsquares.
+- Trail (plan): ≈ 32 in wide between the wheels at the front; widens to ≈ 43 in at x ≈ 74 (where the top plate begins; ahead of it the trail is open so the breech can recoil down into it at high elevation); tapers to ≈ 12½ in at x ≈ 134; trail eye at x ≈ 145.
+- Trail (side): ≈ 20 in deep at the front, ≈ 5 in at the rear; upper edge from y ≈ 26 at x 38 to y ≈ 3 at x 145.
+- Spade under the trail end: blade point x ≈ 131.75 (dimensioned), 13.5 in deep below ground (dimensioned); wings ≈ 48 in across in plan, x 119–134.
+- Traversing handwheel (left, large, ≈ 12 in dia): x ≈ 30, y ≈ 30. Elevating handwheel (left, on an oblique shaft): x ≈ 40, y ≈ 36.
+- Brake handwheels, both sides, ahead of the axle: x ≈ −19, y ≈ 29, outboard z ≈ ±24.
+- No. 7 dial sight on the left: x ≈ 31; eyepiece 57.75 in up (table). No. 1 dial sight on a pillar on the right at about the axle line, z ≈ +19.
+- Barrel profile (Plate I, scale 1/17, PDF 92): muzzle ≈ 10.7 in dia, tapering to ≈ 13.5 in near the rear guides; guide ring (raised band) from 10 to 22 in behind the muzzle, ≈ 13.5 in dia; breech ring the last ≈ 8 in, ≈ 17.4 in dia, with a lug below carrying the buffer/recuperator body by two studs (end view shows three holes in the lug).
+
+### Ammunition (Part VII table p. 61 [PDF 71]; Plates XXXIII, XLVII)
+- Shell, B.L., H.E., 6-inch Howitzer, Light, Mk XVI: 100 lb filled and fuzed; bursting charge H.E. 11 lb 5 oz 7 dr; fuze percussion No. 106/106E (instantaneous, with cap) or No. 101/101E with gaine No. 2, or time No. 188. Body 21.03 in long without fuze, 5.975 in dia; head 2 calibres radius, removable; copper driving band near the base (Plate XXXIII, PDF 125).
+- Other natures listed: 86-lb streamline H.E. Mk 1D (post-war in service; W-6 says introduced Nov 1918); common pointed Mk XIIA (Shellite, 100 lb); chemical Mk VIII (100 lb); incendiary, smoke, star.
+- Cartridge: cordite M.D. or R.D.B. size 8, 4 lb 11¾ oz (table) / 4 lb 11½ oz (Plate XLVII title), 11.25 in long, 5.1 in dia, in three sections: a core and two sections stitched to it, so it could be fired as charge 1, 2 or 3 (Plate XLVII, PDF 139). **To check** whether 1916 cartridges were the same; this is the 1919 pattern (Mark II).
+- Fired by "tube, percussion, S.A. cartridge" in the axial vent.
+
+### Caveat on date
+H6-1919 is corrected to June 1919. The howitzer and carriage were Mark I throughout (W-6: "only variant produced"), so the drawings apply to 1916; but small fittings (firing lock P.H., Mk III obturator, Mk II cartridge, extension felloes) may postdate 1916. Where it matters, flagged.
+
+### Period photographs of the 6-inch 26-cwt in the field
+| Key | Photograph | What it shows, and how it is used |
+|---|---|---|
+| P-SEPT15 | "A heavy howitzer in action on 15th September" [1916, Somme], Nationaal Archief 158-0437 (Wikimedia Commons) | A 6-in 26-cwt at recoil in an open position: low sandbag wall to the flank, loose planks and timber, churned chalky earth; detachment in shirtsleeves and braces, caps and one steel helmet; 100-lb shells **stood on their bases** beside the trail; a rammer stood upright; no camouflage net in view. **Used as the model for the summer 1916 position.** |
+| P-KING | "King in a gun pit", National Library of Scotland (Flickr 4688555926), undated (1917–18) | A 6-in 26-cwt at high elevation in a pit walled with sandbags to over head height, under a camouflage net with leafy scrim on a timber frame; **wheel girdles** fitted (the wood shoes show plainly). Used for the girdle detail and for the net option. |
+| P-NARA | "British 6 in. 26 cwt. at full recoil", Maj. F. T. Colby, NARA 45502648 (1918) | Open field, no pit; a limber/wagon beside it; rammer staves and tools laid on the grass; girdles fitted. |
+| P-HORSE10 | AWM H09835, Mesopotamia c. 1918 | Howitzer on the move behind a team of ten horses. |
+| P-HOLT | AWM H09769, Mesopotamia c. 1918 | Holt tractor towing a 6-in 26-cwt. |
+| W-6 caption | "Use of girdles around wheels, Somme September 1916" | Girdles were in use on the Somme in 1916. |
+
+## Organisation and numbers (Somme, 1 July 1916)
+
+- **Official History figures** (Edmonds, *Military Operations France and Belgium 1916*, vol. 1), as tabulated on The Long, Long Trail ("British artillery bombardment before the infantry attack on the Somme"): on a frontage of **25,000 yds**: 808 × 18-pr, 202 × 4.5-in how.; heavies 32 × 4.7-in gun, **128 × 60-pdr**, 20 × 6-in gun, 1 × 9.2-in gun, 1 × 12-in gun, **104 × 6-in how.**, **64 × 8-in how.**, **60 × 9.2-in how.**, 11 × 12-in how., 6 × 15-in how.; **427 heavies, one per 58.5 yds**. (The LLT table's columns are unlabelled in the fetched text; the column assignment was made by matching its stated totals, 108 for Loos and 427 for the Somme.)
+- **For our 750 yds** that density gives **about 13 heavy pieces**. Pro rata (×0.03): 60-pdr 3.8, 6-in how. 3.1, 8-in how. 1.9, 9.2-in how. 1.8, 4.7-in gun 1.0, 6-in gun 0.6, 12-in how. 0.3, 15-in how. 0.2.
+- **Decision (farmland map):** one heavy battery of four 60-pdrs, one siege battery of four 6-in 26-cwt howitzers, a section of two 8-in howitzers and a section of two 9.2-in howitzers = 12 pieces. This matches the pro-rata mix to the nearest whole battery or section. The 4.7-in, 6-in gun and super-heavies are left out: less than one each falls to this frontage. **The 6-in 26-cwt is built first.**
+- **Battery size:** 4 howitzers per siege battery in 1916; batteries went to 6 during 1917 (lineages of 110th, 70th, 95th, 122nd Siege Btys, via Frederick, *Lineage Book of British Land Forces*, pp. 702–7; TNA WO 95/5494/4; W-92). Heavy (60-pdr) batteries: the War Office adopted Birch's recommendation to go to 6 guns "from 30 June 1916" (W-60, citing Farndale); on 1 July most would still have had 4. **ASSUMED: four.**
+- **Command:** heavy batteries were grouped in Heavy Artillery Groups (HAGs) under corps or army, not under the divisional field brigades; batteries were switched between HAGs as needed (110th Siege Bty lineage). HAGs became RGA brigades on 1 Feb 1918.
+- **Tasks on the Somme:** the plan gave the heavies trenches, emplacements, strong points and hostile batteries for the last three days, while the field guns cut wire (LLT, citing the Official History); little counter-battery fire until 30 June. Field: "cutting wire, trenches, strongpoints"; heavy: "destroying artillery, railways, roads" (OH table captions via LLT).
+- **Rates:** 95th Siege Bty (9.2-in) allowed 50 rounds per gun per day in the bombardment, 70 on Y day (lineage, citing the war diary); on 1 July a 65-minute bombardment from 06.25 "firing as fast as was possible". 9.2-in: "two rounds within one minute, although this rate could not be sustained" (AWM, *Wartime* 26). 6-in: max 2 rpm (W-6).
+- **Siting:** No rule found yet. Evidence: 110th Siege Bty (6-in) fired at 4,600 m in mid-July 1916 from behind Carnoy; 303rd Siege Bty at 1,100 yds behind the front at Flesquières (1917) is called unusually close; AWM: heavies "generally set up, under cover well behind the front line". **ASSUMED** for the farmland map from the ranges: the 6-in siege battery about 1,100 yds behind A Battery (≈ 2,700 yds behind the British front line), in the open in front of a wood (cover from view behind it), so it reaches the German second position (≈ 6,100 yds) and the hostile battery with 3,000 yds and more in hand, as the 110th's 4,600 m shoots suggest.
+- **Gun interval in a siege battery:** not found (Field Artillery Training 1914, which covers heavy artillery, was unreachable: Project Gutenberg down). **ASSUMED 30 yds**, wider than the field batteries' 20 yds for the bigger pits and the heavier counter-battery fire they drew. To revisit.
+
+## How the 6-inch 26-cwt was modelled (src/heavy/how6.js)
+
+Built at true scale in metres from the measurements above, with the same construction, materials and
+instancing as the field guns. What comes from where:
+
+| Part | Source | Notes |
+|---|---|---|
+| Overall length, heights, track, wheel size, trail slope, elevation limits | H6-1919 dimension table pp. 23–24 | exact |
+| Howitzer profile (muzzle, guide ring, jacket, breech ring and lug) | Plate I (scale 1/17), read on a grid | ±0.3 in on diameters |
+| Trunnion position, cradle extent, saddle and trail outlines, spade, handwheels | Plates VII and VIII (scale 1/18), read on a 3-in grid | ±1 in |
+| Wheels: 14 oak spokes (double-spoke, back row dished), 7 ash felloes, 6-in tyre, 14 nave bolts, 14 tyre bolts | text p. 14; Plates IX–XI | spoke section and nave flange size ASSUMED from the photographs |
+| Breech: Welin screw on a carrier hinged on the right, single lever on the right | text pp. 6–7; Plates II–IV, X | carrier and lever drawn simplified |
+| Recoil: about 52 in level to 24 in at 45°, linear between | text p. 12 | the handbook gives only the two ends; linear in between is ASSUMED (as for the 4.5-in) |
+| Sights: No. 7 dial sight on the left (rocking bar, range drum, cross level), No. 1 dial sight on a pillar on the right, eyepiece 4 ft 9¾ in | text pp. 12, 15, 25; table p. 23 | reuses the project's No. 7 dial sight model for both; the No. 1 is a different, older pattern (Plate XXVI), not yet modelled separately |
+| Brakes | text p. 15; Plates VII, VIII, XII | arm, block and screw positions approximate |
+| Cradle front cap, gravity tank, quick-loading lever, cut-off gear, depression stop, recoil scale | text pp. 16–18; Plates VIII, XI | shapes simplified from the plan and photographs |
+| Stores on the trail (rammer, end stave with piassava brush, two handspikes) | text p. 13 lists them; end stave 4 ft 7½ in (p. 60) | **ASSUMED** positions and the rammer's length; the end stave is modelled at 66 in (should be 55½ in: to correct) |
+| Paint | same service colour as the field guns | **ASSUMED**: no colour is given in the handbook; period photographs show a dark, plain finish in 1916 |
+| No shield | none in the text or plates | |
+| Shell: 100-lb H.E. Mk XVI, 21.03 in body, 5.975 in dia, 2-crh head, No. 106 fuze | Plate XXXIII, table p. 61 | colour as the project's other H.E. shells (ASSUMED) |
+
+## The position (src/heavies.js)
+
+- Four howitzers, numbered from the right; 30 yds apart (**ASSUMED**); square to the line of fire.
+- Laid on the hostile battery (counter-battery, the heavies' task on the Somme). Range 5,612 yds; elevation 11.5° worked out from a trajectory with 1,400 ft/s and drag set so 45° gives 9,500 yds (W-6, citing Hogg & Thurston and Clarke). Only the full charge is modelled: the reduced charges' velocities have not been found.
+- Position from P-SEPT15: low sandbag wall round the front and flanks, planks under the wheels and baulks under the trail, the spade's pit, shells stood on their bases to the right rear (24 per howitzer: **ASSUMED** number), cartridge boxes to the left rear (**ASSUMED**: plain wooden boxes; the 1916 packing of 6-in cartridges has not been found), a dug-out between each pair of howitzers (**ASSUMED**, as in the field batteries).
+- No empty cases on the ground: B.L. charges are in silk bags and burn away.
+- Sited in open pasture in front of a wood about 1,100 yds behind A Battery (see Siting above).
+
+## Still to research or do
+
+- **Gun drill** for the 6-in 26-cwt (detachment of 10 per W-6): duties of each number, loading with the tray, ramming, the rate. Search: State Library of Victoria's copies of the gun drill; AWM LIB items.
+- **Range table** for the 6-in 26-cwt (charges 1–3 velocities and ranges).
+- **Cartridge packing and the 1916 cartridge** (was it three sections in 1916?).
+- **Field Artillery Training 1914** (covers heavy artillery): intervals between guns, positions.
+- 60-pounder, 8-in and 9.2-in howitzers: handbooks (USHA-1920 has the 9.2-in and 8-in).

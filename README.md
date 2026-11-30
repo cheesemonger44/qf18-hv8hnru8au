@@ -399,6 +399,24 @@ Firing over hills brings in what the flat map leaves out:
 
 The figures are approximate, and each crater varies a little in size and shape. The old craters of the shelled ground (see *The shelled ground*) are kept apart from these and never reused; the smallest of them are painted onto the ground rather than modelled.
 
+## The heavy artillery (in progress)
+
+Behind the brigade, on the summer farmland, stands a **siege battery of the Royal Garrison Artillery: four 6-inch 26-cwt howitzers** of the corps heavy artillery. The brigade can't order them: the heavies worked to the corps' fire plan, on trenches, strong points, the enemy's batteries, roads and railways, while the field guns cut the wire and fired the barrage. Click *Siege battery, R.G.A.* on the map to go there.
+
+- **How many.** On 1 July 1916 the British had 427 heavy guns and howitzers on 25,000 yds of front, about one to every 58½ yds (Official History). On our 750 yds that is about 13. In the proportions of the day that makes a battery each of 60-pounders and 6-inch howitzers and a section each of 8-inch and 9.2-inch howitzers: twelve pieces. The 6-inch howitzers are the first in place; the others follow.
+- **The howitzer** is built from the War Office handbook of the B.L. 6-inch 26-cwt Mk I howitzer on its Mk I travelling carriage (1919), from its dimension tables, descriptions and scale drawings:
+  - a howitzer 87.55 in long (13.3 calibres of bore), firing a 100-lb shell
+  - a U-shaped cradle that carries it at full recoil (about 52 in level, cut down to 24 in at 45°)
+  - a saddle traversing 4° either way on a box trail with a spade
+  - 5-ft wheels with fourteen spokes and 6-in tyres
+  - the No. 7 dial sight on the left and the No. 1 on the right
+  - no shield
+- **The position** follows a photograph of a 6-inch howitzer in action on the Somme in September 1916: no deep pit, a low wall of sandbags, planks and timber underfoot, and the shells stood on their bases beside the trail. There are no empty cases: the charges were in silk bags.
+- **Where.** No rule for siting siege batteries has been found. They stand about 1,100 yds behind A Battery, in front of a wood, laid on the hostile battery at 5,600 yds, well within their 9,500-yd reach.
+- Every figure, its source, and what is assumed: [docs/heavy-artillery-notes.md](docs/heavy-artillery-notes.md).
+
+Not yet done: the detachments and their drill, firing, the 60-pounders and the 8-inch and 9.2-inch howitzers, and the other maps.
+
 ## What is simplified, and why
 
 The guns, the drill, the ballistics and the distances aim to be right. Some other things are deliberately simplified, to keep the guns and their work clear, or because the rest of the scene is setting, not subject.

@@ -59,6 +59,11 @@ const plain = {
   roadZ: wave(-950, [[25, 400, 0]]),
   trackX: wave(120, [[40, 300, 0]]),
   poplars: true,
+  // the corps heavy artillery behind the brigade (src/heavies.js; docs/heavy-artillery-notes.md): x, z is
+  // No. 1 (the right-hand howitzer); interval in yards; lay: the target the battery is laid on
+  heavies: {
+    siege6: { id: 'siege6', name: 'Siege battery, R.G.A.', sub: '4 × 6-in 26-cwt howitzers · corps heavy artillery', x: -300, z: 1000, interval: 30, lay: 'battery' },
+  },
   commTrenchesG: [-2300, -1500, -620, 140, 860, 1700, 2450],
   commTrenchesB: [-1900, -1000, -300, 520, 1300, 2100],
   mgX: 380,

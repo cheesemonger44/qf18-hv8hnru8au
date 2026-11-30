@@ -16,6 +16,7 @@ import { ballisticsFor, fuzeText } from './ballistics.js';
 import { brigadeLayout, buildBrigade, BATTERIES, BATTERY_IDS } from './brigade.js';
 import { buildTargets, TARGETS } from './targets.js';
 import { buildRear } from './rear.js';
+import { buildHeavies, heavySites } from './heavies.js';
 import { buildVillage } from './village.js';
 import { buildEmplacements } from './emplacements.js';
 import { buildCraters } from './craters.js';
@@ -234,10 +235,11 @@ async function main() {
     corridors.push({ ax: c.x, az: c.z, bx: c.x + (t.x - c.x) * k, bz: c.z + (t.z - c.z) * k });
   }
   const env = buildEnvironment(renderer, scene, tex, {
-    sites: layout.sites, corridors, detail: TARGETS.map((t) => ({ x: t.x, z: t.z, r: 450 })),
+    sites: [...layout.sites, ...heavySites()], corridors, detail: TARGETS.map((t) => ({ x: t.x, z: t.z, r: 450 })),
   });
   buildTargets(scene);
   const rear = buildRear(scene);
+  const heavies = buildHeavies(scene, m, TARGETS);   // the corps heavy artillery behind the brigade (src/heavies.js)
   buildVillage(scene);
   const emp = buildEmplacements(scene);
   buildOPs(scene);
@@ -597,7 +599,7 @@ async function main() {
     return o;
   });
   // the British rear (src/rear.js): named on the map like the targets downrange, in British colours
-  const rearLabels = (rear ? rear.sites : []).map((st) => {
+  const rearLabels = [...(rear ? rear.sites : []), ...heavySites()].map((st) => {
     const o = mkLabel('plabel rear', `${st.name}<small>${st.sub}</small>`);
     o.position.set(st.x, st.y + 9, st.z);
     scene.add(o);
@@ -2764,6 +2766,7 @@ async function main() {
       : state.camMode === 'free' ? tmpV.set(0, 0, -12).applyQuaternion(camera.quaternion).add(camera.position).setY(0).clone()
         : P.site.position;
     const nearMoved = brigade.update(dt, sf, camera.position);
+    if (heavies) heavies.update(camera.position);
     crew.update(dt, clockT, camera, sf);
     // grass round your gun is re-laid once a neighbour's trail has been shifted onto a new line
     let regrass = false;
@@ -3020,7 +3023,7 @@ async function main() {
   // expose for debugging in the console
   window.__qf = {
     get P() { return P; }, get gun() { return gun; }, get spec() { return spec; },
-    specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, cond, wind, renderer, composer, bloom, env, audio, perf,
+    specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, cond, wind, renderer, composer, bloom, env, audio, perf,
     brigade, layout, orders, applyOrders, applyTo, fireOrder, selectPiece, VIEWS, TARGETS, H, MAP,
     barrage, OPS, applySky, crew, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
     setRange, setAOS, setDefl, setCharge, trajectory, table, rangeMax, setArc, arc, setCamMode, flyTo,
