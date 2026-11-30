@@ -2569,7 +2569,7 @@ async function main() {
       if (!barrage.on) $('btn-barrage').click();
     } else {
       flyTo(...VIEWS.overview(), 2.0);
-      caption('Press F to fire · 1–7 open the panels · ? for all the keys', 5);
+      caption(`Press F to fire · 1–${heavies ? 7 : 6} open the panels · ? for all the keys`, 5);
     }
   });
   $('btn-mission').addEventListener('click', () => openTutorial('mission'));
@@ -3068,7 +3068,7 @@ async function main() {
   {
     const skip = (() => { try { return localStorage.getItem('qf.start') === 'off'; } catch (e) { return false; } })();
     if (!skip && !new URL(location.href).searchParams.has('nostart')) showStart(true);
-    else setTimeout(() => caption('Press F to fire · 1–7 open the panels · ? for all the keys', 5), 900);
+    else setTimeout(() => caption(`Press F to fire · 1–${heavies ? 7 : 6} open the panels · ? for all the keys`, 5), 900);
   }
 
   // expose for debugging in the console
