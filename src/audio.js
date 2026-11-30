@@ -9,11 +9,30 @@
 // Shells in flight each have a voice: the rush of air and the whine of the driving band, pitched by
 // their speed and by Doppler. A shell still faster than sound arrives unheard, with a crack as it goes by.
 // Behind it all: the wind in the grass, skylarks, and the guns and machine guns along the rest of the front.
-// Close by: the buzz of the field telephones, and the words of command, spoken aloud.
+// Close by: the buzz of the field telephones, the words of command, spoken aloud, and the clank and
+// groan of the 6-in howitzers' loading drill.
 //
 // The AudioContext starts on the first click of "Sound".
 const C = 343;                 // speed of sound, m/s
 const D2R = Math.PI / 180;
+// The 6-in howitzer's loading drill (Audio.heavy): how loud each sound is close by (ref, in metres, as
+// #place takes it) and a level to balance it against the others (g), how far off it can still be heard,
+// how much of it goes to the echo, and roughly how long it lasts (for heavyDemo).
+const HEAVY = {
+  shellLift: { ref: 1.6, g: 1.25, maxD: 60, wet: 0.08, len: 0.5 },
+  shellTray: { ref: 2, g: 0.8, maxD: 80, wet: 0.1, len: 0.8 },
+  trayOnCradle: { ref: 2, g: 0.85, maxD: 85, wet: 0.12, len: 1.0 },
+  trayBack: { ref: 1.6, g: 1.3, maxD: 70, wet: 0.1, len: 0.6 },
+  push: { ref: 1.8, g: 0.55, maxD: 70, wet: 0.1, len: 1.5 },
+  ram: { ref: 2.4, g: 1.2, maxD: 90, wet: 0.15, len: 1.4 },
+  cartIn: { ref: 1.4, g: 0.55, maxD: 50, wet: 0.06, len: 0.6 },
+  breechOpen: { ref: 2, g: 0.85, maxD: 90, wet: 0.12, len: 1.6 },
+  breechClose: { ref: 2, g: 0.85, maxD: 90, wet: 0.12, len: 1.3 },
+  qlDown: { ref: 2, g: 0.7, maxD: 80, wet: 0.1, len: 1.7 },
+  qlUp: { ref: 2, g: 0.75, maxD: 80, wet: 0.1, len: 1.7 },
+  lock: { ref: 1.2, g: 1.4, maxD: 40, wet: 0.05, len: 0.5 },
+  spade: { ref: 3, g: 1, maxD: 110, wet: 0.3, len: 1.1 },
+};
 
 export class Audio {
   constructor() {
@@ -210,6 +229,49 @@ export class Audio {
     src.connect(g).connect(out);
     src.start(t);
   }
+  // A held noise: a scrape, a slide or a grind, kept up for dur with an uneven level (it wavers about rate
+  // times a second, by up to jitter of the level) through a filter swept from f0 to f1.
+  #bed(out, t, { buf = this.white, dur = 0.5, type = 'bandpass', f0 = 1000, f1 = f0, q = 1, peak = 0.1, attack = 0.03, release = 0.08, rate = 20, jitter = 0.5 }) {
+    const ctx = this.ctx, src = ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const D = Math.max(dur, attack + release + 0.01), end = t + D - release;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + D);
+    const g = ctx.createGain(), p = g.gain;
+    p.setValueAtTime(0, t);
+    p.linearRampToValueAtTime(peak, t + attack);
+    for (let x = t + attack + 1 / rate; x < end; x += (0.6 + Math.random() * 0.8) / rate) p.linearRampToValueAtTime(peak * (1 - jitter * Math.random()), x);
+    p.linearRampToValueAtTime(peak * (1 - jitter * 0.5), end);
+    p.linearRampToValueAtTime(0, t + D);
+    src.connect(f).connect(g).connect(out);
+    src.start(t, Math.random() * (buf.duration - 0.1)); src.stop(t + D + 0.05);
+  }
+  // Friction under load: two surfaces sticking and slipping, each slip a tiny knock that rings the parts
+  // for a moment. A train of slips at an uneven rate (rate0 slips a second, going to rate1), each a
+  // decaying ring at the given resonances (bent by the factor bend by the end); the creak of a hinge, the
+  // groan of a heavy cradle turning on its bearings. Written straight into a buffer, since every slip is
+  // a little different.
+  #creak(out, t, { dur = 0.8, rate0 = 30, rate1 = rate0, freqs = [300, 700], decay = 0.012, peak = 0.05, attack = 0.1, release = 0.1, wobble = 0.4, bend = 1 }) {
+    const ctx = this.ctx, sr = ctx.sampleRate, tail = decay * 6;
+    const n = Math.floor(sr * (dur + tail)), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+    const norm = freqs.reduce((a, _, k) => a + 1 / (1 + k * 0.7), 0), ring = Math.floor(tail * sr), dk = Math.exp(-1 / (decay * sr));
+    let x = Math.random() * 0.5 / rate0;
+    while (x < dur) {
+      const u = x / dur, env = Math.max(0, Math.min(1, x / Math.max(attack, 1e-3), (dur - x) / Math.max(release, 1e-3)));
+      const a = env * (1 - wobble * Math.random()) / norm, i0 = Math.floor(x * sr), len = Math.min(n - i0, ring);
+      freqs.forEach((f, k) => {
+        const w = 2 * Math.PI * f * (1 + (bend - 1) * u) * (0.98 + Math.random() * 0.04) / sr, ph = Math.random() * 6.28;
+        let amp = a / (1 + k * 0.7);
+        for (let i = 0; i < len; i++, amp *= dk) d[i0 + i] += amp * Math.sin(ph + w * i);
+      });
+      x += (0.55 + Math.random() * 0.9) / Math.max(1, rate0 + (rate1 - rate0) * u);
+    }
+    const src = ctx.createBufferSource(); src.buffer = b;
+    const g = ctx.createGain(); g.gain.value = peak;
+    src.connect(g).connect(out);
+    src.start(t);
+  }
 
   // ---------------- the guns ----------------
   // The report: the shock of the muzzle blast, a broadband roar, the deep boom of the gas, and from
@@ -298,6 +360,243 @@ export class Audio {
     if (!v) return;
     this.#nz(v.input, v.t, { dur: 0.018, type: 'bandpass', f0: 3600, q: 4, peak: 0.12, attack: 0.0005 });
     this.#clank(v.input, v.t, { freqs: [2200, 3900], q: 5, peak: 0.03, thud: 0, click: 0.3 });
+  }
+
+  // ---------------- the 6-in howitzer's drill ----------------
+  // The loading drill of the BL 6-inch 26-cwt howitzer: a 100 lb shell lifted off the planks and laid on
+  // the steel loading tray, the tray set on the cradle, the shell pushed in and rammed home with the
+  // rammer, the silk cordite charge put in behind it, the breech closed and the tube put in. Everything
+  // here is heavy (the gun is over three and a half tons, the cradle and barrel alone a ton and a quarter),
+  // so the parts thud and groan more than they ring. Only heard near the gun.
+  // kind: one of the keys of HEAVY (above). pos: where it happens. opts: { gain: a level to scale it by
+  // (1), dur: seconds for the slow part of 'push', 'breechOpen', 'breechClose', 'qlDown' and 'qlUp' }.
+  // Each sound starts when it is called; the comment on each says when its main event falls. No two are
+  // quite the same: the pitches, levels and timings vary a little each time.
+  heavy(kind, pos, opts = {}) {
+    const H = HEAVY[kind];
+    if (!H || !pos) return;
+    const v = this.#place(pos, { ref: H.ref, maxD: H.maxD, wet: H.wet });
+    if (!v) return;
+    const ctx = this.ctx, t = v.t;
+    const o = ctx.createGain();
+    o.gain.value = H.g * Math.max(0, opts.gain ?? 1);
+    o.connect(v.input);
+    const S = (x) => this.#s(x), s = (x) => t + this.#s(x);
+    const j = (x, k = 0.08) => x * (1 + (Math.random() * 2 - 1) * k);     // a little variation
+    const R = (r) => r * Math.max(0.05, this.timeScale);                   // a creak's rate, slowed with the sound
+    // a struck steel part's own ring: a few inharmonic tones, faint, fading over a fraction of a second
+    const ringOut = (at, parts) => { for (const [f, p, d] of parts) this.#tone(o, at, { f0: j(f, 0.04), dur: d, peak: j(p, 0.2), attack: 0.0015 }); };
+    switch (kind) {
+      case 'shellLift': {
+        // A 100 lb shell lifted off the planks where the ammunition is laid out: a gritty scuff as hands get
+        // under it and it rocks on the wood, then the dull knock of the plank springing back against its
+        // bearer as the weight comes off it. Now and then it touches its neighbour: a dull clink of steel.
+        // The knock falls at about 0.2 s.
+        this.#bed(o, t, { buf: this.brown, dur: S(j(0.22)), type: 'bandpass', f0: j(650), f1: 420, q: 0.9, peak: j(0.5), attack: S(0.04), release: S(0.08), rate: 25, jitter: 0.6 });
+        this.#bed(o, t, { dur: S(j(0.18)), type: 'bandpass', f0: j(2300), f1: 1500, q: 0.8, peak: j(0.025), attack: S(0.03), release: S(0.06), rate: 40, jitter: 0.8 });
+        const k = s(j(0.2, 0.15));
+        this.#clank(o, k, { freqs: [j(115), j(265), j(590)], q: 3, peak: j(0.5), ring: 0.012, thud: j(0.5), thudF: j(170), click: 0.05 });
+        this.#tone(o, k, { f0: j(92), f1: 68, dur: 0.12, peak: j(0.05) });
+        if (Math.random() < 0.45) this.#clank(o, s(j(0.09, 0.4)), { freqs: [j(520), j(1250), j(2400)], q: 9, peak: j(0.12), ring: 0.05, thud: 0.03, thudF: 300, click: 0.15 });
+        break;
+      }
+      case 'shellTray': {
+        // The shell laid across the steel loading tray: the heavy, dull thud of its weight on the pressed steel
+        // (the tray booms a little under it), a short roll across the tray, and a clank as it drops into the
+        // trough and settles, rocking once. The thud falls at once; it settles at about 0.4 s.
+        this.#clank(o, t, { freqs: [j(140), j(310), j(690), j(1350)], q: 5, peak: j(0.7), ring: 0.05, thud: j(0.9), thudF: j(150), click: 0.08 });
+        this.#tone(o, t, { f0: j(82), f1: 58, dur: 0.22, peak: j(0.09) });
+        ringOut(t, [[430, 0.012, 0.35], [1180, 0.008, 0.25], [2050, 0.004, 0.18]]);
+        const end = j(0.34, 0.15);
+        for (let x = 0.06; x < end; x += 0.014 + Math.random() * 0.016) {   // rolling over the tray's pressed ribs
+          this.#nz(o, s(x), { buf: this.brown, dur: 0.02 + Math.random() * 0.02, type: 'bandpass', f0: 250 + Math.random() * 350, q: 1.5, peak: 0.25 + Math.random() * 0.25, attack: 0.002 });
+        }
+        this.#bed(o, s(0.05), { buf: this.brown, dur: S(end - 0.03), type: 'lowpass', f0: 260, f1: 180, peak: j(0.5), attack: S(0.03), release: S(0.05), rate: 25, jitter: 0.5 });
+        this.#bed(o, s(0.05), { dur: S(end - 0.03), type: 'bandpass', f0: j(1500), f1: 1200, q: 3, peak: j(0.012), attack: S(0.03), release: S(0.05), rate: 30, jitter: 0.6 });
+        this.#clank(o, s(end + 0.02), { freqs: [j(170), j(380), j(820), j(1600)], q: 6, peak: j(0.6), ring: 0.04, thud: j(0.7), thudF: 160, click: 0.15 });
+        this.#clank(o, s(end + j(0.1, 0.2)), { freqs: [j(190), j(420), j(900)], q: 5, peak: j(0.15), ring: 0.02, thud: 0.18, thudF: 170, click: 0.05 });
+        break;
+      }
+      case 'trayOnCradle': {
+        // The loaded tray, more than a hundredweight of shell and steel, set down on the cradle's slides: one
+        // end lands and then the other, a heavy metal-on-metal clank, the tray and slides ringing after it, and
+        // a short scrape as it is pushed up against its stops. The first clank falls at once.
+        const g2 = j(0.055, 0.3);
+        this.#clank(o, t, { freqs: [j(150), j(360), j(790), j(1650)], q: 8, peak: j(0.6), ring: 0.09, thud: j(0.8), thudF: 140, click: 0.25 });
+        this.#tone(o, t, { f0: j(75), f1: 55, dur: 0.25, peak: j(0.08) });
+        this.#clank(o, s(g2), { freqs: [j(170), j(410), j(880), j(1900)], q: 8, peak: j(0.5), ring: 0.08, thud: j(0.6), thudF: 150, click: 0.25 });
+        ringOut(s(g2), [[620, 0.012, 0.4], [1270, 0.014, 0.5], [2230, 0.008, 0.35], [3410, 0.004, 0.25]]);
+        const sc = g2 + j(0.14, 0.2);
+        this.#bed(o, s(sc), { dur: S(j(0.16)), type: 'bandpass', f0: j(2600), f1: 2000, q: 2.5, peak: j(0.03), attack: S(0.02), release: S(0.05), rate: 35, jitter: 0.7 });
+        this.#bed(o, s(sc), { buf: this.brown, dur: S(0.16), type: 'lowpass', f0: 300, peak: j(0.2), attack: S(0.02), release: S(0.05), rate: 20, jitter: 0.5 });
+        this.#clank(o, s(sc + 0.17), { freqs: [j(260), j(600), j(1300)], q: 7, peak: j(0.2), ring: 0.03, thud: 0.25, thudF: 180, click: 0.2 });
+        break;
+      }
+      case 'trayBack': {
+        // The empty tray put back on the trail's steel top plate: a lighter clank, the pressed steel ringing
+        // more than it thuds, and sometimes a bounce. At once.
+        this.#clank(o, t, { freqs: [j(260), j(640), j(1420), j(2700)], q: 9, peak: j(0.45), ring: 0.06, thud: j(0.3), thudF: 200, click: 0.3 });
+        ringOut(t, [[980, 0.01, 0.35], [2050, 0.006, 0.25], [3300, 0.003, 0.2]]);
+        if (Math.random() < 0.5) this.#clank(o, s(j(0.065, 0.25)), { freqs: [j(300), j(700), j(1500)], q: 8, peak: j(0.15), ring: 0.03, thud: 0.1, thudF: 220, click: 0.2 });
+        break;
+      }
+      case 'push': {
+        // The shell slid by hand along the tray and into the chamber: a long scrape of steel and copper on
+        // steel, uneven with the men's pushes, the hundredweight rumbling as it goes, its tone growing hollow
+        // as the shell enters the bore, and a soft, dull stop as the driving band meets the start of the
+        // rifling. The slide lasts dur (1.2 s); the stop falls just after it.
+        const D = opts.dur ?? j(1.2, 0.1), Ds = S(D);
+        this.#bed(o, t, { dur: Ds, type: 'bandpass', f0: j(3200), f1: 2100, q: 2.2, peak: j(0.05), attack: S(0.08), release: S(0.15), rate: 30, jitter: 0.75 });
+        this.#creak(o, t, { dur: Ds, rate0: R(j(90)), rate1: R(55), freqs: [j(1650), j(2900)], decay: 0.004, peak: j(0.03), attack: S(0.1), release: S(0.15), wobble: 0.7, bend: 0.94 });
+        this.#bed(o, t, { buf: this.brown, dur: Ds, type: 'lowpass', f0: 320, f1: 200, q: 0.8, peak: j(0.45), attack: S(0.1), release: S(0.12), rate: 12, jitter: 0.6 });
+        this.#bed(o, t, { dur: Ds, type: 'bandpass', f0: j(700), f1: 520, q: 1.4, peak: j(0.03), attack: S(0.1), release: S(0.12), rate: 14, jitter: 0.5 });
+        this.#bed(o, s(D * 0.45), { dur: S(D * 0.55), type: 'bandpass', f0: j(480), f1: j(380), q: 7, peak: j(0.05), attack: S(D * 0.3), release: S(0.1), rate: 15, jitter: 0.4 });   // inside the bore
+        const e = s(D + 0.02);
+        this.#clank(o, e, { freqs: [j(150), j(330), j(700)], q: 3.5, peak: j(0.35), ring: 0.02, thud: j(0.5), thudF: 130, click: 0.04 });
+        this.#tone(o, e, { f0: j(70), f1: 55, dur: 0.15, peak: j(0.05) });
+        break;
+      }
+      case 'ram': {
+        // Ramming home: two men drive the rammer, its elm head thumps into the shell's base, and the copper
+        // driving band is forced into the rifling, which the drill book says "should be distinctly heard":
+        // a sharp, ringing metallic clunk with the weight of the shell and the gun behind it (a low body
+        // resonance from the barrel and cradle taking the blow), and then the barrel rings down for a moment
+        // and the staff judders in the men's hands. The blow falls at once.
+        this.#clank(o, t, { freqs: [j(190), j(460), j(980)], q: 2.5, peak: j(0.6), ring: 0.008, thud: j(1.0), thudF: j(230), click: 0.06 });   // the elm head
+        this.#nz(o, t, { buf: this.brown, dur: 0.06, type: 'bandpass', f0: j(600), q: 1.2, peak: j(0.5) });
+        const b = t + this.#s(j(0.012, 0.3));
+        this.#clank(o, b, { freqs: [j(230), j(510), j(1130), j(2350)], q: 10, peak: j(1.0), ring: 0.07, thud: j(1.2), thudF: j(120), click: 0.6 });   // the band biting
+        this.#crack(o, b, j(0.12, 0.2), 0.0008);
+        this.#tone(o, b, { f0: j(66), f1: 52, dur: 0.45, peak: j(0.14), attack: 0.002 });
+        this.#tone(o, b, { f0: j(131), f1: 118, dur: 0.25, peak: j(0.06), attack: 0.002 });
+        // the barrel's own tones, two of them beating slowly
+        const f1 = j(347, 0.03), f2 = j(921, 0.03);
+        ringOut(b, [[f1, 0.02, 0.9], [f1 + 1.3, 0.012, 0.9], [f2, 0.016, 0.7], [f2 + 2.1, 0.01, 0.6], [1693, 0.012, 0.55], [2612, 0.007, 0.4], [3790, 0.004, 0.3]]);
+        this.#nz(o, b + this.#s(0.01), { buf: this.brown, dur: 0.12, type: 'bandpass', f0: j(260), q: 2, peak: j(0.15) });   // the staff
+        break;
+      }
+      case 'cartIn': {
+        // The silk cordite cartridge pushed in behind the shell: a soft, muffled slide of cloth on steel, the
+        // cordite sticks shifting faintly in the bag, and a cushioned thump as it comes up against the shell's
+        // base, with no ring at all. The thump falls at about 0.35 s.
+        const D = j(0.32, 0.15);
+        this.#bed(o, t, { dur: S(D), type: 'bandpass', f0: j(1800), f1: 900, q: 0.7, peak: j(0.03), attack: S(0.06), release: S(0.08), rate: 18, jitter: 0.6 });
+        this.#bed(o, t, { buf: this.brown, dur: S(D), type: 'lowpass', f0: 420, f1: 260, peak: j(0.25), attack: S(0.06), release: S(0.08), rate: 10, jitter: 0.5 });
+        for (let i = 0; i < 5; i++) this.#nz(o, s(Math.random() * D), { dur: 0.006, type: 'bandpass', f0: 2500 + Math.random() * 2000, q: 3, peak: 0.02 + Math.random() * 0.02, attack: 0.001 });
+        this.#nz(o, s(D + 0.02), { buf: this.brown, dur: 0.11, type: 'lowpass', f0: j(260), f1: 140, peak: j(0.6), attack: 0.006 });
+        this.#tone(o, s(D + 0.02), { f0: j(90), f1: 70, dur: 0.09, peak: j(0.03), attack: 0.006 });
+        break;
+      }
+      case 'breechOpen': {
+        // Opening the breech: the lever pulled (its latch clicks free), the interrupted screw turned to unlock
+        // (a heavy grinding clunk as its threads come clear of the breech ring's), then the screw and carrier
+        // swung out on the hinge (bronze on steel: a creak and a low whirr), stopping against the stop with a
+        // clank and a small rebound. The swing lasts dur (0.8 s); the stop falls at about 1.2 s.
+        const Dw = opts.dur ?? j(0.8, 0.1);
+        this.#clank(o, t, { freqs: [j(1300), j(2600), j(4100)], q: 8, peak: j(0.16), ring: 0.01, thud: 0.04, thudF: 400, click: 0.7 });   // latch
+        this.#clank(o, s(j(0.04)), { freqs: [j(700), j(1500)], q: 6, peak: j(0.12), ring: 0.01, thud: 0.06, thudF: 300, click: 0.3 });  // lever on its pivot
+        const u0 = j(0.12), u1 = u0 + j(0.2);
+        this.#bed(o, s(u0), { dur: S(u1 - u0), type: 'bandpass', f0: j(1100), f1: 750, q: 2, peak: j(0.06), attack: S(0.03), release: S(0.03), rate: 45, jitter: 0.7 });
+        this.#bed(o, s(u0), { buf: this.brown, dur: S(u1 - u0), type: 'lowpass', f0: 300, peak: j(0.4), attack: S(0.03), release: S(0.03), rate: 30, jitter: 0.6 });
+        this.#creak(o, s(u0), { dur: S(u1 - u0), rate0: R(j(60)), rate1: R(40), freqs: [j(620), j(1450)], decay: 0.006, peak: j(0.06), attack: S(0.03), release: S(0.03) });
+        this.#clank(o, s(u1), { freqs: [j(160), j(390), j(840), j(1700)], q: 6, peak: j(0.65), ring: 0.05, thud: j(0.75), thudF: 140, click: 0.2 });   // the screw comes free
+        this.#tone(o, s(u1), { f0: j(80), f1: 60, dur: 0.18, peak: j(0.06) });
+        const w0 = u1 + 0.06;
+        this.#creak(o, s(w0), { dur: S(Dw), rate0: R(j(22)), rate1: R(j(38)), freqs: [j(380), j(910), j(1730)], decay: 0.01, peak: j(0.05), attack: S(0.15), release: S(0.2), bend: 1.06 });
+        this.#bed(o, s(w0), { dur: S(Dw), type: 'bandpass', f0: j(600), f1: j(820), q: 1.3, peak: j(0.03), attack: S(Dw * 0.4), release: S(Dw * 0.3), rate: 12, jitter: 0.3 });   // whirr, quickening
+        this.#bed(o, s(w0), { buf: this.brown, dur: S(Dw), type: 'lowpass', f0: 220, peak: j(0.25), attack: S(Dw * 0.3), release: S(Dw * 0.3), rate: 10, jitter: 0.4 });
+        const e = s(w0 + Dw);
+        this.#clank(o, e, { freqs: [j(140), j(330), j(760), j(1520)], q: 7, peak: j(0.8), ring: 0.07, thud: j(0.9), thudF: 130, click: 0.25 });   // against the stop
+        this.#tone(o, e, { f0: j(72), f1: 55, dur: 0.3, peak: j(0.08) });
+        ringOut(e, [[540, 0.008, 0.3], [1390, 0.006, 0.25]]);
+        this.#clank(o, e + this.#s(j(0.075, 0.2)), { freqs: [j(170), j(380), j(800)], q: 5, peak: j(0.18), ring: 0.02, thud: 0.2, thudF: 160, click: 0.08 });
+        break;
+      }
+      case 'breechClose': {
+        // Closing it: the carrier swung in (the same bronze-on-steel whirr, slowing as it arrives), the screw
+        // entering the breech ring with a heavy clunk, turned to lock with a grinding clunk heavier than the
+        // opening's, and the lever's catch snapping home. The swing lasts dur (0.6 s); locked at about 0.95 s.
+        const Dw = opts.dur ?? j(0.6, 0.1);
+        this.#creak(o, t, { dur: S(Dw), rate0: R(j(36)), rate1: R(j(20)), freqs: [j(380), j(910), j(1730)], decay: 0.01, peak: j(0.05), attack: S(0.1), release: S(0.12), bend: 0.95 });
+        this.#bed(o, t, { dur: S(Dw), type: 'bandpass', f0: j(820), f1: j(560), q: 1.3, peak: j(0.03), attack: S(0.08), release: S(Dw * 0.4), rate: 12, jitter: 0.3 });
+        this.#bed(o, t, { buf: this.brown, dur: S(Dw), type: 'lowpass', f0: 220, peak: j(0.25), attack: S(0.1), release: S(0.15), rate: 10, jitter: 0.4 });
+        this.#clank(o, s(Dw), { freqs: [j(150), j(360), j(780), j(1580)], q: 6, peak: j(0.7), ring: 0.05, thud: j(0.8), thudF: 140, click: 0.2 });   // the screw enters
+        this.#tone(o, s(Dw), { f0: j(70), f1: 55, dur: 0.22, peak: j(0.07) });
+        const g0 = Dw + j(0.06), g1 = g0 + j(0.2);
+        this.#bed(o, s(g0), { dur: S(g1 - g0), type: 'bandpass', f0: j(950), f1: 700, q: 2, peak: j(0.06), attack: S(0.03), release: S(0.03), rate: 45, jitter: 0.7 });
+        this.#bed(o, s(g0), { buf: this.brown, dur: S(g1 - g0), type: 'lowpass', f0: 280, peak: j(0.45), attack: S(0.03), release: S(0.03), rate: 30, jitter: 0.6 });
+        this.#creak(o, s(g0), { dur: S(g1 - g0), rate0: R(j(55)), rate1: R(35), freqs: [j(560), j(1300)], decay: 0.006, peak: j(0.06), attack: S(0.03), release: S(0.03) });
+        this.#clank(o, s(g1), { freqs: [j(130), j(300), j(680), j(1400)], q: 6, peak: j(0.85), ring: 0.06, thud: j(1.0), thudF: 125, click: 0.25 });   // locked
+        this.#tone(o, s(g1), { f0: j(62), f1: 48, dur: 0.3, peak: j(0.09) });
+        ringOut(s(g1), [[500, 0.008, 0.3], [1310, 0.006, 0.25]]);
+        this.#clank(o, s(g1 + j(0.09, 0.2)), { freqs: [j(1500), j(2900), j(4300)], q: 9, peak: j(0.25), ring: 0.012, thud: 0.08, thudF: 400, click: 0.8 });   // the catch
+        break;
+      }
+      case 'qlDown':
+      case 'qlUp': {
+        // The quick-loading gear: the plunger pulled from its recess (a sharp clack), the cradle and barrel, a
+        // ton and a quarter, swung a few degrees on the trunnions' roller bearings (a low creak and groan, the
+        // rumble of the rollers, a higher creak of steel on bronze), the cradle settling, and the plunger
+        // snapping into its other recess. qlDown brings the gun to the loading position, its weight helping
+        // (the groan sinks and it lands a little harder); qlUp takes it back to the elevation laid, against
+        // its weight (slower, rising). The movement lasts dur (1.3 s); the plunger snaps in at about 1.5 s.
+        const down = kind === 'qlDown', Dm = opts.dur ?? j(1.3, 0.1);
+        this.#clank(o, t, { freqs: [j(1100), j(2300), j(3600)], q: 8, peak: j(0.25), ring: 0.012, thud: 0.1, thudF: 350, click: 0.8 });
+        this.#clank(o, s(0.015), { freqs: [j(520), j(1150)], q: 6, peak: j(0.12), ring: 0.01, thud: 0.12, thudF: 300, click: 0.2 });
+        const m0 = j(0.1);
+        this.#creak(o, s(m0), { dur: S(Dm), rate0: R(down ? j(30) : j(18)), rate1: R(down ? j(16) : j(26)), freqs: [j(95), j(210), j(470)], decay: 0.03, peak: j(0.12), attack: S(0.25), release: S(0.3), bend: down ? 0.92 : 1.08, wobble: 0.5 });
+        this.#bed(o, s(m0), { buf: this.brown, dur: S(Dm), type: 'lowpass', f0: down ? 180 : 140, f1: down ? 130 : 190, peak: j(0.45), attack: S(0.3), release: S(0.25), rate: 18, jitter: 0.55 });
+        this.#creak(o, s(m0 + 0.1), { dur: S(Dm * 0.7), rate0: R(j(45)), rate1: R(j(35)), freqs: [j(720), j(1580)], decay: 0.006, peak: j(0.03), attack: S(0.15), release: S(0.2), wobble: 0.6 });
+        const e = m0 + Dm;
+        this.#clank(o, s(e), { freqs: [j(120), j(280), j(600)], q: 4, peak: j(down ? 0.5 : 0.35), ring: 0.04, thud: j(down ? 0.7 : 0.5), thudF: 120, click: 0.08 });
+        this.#tone(o, s(e), { f0: j(64), f1: 50, dur: 0.25, peak: j(down ? 0.07 : 0.05) });
+        this.#clank(o, s(e + j(0.08)), { freqs: [j(1250), j(2500), j(3900)], q: 8, peak: j(0.3), ring: 0.015, thud: 0.12, thudF: 400, click: 0.9 });   // the plunger snaps in
+        break;
+      }
+      case 'lock': {
+        // The tube and the lock: the brass percussion tube slipped into the vent (a small, sharp snick), and
+        // the lock's slide closed over it, snicking home, with the faint click of its spring. Locked at about
+        // 0.25 s.
+        this.#nz(o, t, { dur: 0.03, type: 'bandpass', f0: j(3400), q: 2, peak: j(0.03), attack: 0.004 });
+        this.#brass(o, s(j(0.03)), j(0.1), 0.02);
+        this.#nz(o, s(j(0.19)), { dur: 0.04, type: 'bandpass', f0: j(2600), q: 2, peak: j(0.03), attack: 0.006 });
+        this.#clank(o, s(j(0.25)), { freqs: [j(1900), j(3300), j(5200)], q: 9, peak: j(0.2), ring: 0.01, thud: 0.04, thudF: 500, click: 0.9 });
+        this.#clank(o, s(j(0.29)), { freqs: [j(2600), j(4400)], q: 8, peak: j(0.08), ring: 0.006, thud: 0, click: 0.8 });
+        break;
+      }
+      case 'spade': {
+        // The spade and trail taking up the recoil: the trail driven back against the earth behind the spade
+        // (a deep, earthy thud), the creak and groan of the trail's steel flexing, a knock from the spade's
+        // fittings, and loose earth falling. Call it just after the report; the thud falls at once.
+        this.#nz(o, t, { buf: this.brown, dur: j(0.5), type: 'lowpass', f0: j(160), f1: 45, peak: j(1.6), attack: 0.006 });
+        this.#tone(o, t, { f0: j(44), f1: 26, dur: 0.5, peak: j(0.25), attack: 0.006 });
+        this.#tone(o, t, { f0: j(88), f1: 60, dur: 0.18, peak: j(0.08), attack: 0.004 });
+        this.#clank(o, s(j(0.015)), { freqs: [j(110), j(250), j(530)], q: 4, peak: j(0.5), ring: 0.05, thud: j(0.6), thudF: 110, click: 0.08 });
+        this.#creak(o, s(0.03), { dur: S(j(0.45)), rate0: R(j(35)), rate1: R(j(14)), freqs: [j(180), j(420), j(950)], decay: 0.02, peak: j(0.1), attack: S(0.02), release: S(0.2), bend: 0.93, wobble: 0.5 });
+        this.#bed(o, s(0.08), { buf: this.brown, dur: S(j(0.5)), type: 'bandpass', f0: 700, f1: 400, q: 0.8, peak: j(0.15), attack: S(0.05), release: S(0.3), rate: 20, jitter: 0.7 });
+        const n = 10 + Math.floor(Math.random() * 7);
+        for (let i = 0; i < n; i++) this.#nz(o, s(0.08 + Math.pow(Math.random(), 0.8) * 0.7), { buf: this.brown, dur: 0.02 + Math.random() * 0.05, type: 'lowpass', f0: 250 + Math.random() * 400, peak: 0.1 + Math.random() * 0.15 });
+        break;
+      }
+    }
+  }
+  // Plays every kind of heavy() in turn, a pace from the listener, naming each in the console, so they can
+  // be heard one after another: __qf.audio.heavyDemo() in the console, with the sound on. kinds: some of
+  // them instead of all; gap: seconds of quiet between them. Returns the kinds it will play.
+  heavyDemo(kinds = Object.keys(HEAVY), gap = 0.9) {
+    if (!this.enabled) { console.warn('heavyDemo: turn the sound on first'); return []; }
+    kinds = kinds.filter((k) => HEAVY[k]);
+    let at = 0;
+    for (const k of kinds) {
+      setTimeout(() => {
+        if (!this.enabled) return;
+        const L = this.lis;
+        console.log('heavy:', k);
+        this.heavy(k, { x: L.x + 1.2, y: L.y - 0.6, z: L.z + 0.8 });
+      }, at * 1000);
+      at += this.#s(HEAVY[k].len) + gap;
+    }
+    return kinds;
   }
 
   // ---------------- the field telephone ----------------

@@ -158,7 +158,7 @@ export class Drill6 {
       // the sounds of the work (src/audio.js, heavy())
       sound('spade', 0.06);
       sound('shellLift', T.issue[0] + 0.3);
-      sound('qlUp', T.ql[0]);
+      sound('qlDown', T.ql[0]);              // (to the loading position)
       sound('breechOpen', T.open[0]);
       sound('shellTray', T.place[1] - 0.5);
       sound('trayOnCradle', T.lift[1] - 0.15);
@@ -167,7 +167,7 @@ export class Drill6 {
       sound('trayBack', T.tBack[1] - 0.1);
       sound('cartIn', T.cLoad[0] + 0.7);
       sound('breechClose', T.close[0]);
-      sound('qlDown', T.toFire[0]);
+      sound('qlUp', T.toFire[0]);            // (back to the laid elevation)
       sound('lock', T.lock[0] + 0.3);
     }
     // the howitzer: elevation (the quick-loading gear takes it to 7½° to load and back), breech
