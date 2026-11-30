@@ -522,7 +522,7 @@ export function buildHow6(m) {
     const stave = (len, r, mat, a, b) => { const g = mesh(cylZ(r * IN, len * IN, 8), mat, body); g.position.copy(a).add(b).multiplyScalar(0.5); g.quaternion.setFromUnitVectors(V(0, 0, 1), b.clone().sub(a).normalize()); return g; };
     stave(84, 0.9, m.wheel, v(-20.6, 18.2, 54), v(-8.2, 8.6, 134));                 // rammer stave (elm head, ash stave)
     mesh(cylZ(2.9 * IN, 5 * IN, 18), m.wheel, body, [-20.9 * IN, 18.6 * IN, 51 * IN], [0.13, 0.15, 0]);
-    stave(66, 0.85, m.wheel, v(20.6, 18.2, 60), v(9, 8.2, 128));                     // end stave
+    stave(55.5, 0.75, m.wheel, v(20.6, 18.2, 60), v(11.4, 10.4, 113.5));             // end stave, No. 17: 4 ft 7½ in, 1¼ in (p. 60)
     mesh(cylZ(3.2 * IN, 7 * IN, 14), m.canvas, body, [21.2 * IN, 18.8 * IN, 56 * IN], [0.13, -0.15, 0]);   // piassava brush
     stave(60, 1.1, m.wheel, v(-20.2, 15.6, 60), v(-10, 7.2, 122));                  // handspike
     stave(60, 1.1, m.wheel, v(20.2, 15.6, 66), v(10, 7.2, 126));                    // handspike

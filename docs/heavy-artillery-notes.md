@@ -135,7 +135,7 @@ instancing as the field guns. What comes from where:
 | Sights: No. 7 dial sight on the left (rocking bar, range drum, cross level), No. 1 dial sight on a pillar on the right, eyepiece 4 ft 9¾ in | text pp. 12, 15, 25; table p. 23 | reuses the project's No. 7 dial sight model for both; the No. 1 is a different, older pattern (Plate XXVI), not yet modelled separately |
 | Brakes | text p. 15; Plates VII, VIII, XII | arm, block and screw positions approximate |
 | Cradle front cap, gravity tank, quick-loading lever, cut-off gear, depression stop, recoil scale | text pp. 16–18; Plates VIII, XI | shapes simplified from the plan and photographs |
-| Stores on the trail (rammer, end stave with piassava brush, two handspikes) | text p. 13 lists them; end stave 4 ft 7½ in (p. 60) | **ASSUMED** positions and the rammer's length; the end stave is modelled at 66 in (should be 55½ in: to correct) |
+| Stores on the trail (rammer, end stave with piassava brush, two handspikes) | text p. 13 lists them; end stave 4 ft 7½ in (p. 60) | **ASSUMED** positions and the rammer's length; the end stave is 4 ft 7½ in by 1¼ in (p. 60) |
 | Paint | same service colour as the field guns | **ASSUMED**: no colour is given in the handbook; period photographs show a dark, plain finish in 1916 |
 | No shield | none in the text or plates | |
 | Shell: 100-lb H.E. Mk XVI, 21.03 in body, 5.975 in dia, 2-crh head, No. 106 fuze | Plate XXXIII, table p. 61 | colour as the project's other H.E. shells (ASSUMED) |
