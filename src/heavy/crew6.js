@@ -88,7 +88,7 @@ class Det6 {
     g.root.updateMatrixWorld(true);
     const breech = g.anchors.breech.getWorldPosition(new THREE.Vector3());
     const ahead = this.W(0, 2, -80);
-    const shot = !cyc ? 99 : c;                                   // seconds since the shot
+    const shot = !cyc || d.fresh ? 99 : c;                        // seconds since the shot (none yet, at the start)
     const clear = ord !== null || shot < 0.7;                     // from "Ready" until just after the shot
     if (this.firedSeen !== d.round) { this.firedSeen = d.round; for (const m of this.men) m.react(0.7 + m.rnd() * 0.3); }
     const isCarrier = (r) => (d.round % 2 === 1 ? 'no7' : 'no8') === r;   // turn about

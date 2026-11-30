@@ -216,6 +216,8 @@ A siege howitzer can be "your gun", as a field gun can. Choosing one puts the pa
 
 ## Further corrections (30 Nov 2026, after the user's review)
 
+- **Unloaded at the start.** As every gun in the demonstration does, the howitzers start unloaded, the breech open, at the loading angle, the detachments at their posts. The first order to fire has the detachment load (about 25 s) and the round goes as soon as it is ready.
+- **The trajectory** (Settings) works for the howitzer: drawn from its muzzle along the line and elevation it is laid at.
 - **The round stays in the bore.** Once rammed, the shell (and the cartridge behind it) stays seated in the chamber until fired, so it can be seen from the muzzle, down the bore and in the cutaway. A howitzer waiting for orders is loaded.
 - **The breech by hand.** Between rounds the breech can be opened and shut by hand (Open breech, `B`). An order to fire shuts it first. Opened, it shows the loaded cartridge's base and red igniter.
 - **On its platform.** The wheels stand on the planks (2½ in), not in them.

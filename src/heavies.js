@@ -217,6 +217,8 @@ export function buildHeavies(scene, m, targets) {
 
   // each frame (after world matrices are up to date): copy moved howitzers into their instances
   out.byId = (id) => out.pieces.find((p) => p.id === id);
+  // the charge a battery is firing (with its drag, fitted by ballistics.js)
+  out.chargeOf = (bat) => HOW6_SPEC.charges[bat.charge || 0];
   out.update = (dt, cam) => {
     if (out.ctx) for (const p of out.pieces) p.drill.update(dt);
     if (out.shellRack) out.shellRack.flush();

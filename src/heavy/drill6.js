@@ -86,7 +86,12 @@ function buildRammer(m) {
 export class Drill6 {
   constructor(piece, m, scene, heavies) {
     this.p = piece; this.g = piece.gun; this.H = heavies;
-    this.cycle = 1e9;            // seconds since the last shot (large: loaded, laid and ready)
+    // At the start, as every gun in the demonstration starts: unloaded, the breech open, the howitzer at the
+    // loading angle and the detachment at its posts, waiting. The drill's clock stands just before the
+    // shell is issued; an order to fire starts the loading, and the round goes as soon as it is ready.
+    this.cycle = 0.4;            // seconds since the last shot (≥ T.done: loaded, laid and ready)
+    this.waiting = true;         // (unloaded, waiting for an order)
+    this.fresh = true;           // (the first loading: the breech already open, the howitzer already down)
     this.order = null;           // seconds since No. 1's "Ready", while a round is ordered
     this.round = 0;              // rounds fired (the shell carriers take turns)
     this.qeTarget = piece.gun.qeDeg;
@@ -108,7 +113,7 @@ export class Drill6 {
     this.taut = 0;                // 0 slack … 1 snatched straight
     this.manualOpen = false;      // the breech opened by hand (between rounds)
     this.sfx = () => {};          // (sounds: set by heavies.js)
-    this.said = new Set();
+    this.said = new Set(['s:spade0.06', 's:qlDown' + T.ql[0], 's:breechOpen' + T.open[0]]);
     this.say = () => {};
   }
   get ready() { return this.cycle >= T.done && this.order === null; }
@@ -140,12 +145,14 @@ export class Drill6 {
         H6.fireOne(p);
         this.took = false; this.carryPose = null; this.cartPose = null; this.cartFrom = null;
       }
+    } else if (this.waiting) {
+      if (p.wantFire) this.waiting = false;   // (load: the order stays, and it fires when it is ready)
     } else if (this.ready && p.wantFire) {
       // (if the breech has been opened by hand, it is shut first)
       if (this.manualOpen) { this.manualOpen = false; this.sfx('breechClose'); }
       if (g.breechT < 0.01) { p.wantFire = false; this.order = 0; }
     }
-    else if (this.cycle < T.done) this.cycle += dt;
+    else if (this.cycle < T.done) { this.cycle += dt; if (this.cycle >= T.done) this.fresh = false; }
     const t = this.cycle;
     // the shell for the next round comes off the stack beside the trail as No. 9 lifts it
     if (t >= T.issue[0] && t < T.done && !this.took) { this.took = true; this.stackFrom = p.takeShell ? p.takeShell() : null; }
@@ -173,7 +180,8 @@ export class Drill6 {
     // the howitzer: elevation (the quick-loading gear takes it to 7½° to load and back), breech
     const qe = this.qeTarget;
     let e;
-    if (t < T.ql[0] || t >= T.done) e = null;
+    if (this.fresh && t < T.toFire[0]) e = LOAD_ANGLE;   // (already down at the loading angle)
+    else if (t < T.ql[0] || t >= T.done) e = null;
     else if (t < T.toFire[0]) e = qe + (LOAD_ANGLE - qe) * win(T.ql, t);
     else e = LOAD_ANGLE + (qe - LOAD_ANGLE) * win(T.toFire, t);
     if (e === null) {
@@ -186,7 +194,7 @@ export class Drill6 {
     // takes the cradle to the loading position and back)
     const arc = (t >= T.ql[0] && t < T.toFire[1]) ? qe : e;
     if (Math.abs(e - g.qeDeg) > 1e-5 || Math.abs(arc - (g.arcDeg ?? e)) > 1e-5) { g.arcDeg = arc; g.setElev(e); H6.moved(p); }
-    let b = t >= T.done ? null : t < T.close[0] ? win(T.open, t) : 1 - win(T.close, t);
+    let b = t >= T.done ? null : t < T.close[0] ? (this.fresh ? 1 : win(T.open, t)) : 1 - win(T.close, t);
     if (b === null) {
       // between rounds: open or shut by hand, about a second either way
       const want = this.manualOpen ? 1 : 0;
@@ -279,7 +287,7 @@ export class Drill6 {
       r.quaternion.copy(Q0).slerp(Q2, k);
     }
     // ---- the lanyard: hooked on at "Ready" until just after the shot ----
-    const on = this.order !== null || (cyc && t < 0.8);
+    const on = this.order !== null || (cyc && t < 0.8 && !this.waiting && !this.fresh);
     this.lanyard.visible = this.toggle.visible = this.wedge.visible = on && this.lanyardHand.lengthSq() > 0;
     if (this.lanyard.visible) {
       const a = g.anchors.lock.getWorldPosition(P), h = this.lanyardHand;

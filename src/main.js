@@ -887,6 +887,14 @@ async function main() {
     return l;
   };
   const boreWorld = () => {
+    if (HV) {
+      // the siege howitzer: from its muzzle, along the line it is laid on, at the elevation it is laid at
+      // (not the loading angle it is dropped to between rounds)
+      const g = HV.gun; g.root.updateMatrixWorld(true);
+      const e = THREE.MathUtils.degToRad(HV.drill.qeTarget), tr = -THREE.MathUtils.degToRad(g.travDeg || 0);
+      const dir = new THREE.Vector3(0, Math.sin(e), -Math.cos(e)).applyAxisAngle(new THREE.Vector3(0, 1, 0), tr).applyQuaternion(g.root.getWorldQuaternion(new THREE.Quaternion()));
+      return { pos: g.muzzle.getWorldPosition(new THREE.Vector3()), dir };
+    }
     P.site.updateMatrixWorld(true);
     const pos = gun.muzzle.getWorldPosition(new THREE.Vector3());
     const q2 = gun.recoil.getWorldQuaternion(new THREE.Quaternion());
@@ -894,10 +902,10 @@ async function main() {
   };
   function buildArc() {
     const { pos, dir } = boreWorld();
-    const ch = spec.charges[P.charge];
-    const p = pos.clone().addScaledVector(dir, 0.4), v = dir.clone().multiplyScalar(ch.mv * P.mv * AIR.mvF);   // this gun's own muzzle velocity, and the day's charge
+    const ch = HV ? heavies.chargeOf(hbat) : spec.charges[P.charge];
+    const p = pos.clone().addScaledVector(dir, 0.4), v = dir.clone().multiplyScalar(ch.mv * (HV ? 1 : P.mv) * AIR.mvF);   // this gun's own muzzle velocity, and the day's charge
     const w = shells.wind, K = ch.k * AIR.rho;   // (and the day's air)
-    const burstT = P.ammo !== 'shrapnel' ? Infinity : trajectory(P.fuzeElev()).burstT + (P.fuzeAdj || 0);   // the fuze is set for the range, without the angle of sight
+    const burstT = HV || P.ammo !== 'shrapnel' ? Infinity : trajectory(P.fuzeElev()).burstT + (P.fuzeAdj || 0);   // the fuze is set for the range, without the angle of sight
     const before = [p.clone()], after = [];
     let t = 0, n = 0, burst = null, apex = p.clone(), apexT = 0;
     const dt = 0.005;
@@ -938,10 +946,16 @@ async function main() {
     vertexMark.visible = vertexLabel.visible = showVertex && apex.y > pos.y + 2;
     vertexMark.position.copy(apex);
     vertexLabel.position.copy(apex);
-    vertexLabel.element.innerHTML = `Vertex <b>${fmtHeight(apex.y - H(P.x, P.z))} up</b><small>${yds(range(apex))} out · ${apexT.toFixed(1)} s</small>`;
+    vertexLabel.element.innerHTML = `Vertex <b>${fmtHeight(apex.y - H(pos.x, pos.z))} up</b><small>${yds(range(apex))} out · ${apexT.toFixed(1)} s</small>`;
   }
   function updateArc() {
     if (!arc.on) return;
+    if (HV) {
+      const g = HV.gun, key = ['hv', HV.id, HV.drill.qeTarget.toFixed(3), g.root.rotation.y.toFixed(4), (g.travDeg || 0).toFixed(3), shells.wind.x.toFixed(0), shells.wind.z.toFixed(0), AIR.rho.toFixed(4), AIR.mvF.toFixed(4), hbat.charge ?? ''].join('|');
+      if (key !== arc.key) { arc.key = key; buildArc(); }
+      for (const mk of [burstMark, impactMark, vertexMark]) mk.scale.setScalar(Math.max(0.5, camera.position.distanceTo(mk.position) * 0.008));
+      return;
+    }
     const key = [gun.elevDeg, gun.travDeg, gun.recoilPos, gun.jumpAngle, P.yaw].map((x) => x.toFixed(4)).join('|') + '|' + [shells.wind.x, shells.wind.z].map((x) => x.toFixed(0)).join('|') + P.charge + P.ammo + P.id + '|' + (P.fuzeAdj || 0) + '|' + AIR.rho.toFixed(4) + AIR.mvF.toFixed(4);
     if (key !== arc.key) { arc.key = key; buildArc(); }
     // keep the markers a steady size on screen
@@ -1554,11 +1568,12 @@ async function main() {
   }));
   document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => selectAny(b.dataset.pick)));
 
-  const updateBreechButton = () => { $('btn-breech').innerHTML = ((HV ? HV.drill.manualOpen : gun.breechT > 0.5) ? 'Close breech' : 'Open breech') + ' <kbd>B</kbd>'; };
+  const updateBreechButton = () => { $('btn-breech').innerHTML = ((HV ? HV.gun.breechT > 0.5 : gun.breechT > 0.5) ? 'Close breech' : 'Open breech') + ' <kbd>B</kbd>'; };
   // the breech of your gun, or of your siege howitzer (between rounds: while it is loading, No. 2 works it)
   const toggleBreech = () => {
     if (!HV) { P.toggleBreech(); return; }
     const d = HV.drill;
+    if (d.waiting) { caption('Unloaded, the breech open. Order a round, and the detachment will load it', 2.8); return; }
     if (!d.ready) { caption('The detachment is loading: No. 2 works the breech', 2.4); return; }
     d.manualOpen = !d.manualOpen; d.sfx(d.manualOpen ? 'breechOpen' : 'breechClose');
     caption(d.manualOpen ? 'Breech open. It is loaded: the cartridge fills the chamber, its red igniter towards you, the shell rammed home beyond it' : 'Breech closed', 3.2);
@@ -2002,7 +2017,7 @@ async function main() {
       : `${t.id ? `Laid on the ${t.name.toLowerCase()}` : 'Laid by range and line'}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} yds inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
     document.querySelectorAll('[data-hinterval]').forEach((e) => e.classList.toggle('on', +e.dataset.hinterval === state.hInterval));
     const d = HV.drill;
-    $('hv-drill').textContent = d.order !== null ? `${HV.id}: “Ready”…` : d.ready ? `${HV.id}: loaded and laid, ready to fire.` : `${HV.id}: loading (${Math.round(d.t)} s since the round).`;
+    $('hv-drill').textContent = d.waiting ? `${HV.id}: unloaded, the breech open: an order to fire, and the detachment loads it (about 25 s).` : d.order !== null ? `${HV.id}: “Ready”…` : d.ready ? `${HV.id}: loaded and laid, ready to fire.` : `${HV.id}: loading (${Math.round(d.t)} s since the round).`;
   }
   function selectHeavy(hp, { fly = true } = {}) {
     if (!hp || hp === HV) return;
