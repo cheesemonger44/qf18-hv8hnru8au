@@ -74,7 +74,7 @@ export function buildHeavies(scene, m, targets) {
       gun.setElev(qe);
       gun.setTrav((rand() - 0.5) * 0.6);
       scene.add(gun.root);
-      pieces.push({ gun, x, z, yaw, no: n });
+      pieces.push({ gun, x, z, yaw, no: n, id: `S${n}`, heavy: true });
     }
     out.shellRack = buildPosition(scene, m, pieces, rand).userData.shellRack;
     // the four drawn as instances of a spare build, each following its own howitzer's moving parts
@@ -184,6 +184,7 @@ export function buildHeavies(scene, m, targets) {
   };
 
   // each frame (after world matrices are up to date): copy moved howitzers into their instances
+  out.byId = (id) => out.pieces.find((p) => p.id === id);
   out.update = (dt, cam) => {
     if (out.ctx) for (const p of out.pieces) p.drill.update(dt);
     if (out.shellRack) out.shellRack.flush();

@@ -190,6 +190,7 @@ async function main() {
   const layout = brigadeLayout();
   const q = new URLSearchParams(location.search).get('gun') || '';
   const startId = /^[A-D][1-4]$/i.test(q) ? q.toUpperCase() : q === 'how45' ? 'D1' : 'A1';
+  const startHeavy = /^S[1-4]$/i.test(q) ? q.toUpperCase() : null;
   // ---------------- renderer ----------------
   const app = $('app');
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -434,6 +435,8 @@ async function main() {
   // ---------------- the brigade ----------------
   await step(55, 'Bringing up the brigade…');
   let P = null, gun = null, spec = null;      // the piece you are drilling, its model and its spec
+  let HV = null;                              // or the siege howitzer you are with (src/heavies.js), if you chose one
+  const heavyLabels = [];                     // (its part labels)
   let shake = () => {};
   const camDist = (p) => camera.position.distanceTo(p);
   let captionTimer = 0;
@@ -578,7 +581,8 @@ async function main() {
     P.touched = true;
   }
   const refreshLabels = () => {
-    if (!tut.open) partLabels.forEach((o) => (o.visible = o.userData.man ? state.people && state.crews : state.labels));
+    if (!tut.open) partLabels.forEach((o) => (o.visible = o.userData.man ? state.people && state.crews : state.labels && !HV));
+    heavyLabels.forEach((o) => (o.visible = state.labels && HV === o.userData.heavyPiece));
     cutLabelObjs.forEach((o) => (o.visible = state.labels && gun.cutaway && !tut.open));
   };
   // a label over each battery and each target (shown by themselves whenever the camera is far off)
@@ -772,6 +776,7 @@ async function main() {
     $('fire-label').textContent = state.scope === 'gun' ? `Fire ${P.id}` : state.scope === 'battery' ? `Fire ${P.battery} Battery`
       : bats.length === 4 ? 'Fire the brigade' : `Fire ${bats.join(', ')}`;
     refreshBigLabels();
+    if (HV) syncHeavy();
     refreshStatus();
   };
   // Orders to one battery. Choosing a target lays the battery on it from its own position: the trails
@@ -1199,6 +1204,7 @@ async function main() {
   // the batteries do not fire together: the order reaches each by telephone, and each lays, loads and
   // fires when it is ready, a few seconds apart. And no gun keeps perfect time: each varies a little.
   async function fireOrder() {
+    if (HV) return heavyFire();
     if (state.scope === 'gun') {   // a single round from your own gun
       state.awaitOwn = true; state.followPending = false;
       return P.cycle();
@@ -1458,14 +1464,20 @@ async function main() {
   let STEPS = [], LAY_STEPS = [];   // the steps showing: the laying tutorial's, or the fire mission's
   function selectPiece(id, { fly = true } = {}) {
     const np = brigade.byId(id);
-    if (!np || np === P) return;
+    if (!np) return;
+    if (np === P) {   // (back from the siege battery to the gun you were with)
+      if (HV) { leaveHeavy(); syncPanel(); placeGrass(); if (fly) flyTo(...VIEWS.overview(), 1.8); caption(`You are now with No. ${P.no} gun, ${BATTERIES[P.battery].name}`, 2.4); const url = new URL(location.href); url.searchParams.set('gun', P.id); history.replaceState(null, '', url); }
+      return;
+    }
+    const fromHeavy = !!HV;
+    leaveHeavy();
     if (tut.open) closeTutorial();
     if (state.camMode !== 'orbit') setCamMode('orbit');
     let rel = null;
     if (P) {
       if (gun.cutaway) { gun.setCutaway(false); brigade.setOwnMeshes(P, false); $('btn-cutaway').classList.remove('on'); }
       // keep the camera in the same place relative to the gun, if it is near enough to be looking at it
-      if (fly && camera.position.distanceTo(P.site.position) < 60) {
+      if (fly && !fromHeavy && camera.position.distanceTo(P.site.position) < 60) {
         rel = { pos: P.site.worldToLocal(camera.position.clone()), tgt: P.site.worldToLocal(controls.target.clone()) };
       }
     }
@@ -1539,7 +1551,7 @@ async function main() {
     if (!BATTERY_IDS.some((x) => state.bde[x])) state.bde[b.dataset.bde] = true;   // at least one
     syncPanel();
   }));
-  document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => selectPiece(b.dataset.pick)));
+  document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => selectAny(b.dataset.pick)));
 
   const updateBreechButton = () => { $('btn-breech').innerHTML = (gun.breechT > 0.5 ? 'Close breech' : 'Open breech') + ' <kbd>B</kbd>'; };
   $('btn-breech').addEventListener('click', () => P.toggleBreech());
@@ -1799,15 +1811,16 @@ async function main() {
     const v = b.dataset.view;
     if (v === 'cinema') return;
     b.addEventListener('click', () => {
+      if (HV) { const hv = heavyView(v); if (hv) { setCamMode('orbit'); flyTo(...hv, v === 'target' ? 2.2 : 1.4, HVIEWS[v] ? 36 : 42); return; } }
       if (EYES[v]) { lookThrough(v); return; }
       setCamMode('orbit');
       flyTo(...VIEWS[v](), v === 'target' || v === 'brigade' || v === 'barrage' ? 2.2 : 1.4);
     });
   });
   // ---------------- the controls ----------------
-  // The scene has the screen. A dock at the foot opens one panel at a time (or keys 1–7), the fire bar
+  // The scene has the screen. A dock at the foot opens one panel at a time (or keys 1–6), the fire bar
   // stays at hand, and everything frequent has a key (? lists them). H hides all of it.
-  const PANELS = { orders: 'Orders', barrage: 'Creeping barrage', view: 'Views', gun: 'Your gun', sky: 'Time and weather', settings: 'Settings', heavy: 'Heavy artillery' };
+  const PANELS = { orders: 'Orders', barrage: 'Creeping barrage', view: 'Views', gun: 'Your gun', sky: 'Time and weather', settings: 'Settings' };
   let openPane = null;
   const showPanel = (t) => {
     openPane = t && t !== openPane ? t : null;
@@ -1832,6 +1845,7 @@ async function main() {
     if (!P || !barrage) return;
     const t = TARGETS.find((x) => x.id === orders[P.battery].target);
     const W = WEATHER[state.weather];
+    if (HV) { $('status').innerHTML = `<b>${HV.id}</b> · Siege battery, R.G.A. · ${hbat.target.name} · ${clockText(state.tod)} · ${W.name.toLowerCase()} · <kbd>?</kbd> keys`; return; }
     $('status').innerHTML = `<b>${P.id}</b> · ${BATTERIES[P.battery].name}${barrage.has(P.battery) ? ' · in the barrage' : ` · ${t ? t.name : 'by range and line'}`} · ${clockText(state.tod)} · ${W.name.toLowerCase()} · <kbd>?</kbd> keys`;
   }
 
@@ -1848,61 +1862,166 @@ async function main() {
   for (const o of rearLabels) {
     const st = o.userData.site;
     o.element.title = `Click to go to the ${st.name.toLowerCase()}`;
+    if (st.id === 'siege6') o.element.title = 'Click to go to the siege battery: its No. 1 howitzer becomes your gun';
     o.element.addEventListener('click', () => {
+      if (st.id === 'siege6' && heavies) { selectAny('S1'); return; }
       if (state.camMode !== 'orbit') setCamMode('orbit');
       flyTo(new THREE.Vector3(st.x + st.view[0], st.y + st.view[1], st.z + st.view[2]), new THREE.Vector3(st.x, st.y + 1, st.z), 2.0);
     });
   }
-  // ---------------- the heavy artillery (src/heavies.js): the Heavies panel ----------------
+  // ---------------- the siege battery (src/heavies.js): a siege howitzer as your gun ----------------
+  // Choose one (in the gun map, in the scene, with [ and ], or from its name on the map) and the page turns
+  // to it: the title, the Orders panel (its target, range, elevation, time of flight, battery fire), the
+  // fire bar (that howitzer, or the siege battery), the views round it and its part labels. The field
+  // guns' own controls are put away meanwhile (body.heavy-mode; style.css).
+  const hbat = heavies ? heavies.batteries[0] : null;
   if (heavies) {
-    const bat = heavies.batteries[0];
     heavies.ctx = {
       shells, fx, audio, craters, sched, ease, cond,
       hooks: {
         onShell: (s) => { if (state.shellCam && state.camMode !== 'shell') { state.lastBurst = null; followShell(s); } },
         onBurst: (bp, s) => { if (s === state.followed) state.lastBurst = bp; infantry.blast(bp, 2.0); },
-        onFire: (pos) => { state.blast = { pos: pos.clone(), time: clockT }; shake(Math.min(1.4, 12 / (camDist(pos) + 2))); },
+        onFire: (pos) => {
+          state.blast = { pos: pos.clone(), time: clockT }; shake(Math.min(1.4, 12 / (camDist(pos) + 2)));
+          state.hRounds = (state.hRounds || 0) + 1; $('hv-rounds').textContent = state.hRounds;
+        },
       },
     };
-    $('tab-heavy').hidden = false;
+    state.hInterval = 10;
+    document.querySelectorAll('[data-siege]').forEach((e) => { e.hidden = false; });
+    document.querySelector('.gunmap').classList.add('with-siege');
+    $('gp-label').textContent = 'The sixteen guns, and the siege battery';
     const sel = $('sel-heavy-target');
-    for (const t of TARGETS) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; sel.appendChild(o); }
-    const yds = (x) => Math.round(x / 25) * 25;
-    const fmt = (x) => x.toLocaleString('en-GB');
-    const readout = () => {
-      sel.value = bat.target.id;
-      $('hv-range').textContent = `${fmt(yds(bat.rangeYds))} yds`;
-      $('hv-qe').textContent = `${bat.qe.toFixed(1)}°`;
-      $('hv-tof').textContent = `${bat.tof.toFixed(0)} s`;
-      $('hv-note').textContent = bat.rangeYds > bat.maxYds ? `Out of range: the 6-in howitzer reaches ${fmt(bat.maxYds)} yds with its full charge.`
-        : `Laid on the ${bat.target.name.toLowerCase()}, ${fmt(yds(bat.maxYds - bat.rangeYds))} yds inside its reach.`;
-    };
+    const groups = {};
+    for (const t of TARGETS) {
+      if (!groups[t.group]) { groups[t.group] = document.createElement('optgroup'); groups[t.group].label = t.group; sel.appendChild(groups[t.group]); }
+      const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; groups[t.group].appendChild(o);
+    }
+    sel.addEventListener('change', () => {
+      const t = TARGETS.find((x) => x.id === sel.value);
+      if (!t) return;
+      heavies.lay(hbat, t);
+      caption(`Siege battery: target ${t.name.toLowerCase()} — H.E.` + (hbat.rangeYds > hbat.maxYds ? ' · out of range' : ''), 3);
+      syncPanel();
+    });
+    document.querySelectorAll('[data-hinterval]').forEach((bt) => bt.addEventListener('click', () => { state.hInterval = +bt.dataset.hinterval; syncPanel(); }));
     heavies.relay();
-    readout();
-    sel.addEventListener('change', () => { const t = TARGETS.find((x) => x.id === sel.value); if (t) { heavies.lay(bat, t); readout(); } });
-    $('hv-fire-one').addEventListener('click', () => { if (bat.rangeYds <= bat.maxYds) heavies.fire(bat, 'one'); });
-    $('hv-fire-bty').addEventListener('click', () => { if (bat.rangeYds <= bat.maxYds) heavies.fire(bat, 'battery', 10); });
-    // views, in the frame of No. 1 howitzer (or the battery's)
-    const HV = {
-      battery: () => { const r = new THREE.Matrix4().makeRotationY(bat.pieces[0].gun.root.rotation.y), c = bat.centre; return [c.clone().add(V3(-34, 12, 40).applyMatrix4(r)), c.clone().add(V3(-2, 0, -6).applyMatrix4(r))]; },
-      side: () => [[-8.5, 1.4, 1.2], [0, 0.95, 1.2]],
-      breech: () => [[1.6, 1.9, 3.4], [0, 1.15, 0.9]],
-      front: () => [[2.4, 1.1, -5.0], [0, 0.95, -0.6]],
-      layer: () => [[-2.6, 1.75, 2.6], [-0.2, 1.2, 0.2]],
-      target: () => {
-        const T = bat.target, from = bat.centre, look = T.look || 70;
-        const TP = V3(T.x, H(T.x, T.z), T.z);
-        const back = V3(from.x - T.x, 0, from.z - T.z).normalize(), side = V3(-back.z, 0, back.x);
-        const eye = TP.clone().addScaledVector(back, look * 3.0).addScaledVector(side, look * 1.3);
-        return [eye.setY(Math.max(TP.y, H(eye.x, eye.z)) + look * 0.85), TP.clone().setY(TP.y + 2)];
-      },
-    };
-    document.querySelectorAll('[data-hview]').forEach((b) => b.addEventListener('click', () => {
-      if (state.camMode !== 'orbit') setCamMode('orbit');
-      let [e, t] = HV[b.dataset.hview]();
-      if (Array.isArray(e)) { const g = bat.pieces[0].gun.root; g.updateMatrixWorld(true); e = g.localToWorld(V3(...e)); t = g.localToWorld(V3(...t)); }
-      flyTo(e, t, 1.8, ['side', 'breech', 'front', 'layer'].includes(b.dataset.hview) ? 36 : 42);
-    }));
+    // part labels, with the handbook's names
+    const PARTS = [
+      ['barrel', 'Howitzer', '6-in, wire-wound · 87.55 in long, 13.3 calibres of bore'],
+      ['breech', 'Breech', 'Welin screw on a carrier hinged on the right · one lever'],
+      ['cradle', 'Cradle', 'carries the howitzer at full recoil: 54 in level, 24 in at 45°'],
+      ['frontCap', 'Front cradle cap', 'the buffer’s piston rod and the recuperator’s ram are fixed to it'],
+      ['body', 'Buffer and recuperator', 'hydraulic buffer, hydro-pneumatic recuperator: recoil with the howitzer'],
+      ['ql', 'Quick-loading gear', 'drops the howitzer to 7½° to load, and back to the laid elevation'],
+      ['saddle', 'Saddle', 'pivoted at its front on the trail: 4° either way'],
+      ['elevWheel', 'Elevating handwheel', '1° a turn · 0° to 45°'],
+      ['travWheel', 'Traversing handwheel', '¼° a turn'],
+      ['dial7', 'No. 7 dial sight', 'on the rocking-bar sight, moved by a parallel motion'],
+      ['dial1', 'No. 1 dial sight', 'on a pillar on the right'],
+      ['trail', 'Trail', 'two side brackets; open in front of the top plate for the recoiling breech'],
+      ['spade', 'Spade', 'buried 13½ in'],
+      ['wheel', 'Wheel', '5 ft · 14 oak spokes · 6-in tyre'],
+      ['brake', 'Brake', 'a swinging arm on each wheel'],
+    ];
+    for (const hp of heavies.pieces) {
+      for (const [k, title, sub] of PARTS) {
+        const o = mkLabel('plabel', `${title}<small>${sub}</small>`);
+        hp.gun.anchors[k].add(o);
+        o.userData.heavyPiece = hp;
+        o.visible = false;
+        heavyLabels.push(o);
+      }
+    }
+  }
+  // the views round a siege howitzer, in its own frame (x right, −z to the front)
+  const HVIEWS = {
+    overview: [[-5.6, 2.7, 6.4], [0, 0.9, 0.7]],
+    breech: [[1.6, 1.9, 3.4], [0, 1.15, 0.9]],
+    side: [[-8.5, 1.4, 1.2], [0, 0.95, 1.2]],
+    front: [[2.4, 1.1, -5.0], [0, 0.95, -0.6]],
+    sights: [[-1.5, 1.8, 1.9], [-0.4, 1.4, 0.75]],
+  };
+  const heavyView = (v) => {
+    const root = HV.gun.root; root.updateMatrixWorld(true);
+    if (HVIEWS[v]) return HVIEWS[v].map((a) => root.localToWorld(V3(...a)));
+    if (v === 'battery') { const r = new THREE.Matrix4().makeRotationY(root.rotation.y), c = hbat.centre; return [c.clone().add(V3(-34, 12, 40).applyMatrix4(r)), c.clone().add(V3(-2, 0, -6).applyMatrix4(r))]; }
+    if (v === 'target') {
+      const T = hbat.target, from = hbat.centre, look = T.look || 70, TP = V3(T.x, H(T.x, T.z), T.z);
+      const back = V3(from.x - T.x, 0, from.z - T.z).normalize(), side = V3(-back.z, 0, back.x);
+      const eye = TP.clone().addScaledVector(back, look * 3.0).addScaledVector(side, look * 1.3);
+      return [eye.setY(Math.max(TP.y, H(eye.x, eye.z)) + look * 0.85), TP.clone().setY(TP.y + 2)];
+    }
+    return null;
+  };
+  function syncHeavy() {
+    const b = hbat, t = b.target, fmt = (x) => Math.round(x / 25 * 25).toLocaleString('en-GB');
+    $('scope-gun').textContent = `${HV.id} only`; $('scope-bty').textContent = 'S · 4 hows';
+    document.querySelectorAll('[data-pick]').forEach((e) => {
+      e.classList.toggle('on', e.dataset.pick === HV.id);
+      e.classList.toggle('fires', state.scope === 'gun' ? e.dataset.pick === HV.id : e.dataset.pick[0] === 'S');
+    });
+    $('fire-label').textContent = state.scope === 'gun' ? `Fire ${HV.id}` : 'Fire the siege battery';
+    $('hv-scope-note').textContent = state.scope === 'gun'
+      ? `One round from your howitzer, ${HV.id}: No. 1 orders “Ready” and “Fire” as soon as his detachment has it loaded and laid.`
+      : `“Battery fire, ${state.hInterval} seconds”: the siege battery's four howitzers fire in turn from No. 1, each as soon as it is loaded and laid.`;
+    $('sel-heavy-target').value = t.id;
+    $('hv-lay-for').textContent = 'for the siege battery';
+    $('hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} yds`;
+    $('hv-qe').textContent = `${b.qe.toFixed(1)}°`;
+    $('hv-tof').textContent = `${b.tof.toFixed(0)} s`;
+    $('hv-note').textContent = b.rangeYds > b.maxYds ? `Out of range: the 6-in howitzer reaches about ${fmt(b.maxYds)} yds with its full charge.`
+      : `Laid on the ${t.name.toLowerCase()}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} yds inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
+    document.querySelectorAll('[data-hinterval]').forEach((e) => e.classList.toggle('on', +e.dataset.hinterval === state.hInterval));
+    const d = HV.drill;
+    $('hv-drill').textContent = d.order !== null ? `${HV.id}: “Ready”…` : d.ready ? `${HV.id}: loaded and laid, ready to fire.` : `${HV.id}: loading (${Math.round(d.t)} s since the round).`;
+  }
+  function selectHeavy(hp, { fly = true } = {}) {
+    if (!hp || hp === HV) return;
+    if (tut.open) closeTutorial();
+    if (state.camMode !== 'orbit') setCamMode('orbit');
+    if (gun && gun.cutaway) { gun.setCutaway(false); brigade.setOwnMeshes(P, false); $('btn-cutaway').classList.remove('on'); }
+    const cur = HV ? HV.gun.root : P.site;
+    const rel = fly && camera.position.distanceTo(cur.position) < 60 ? { pos: cur.worldToLocal(camera.position.clone()), tgt: cur.worldToLocal(controls.target.clone()) } : null;
+    HV = hp;
+    document.body.classList.add('heavy-mode');
+    if (state.scope === 'brigade') state.scope = 'battery';
+    document.title = `6-inch Howitzer · Siege battery No. ${hp.no}`;
+    document.querySelector('#title .t1').textContent = 'Ordnance, B.L. 6-in. 26-cwt. Howitzer Mk I';
+    document.querySelector('#title .t2').textContent = `on Carriage, Travelling, Mk I · No. ${hp.no} Howitzer, Siege Battery, Royal Garrison Artillery`;
+    $('pick-note').textContent = `${hp.id} · 6-inch howitzer`;
+    refreshLabels();
+    syncPanel();
+    const root = hp.gun.root; root.updateMatrixWorld(true);
+    if (rel) flyTo(root.localToWorld(rel.pos), root.localToWorld(rel.tgt), 1.6);
+    else if (fly) flyTo(...heavyView('overview'), 1.8);
+    caption(`You are now with No. ${hp.no} howitzer, the siege battery`, 2.4);
+    const url = new URL(location.href); url.searchParams.set('gun', hp.id); history.replaceState(null, '', url);
+  }
+  // leave the siege battery for a field gun
+  function leaveHeavy() {
+    if (!HV) return;
+    HV = null;
+    document.body.classList.remove('heavy-mode');
+    setupPage(spec, P);
+    refreshLabels();
+  }
+  // any gun by its id: A1–D4, or S1–S4 (the siege battery)
+  function selectAny(id, opts) {
+    if (heavies && /^S[1-4]$/.test(id)) return selectHeavy(heavies.byId(id), opts);
+    return selectPiece(id, opts);
+  }
+  // fire the siege battery, or your howitzer: each fires when it is loaded and laid; resolves when every
+  // howitzer ordered has fired and is loaded again (for Keep firing)
+  async function heavyFire() {
+    if (hbat.rangeYds > hbat.maxYds) { caption(`Out of range: the ${hbat.target.name.toLowerCase()} is beyond the 6-in howitzer's reach`, 3); return; }
+    const list = state.scope === 'gun' ? [HV] : hbat.pieces;
+    const before = list.map((p) => p.drill.round);
+    for (let i = 0; i < list.length; i++) {
+      if (i) await sched.wait(state.hInterval * (0.95 + Math.random() * 0.1));
+      list[i].wantFire = true;
+    }
+    while (list.some((p, i) => p.drill.round === before[i] || !p.drill.ready)) await sched.wait(0.5);
   }
   if (hqLabel) {
     hqLabel.element.title = 'Click to go to brigade headquarters';
@@ -1922,7 +2041,7 @@ async function main() {
     const gunAt = (e) => {
       const r = rayAt(e);
       let best = null, bestT = Infinity;
-      for (const q2 of brigade.pieces) {
+      for (const q2 of [...brigade.pieces, ...(heavies ? heavies.pieces : [])]) {
         cp.set(q2.x, H(q2.x, q2.z) + 0.9, q2.z);
         const t = cp.clone().sub(r.origin).dot(r.direction);
         if (t < 0 || t > 400) continue;
@@ -1949,7 +2068,7 @@ async function main() {
       down = null;
       if (moved) return;
       const g = gunAt(e);
-      if (g && g !== P) selectPiece(g.id);
+      if (g && g !== (HV || P)) selectAny(g.id);
     });
     renderer.domElement.addEventListener('pointermove', (e) => {
       if (state.camMode !== 'orbit' || e.buttons) return;
@@ -2574,7 +2693,7 @@ async function main() {
       if (!barrage.on) $('btn-barrage').click();
     } else {
       flyTo(...VIEWS.overview(), 2.0);
-      caption(`Press F to fire · 1–${heavies ? 7 : 6} open the panels · ? for all the keys`, 5);
+      caption('Press F to fire · 1–6 open the panels · ? for all the keys', 5);
     }
   });
   $('btn-mission').addEventListener('click', () => openTutorial('mission'));
@@ -2662,7 +2781,7 @@ async function main() {
     else if (k === 'm') { setSound(!state.sound); caption(state.sound ? 'Sound on' : 'Sound off', 1.2); }
     else if (k === 'h') setClean(!document.body.classList.contains('clean'));
     else if (k === '?' || k === '/') showHelp($('helpbox').hidden);
-    else if (k >= '1' && k <= (heavies ? '7' : '6') && !e.shiftKey) showPanel(Object.keys(PANELS)[+k - 1]);
+    else if (k >= '1' && k <= '6' && !e.shiftKey) showPanel(Object.keys(PANELS)[+k - 1]);
     else if (k === 'v' && state.camMode !== 'free') {
       const seq = ['overview', 'battery', 'brigade', 'target', 'barrage'];
       state.viewI = ((state.viewI ?? 0) + (e.shiftKey ? seq.length - 1 : 1)) % seq.length;
@@ -2675,8 +2794,8 @@ async function main() {
       setCamMode('op');
     }
     else if (k === '[' || k === ']') {
-      const ids = brigade.pieces.map((q2) => q2.id), i = ids.indexOf(P.id);
-      selectPiece(ids[(i + (k === ']' ? 1 : ids.length - 1)) % ids.length]);
+      const ids = [...brigade.pieces.map((q2) => q2.id), ...(heavies ? heavies.pieces.map((q2) => q2.id) : [])], i = ids.indexOf(HV ? HV.id : P.id);
+      selectAny(ids[(i + (k === ']' ? 1 : ids.length - 1)) % ids.length]);
     }
     else if (k === ',' || k === '.') { state.tod = (state.tod + (k === '.' ? 0.25 : -0.25) + 24) % 24; applySky(); }
     else if (k === 'p') { perf.show = !perf.show; $('perfhud').hidden = !perf.show; }
@@ -2732,6 +2851,7 @@ async function main() {
 
   // ---------------- start with the chosen gun ----------------
   selectPiece(startId, { fly: false });
+  if (startHeavy && heavies) selectAny(startHeavy, { fly: false });
   {
     const [pos, tgt] = VIEWS.overview();
     camera.position.copy(pos); controls.target.copy(tgt);
@@ -2820,7 +2940,7 @@ async function main() {
     // the sun's shadow map covers a few metres round whatever you are looking at
     const sf = state.camMode === 'orbit' ? controls.target
       : state.camMode === 'free' ? tmpV.set(0, 0, -12).applyQuaternion(camera.quaternion).add(camera.position).setY(0).clone()
-        : P.site.position;
+        : HV ? HV.gun.root.position : P.site.position;
     const nearMoved = brigade.update(dt, sf, camera.position);
     if (heavies) heavies.update(dt, camera.position);
     if (heavyCrew) heavyCrew.update(dt, clockT, camera);
@@ -3074,7 +3194,7 @@ async function main() {
   {
     const skip = (() => { try { return localStorage.getItem('qf.start') === 'off'; } catch (e) { return false; } })();
     if (!skip && !new URL(location.href).searchParams.has('nostart')) showStart(true);
-    else setTimeout(() => caption(`Press F to fire · 1–${heavies ? 7 : 6} open the panels · ? for all the keys`, 5), 900);
+    else setTimeout(() => caption('Press F to fire · 1–6 open the panels · ? for all the keys', 5), 900);
   }
 
   // expose for debugging in the console

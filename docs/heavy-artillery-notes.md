@@ -210,6 +210,10 @@ The drill book gives the order of things and who does them; it gives no times. O
 - **Not modelled yet:** the lower charges; shrapnel and gas shell.
 - **Firing goes through the drill:** an order sets the howitzer to fire; its No. 1 gives "Ready" and "Fire" once it is loaded and laid, so a howitzer still loading fires as soon as it is ready.
 
+## In the interface
+
+A siege howitzer can be "your gun", as a field gun can. Choosing one puts the page in heavy mode (`body.heavy-mode`): the Orders panel, the fire bar, the views round the gun and the part labels are the howitzer's, and the field guns' own controls are put away. The separate Heavies panel of the first version was folded into these (30 Nov 2026, at the user's request).
+
 ## Still to research or do
 
 - A **1916 or 1918 gun drill** for the 6-in 26-cwt, to check the 1920 drill against.

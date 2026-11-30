@@ -55,12 +55,34 @@
   <div class="t3" id="status"></div>
 </header>
 
-<!-- Panels: one at a time, opened from the dock (or keys 1–7), above the scene -->
+<!-- Panels: one at a time, opened from the dock (or keys 1–6), above the scene -->
 <aside id="panel" hidden>
   <div class="pop-head"><span id="pop-title"></span><button id="pop-close" aria-label="Close panel" title="Close (Esc)">×</button></div>
   <div class="panes">
     <div class="pane" data-pane="orders" role="tabpanel" hidden>
-      <section>
+      <section data-heavy>
+        <p class="scope-note" id="hv-scope-note"></p>
+        <div class="target-row">
+          <label for="sel-heavy-target">Target</label>
+          <select id="sel-heavy-target"></select>
+        </div>
+        <p class="hint">The siege battery is laid from its centre, its four howitzers parallel. The corps' heavy artillery was not under the brigade's orders; here you direct it as the corps would.</p>
+        <div class="line-note" id="hv-note"></div>
+        <div class="seg three" role="radiogroup" aria-label="Ammunition"><button class="on" title="100-lb H.E. shell, Mk XVI, with the No. 106 or No. 101 fuze">H.E., 100 lb</button><button disabled title="The 6-in howitzer also fired shrapnel and gas shell; not modelled here yet">Shrapnel</button><button disabled title="Not modelled here yet">Gas</button></div>
+        <div class="seg" role="radiogroup" aria-label="Charge"><span class="seg-label">Charge</span><button class="on" title="Full charge: 1,400 ft/s, 9,500 yds. The cartridge had a core and two sections; the lower charges are not modelled yet">Full</button></div>
+        <div class="seg barrage-opts three" role="radiogroup" aria-label="Battery fire interval" title="Battery fire: the howitzers fire in turn from the right, each when its detachment has it loaded and laid"><span class="seg-label">Battery fire</span><button data-hinterval="10" role="radio">10 s</button><button data-hinterval="20" role="radio">20 s</button><button data-hinterval="30" role="radio">30 s</button></div>
+      </section>
+      <section data-heavy>
+        <h3>Laying <small id="hv-lay-for"></small></h3>
+        <div class="readout">
+          <div title="From the centre of the battery to the target"><span>Range</span><b id="hv-range">—</b></div>
+          <div title="Quadrant elevation for the range, full charge, with the corrections of the moment if they are on"><span>Q.E.</span><b id="hv-qe">—</b></div>
+          <div title="Time of flight"><span>Flight</span><b id="hv-tof">—</b></div>
+          <div><span>Rounds</span><b id="hv-rounds">0</b></div>
+        </div>
+        <div class="line-note" id="hv-drill"></div>
+      </section>
+      <section data-field>
         <p class="scope-note" id="scope-note"></p>
         <div class="bde-pick" id="bde-pick" hidden>
           <span>Batteries</span><button data-bde="A">A</button><button data-bde="B">B</button><button data-bde="C">C</button><button data-bde="D" title="D (Howitzer) Battery">D</button>
@@ -81,7 +103,7 @@
         <div class="seg charges" id="charge-seg" role="radiogroup" aria-label="Charge" hidden><span class="seg-label">Charge</span></div>
         <div class="seg barrage-opts three" role="radiogroup" aria-label="Battery fire interval" title="Battery fire: the guns of each battery fire in turn from the right at the interval ordered"><span class="seg-label">Battery fire</span><button data-interval="2" role="radio">2 s</button><button data-interval="5" role="radio">5 s</button><button data-interval="10" role="radio">10 s</button></div>
       </section>
-      <section>
+      <section data-field>
         <h3>Laying <small id="lay-for"></small><span class="tip" id="wind-tip" tabindex="0" role="note" aria-label="Wind">wind</span></h3>
         <div class="slider">
           <div class="slabel"><span>Range <small id="hint-range">(range drum, right)</small></span><span id="v-range">2,175 yds</span></div>
@@ -128,7 +150,7 @@
           <button data-view="side">Side</button>
           <button data-view="front">Muzzle</button>
           <button data-view="sights">Sights</button>
-          <button data-view="drum">Range drum</button>
+          <button data-field data-view="drum">Range drum</button>
         </div>
         <h3 class="sub">Further off <small><kbd>V</kbd> next</small></h3>
         <div class="grid3">
@@ -143,11 +165,11 @@
         </div>
         <h3 class="sub">Look through</h3>
         <div class="grid3">
-          <button data-view="sight">Dial sight</button>
-          <button data-view="scope">Telescope</button>
-          <button data-view="open">Open sights</button>
-          <button data-view="bore">The bore</button>
-          <button data-view="downrange" title="Field glasses from a ladder behind your gun">Downrange</button>
+          <button data-field data-view="sight">Dial sight</button>
+          <button data-field data-view="scope">Telescope</button>
+          <button data-field data-view="open">Open sights</button>
+          <button data-field data-view="bore">The bore</button>
+          <button data-field data-view="downrange" title="Field glasses from a ladder behind your gun">Downrange</button>
         </div>
         <div class="grid2 cam">
           <button id="btn-free" class="tog" title="Fly anywhere over the map">Free camera <kbd>C</kbd></button>
@@ -158,59 +180,28 @@
 
     <div class="pane" data-pane="gun" role="tabpanel" hidden>
       <section id="gunpick" aria-label="Your gun">
-        <div class="gp-head"><span class="gp-label">The sixteen guns</span><span id="pick-note"></span></div>
+        <div class="gp-head"><span class="gp-label" id="gp-label">The sixteen guns</span><span id="pick-note"></span></div>
         <div class="gunmap" role="group" aria-label="Choose the gun you drill">
         <div class="bty" data-bty="B"><span class="bl">B</span><div class="g4"><button data-pick="B4" title="No. 4 gun, B Battery">4</button><button data-pick="B3" title="No. 3 gun, B Battery">3</button><button data-pick="B2" title="No. 2 gun, B Battery">2</button><button data-pick="B1" title="No. 1 gun, B Battery">1</button></div></div>
         <div class="bty" data-bty="A"><span class="bl">A</span><div class="g4"><button data-pick="A4" title="No. 4 gun, A Battery">4</button><button data-pick="A3" title="No. 3 gun, A Battery">3</button><button data-pick="A2" title="No. 2 gun, A Battery">2</button><button data-pick="A1" title="No. 1 gun, A Battery">1</button></div></div>
         <div class="bty" data-bty="C"><span class="bl">C</span><div class="g4"><button data-pick="C4" title="No. 4 gun, C Battery">4</button><button data-pick="C3" title="No. 3 gun, C Battery">3</button><button data-pick="C2" title="No. 2 gun, C Battery">2</button><button data-pick="C1" title="No. 1 gun, C Battery">1</button></div></div>
         <div class="bty how" data-bty="D"><span class="bl">D</span><div class="g4"><button data-pick="D4" title="No. 4 gun, D Battery">4</button><button data-pick="D3" title="No. 3 gun, D Battery">3</button><button data-pick="D2" title="No. 2 gun, D Battery">2</button><button data-pick="D1" title="No. 1 gun, D Battery">1</button></div></div>
+        <div class="bty siege" data-bty="S" data-siege hidden><span class="bl" title="Siege battery, Royal Garrison Artillery: 6-in 26-cwt howitzers, about 1,100 yds behind">S</span><div class="g4"><button data-pick="S4" title="No. 4 howitzer, siege battery">4</button><button data-pick="S3" title="No. 3 howitzer, siege battery">3</button><button data-pick="S2" title="No. 2 howitzer, siege battery">2</button><button data-pick="S1" title="No. 1 howitzer, siege battery">1</button></div></div>
     </div>
-        <div class="gp-foot">As they stand, facing the enemy · guns numbered from the right · D Battery are howitzers · or click a gun in the scene, or <kbd>[</kbd> <kbd>]</kbd></div>
+        <div class="gp-foot">As they stand, facing the enemy · guns numbered from the right · D Battery are howitzers<span data-siege hidden> · S, well behind, the siege battery of the R.G.A.</span> · or click a gun in the scene, or <kbd>[</kbd> <kbd>]</kbd></div>
       </section>
       <section>
-        <button id="btn-tutorial" class="wide primary">How the gun is laid — tutorial</button>
-        <button id="btn-mission" class="wide" title="Watch a battery commander find a target, range on it with one gun and fire for effect with the battery">A fire mission, from the observation post</button>
-        <button id="btn-ammo" class="wide" title="The rounds cut in half, every part named; the fuze and its timing; on the howitzer, the charge and its increments">The ammunition, cut in half</button>
-        <button id="btn-night" class="wide" title="How a battery stood ready in the dark on its SOS line, laid by lamps on its aiming posts, and answered the infantry's SOS rocket">At night: the SOS</button>
+        <button id="btn-tutorial" data-field class="wide primary">How the gun is laid — tutorial</button>
+        <button id="btn-mission" data-field class="wide" title="Watch a battery commander find a target, range on it with one gun and fire for effect with the battery">A fire mission, from the observation post</button>
+        <button id="btn-ammo" data-field class="wide" title="The rounds cut in half, every part named; the fuze and its timing; on the howitzer, the charge and its increments">The ammunition, cut in half</button>
+        <button id="btn-night" data-field class="wide" title="How a battery stood ready in the dark on its SOS line, laid by lamps on its aiming posts, and answered the infantry's SOS rocket">At night: the SOS</button>
         <div class="grid2">
-          <button id="btn-breech">Open breech <kbd>B</kbd></button>
-          <button id="btn-cutaway" class="tog">Cutaway</button>
+          <button id="btn-breech" data-field>Open breech <kbd>B</kbd></button>
+          <button id="btn-cutaway" class="tog" data-field>Cutaway</button>
           <button id="btn-labels" class="tog">Part labels</button>
           <button id="btn-slow" class="tog">Slow motion <kbd>X</kbd></button>
         </div>
-        <button id="btn-nets" class="tog wide" title="Camouflage nets over the guns, as the guns were hidden from the air. Off by default, so you can see the guns at work.">Camouflage nets</button>
-      </section>
-    </div>
-
-    <div class="pane" data-pane="heavy" role="tabpanel" hidden>
-      <section>
-        <p class="scope-note">A siege battery of the Royal Garrison Artillery, four 6-inch 26-cwt howitzers of the corps heavy artillery, about 1,100 yds behind the brigade. It was not under the brigade's orders: it fired to the corps' plan, on trenches, strong points and the enemy's batteries. Here you can direct it, as the corps would.</p>
-        <div class="target-row">
-          <label for="sel-heavy-target">Target</label>
-          <select id="sel-heavy-target"></select>
-        </div>
-        <div class="readout">
-          <div title="From the centre of the battery"><span>Range</span><b id="hv-range">—</b></div>
-          <div title="Quadrant elevation for the range, full charge"><span>Q.E.</span><b id="hv-qe">—</b></div>
-          <div title="Time of flight"><span>Flight</span><b id="hv-tof">—</b></div>
-        </div>
-        <div class="line-note" id="hv-note"></div>
-        <div class="grid2">
-          <button id="hv-fire-one" title="No. 1 howitzer fires one round">One round</button>
-          <button id="hv-fire-bty" class="primary" title="Battery fire, 10 seconds: Nos. 1 to 4 in turn from the right">Battery fire</button>
-        </div>
-      </section>
-      <section>
-        <h3>Look at it</h3>
-        <div class="grid3">
-          <button data-hview="battery">Battery</button>
-          <button data-hview="side">Side</button>
-          <button data-hview="breech">Breech</button>
-          <button data-hview="front">Muzzle</button>
-          <button data-hview="layer">Layer's side</button>
-          <button data-hview="target">Target</button>
-        </div>
-        <p class="hint">Follow the shell (on the fire bar) rides with the next round fired.</p>
+        <button id="btn-nets" data-field class="tog wide" title="Camouflage nets over the guns, as the guns were hidden from the air. Off by default, so you can see the guns at work.">Camouflage nets</button>
       </section>
     </div>
 
@@ -303,7 +294,6 @@
   <button data-tab="gun" title="Your gun and its mechanism (4)">Gun<kbd>4</kbd></button>
   <button data-tab="sky" title="Time of day and weather (5)">Sky<kbd>5</kbd></button>
   <button data-tab="settings" title="Settings and the map (6)">Settings<kbd>6</kbd></button>
-  <button data-tab="heavy" id="tab-heavy" title="The heavy artillery behind the brigade (7)" hidden>Heavies<kbd>7</kbd></button>
   <button id="btn-start" title="Start here: the tutorial, a fire mission or the barrage">Start here</button>
   <button id="btn-help" class="help" title="Keys and mouse (?)">?</button>
 </nav>
@@ -313,7 +303,7 @@
   <div class="scope" role="radiogroup" aria-label="Who fires">
     <button data-scope="gun" role="radio" title="Your gun alone: a ranging round"><b>Gun</b><small id="scope-gun">A1</small></button>
     <button data-scope="battery" role="radio" title="Your gun's battery: four guns"><b>Battery</b><small id="scope-bty">A · 4 guns</small></button>
-    <button data-scope="brigade" role="radio" title="The brigade: any of its four batteries (choose them in Orders)"><b>Brigade</b><small id="scope-bde">16 guns</small></button>
+    <button data-field data-scope="brigade" role="radio" title="The brigade: any of its four batteries (choose them in Orders)"><b>Brigade</b><small id="scope-bde">16 guns</small></button>
   </div>
   <button id="btn-fire" class="fire"><span id="fire-label">Fire</span> <kbd>F</kbd></button>
   <div class="firebar-opts">

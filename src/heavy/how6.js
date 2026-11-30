@@ -601,6 +601,10 @@ export function buildHow6(m) {
     sightEye: (() => { const o = new THREE.Object3D(); o.position.copy(dial.position).add(new THREE.Vector3(0, 0.086, 0.1)); rocking.add(o); return o; })(),
     clino: anchor(rocking, 0, 7.5, 1.2),                        // the sight clinometer's level (No. 1 lays for elevation)
     elevWheel: gun.elevWheel, travWheel: gun.travWheel,
+    // (for the part labels)
+    barrel: anchor(recoil, 0, by + 7.5, zM + 40), cradle: anchor(elev, -7.9, -7, -20), frontCap: anchor(elev, 0, -9, cz0 - 9.5),
+    body: anchor(recoil, 0, -12, zM + 60), saddle: anchor(travIn, -12.2, 40, 10), dial7: anchor(rocking, 0, 12, 0.6), dial1: anchor(travIn, 17.4, 58, -2),
+    trail: anchor(body, -15, 18, 90), spade: anchor(body, -14, 1, 132), wheel: anchor(body, -(half + 4), A, 0), brake: anchor(body, half - 2, 15, -26),
   };
   gun.trailTop = (zIn) => topAt(zIn).yTop;                     // the trail's top plate's height (inches) at zIn
   // a point on the bore's axis d metres behind the breech face (−d: into the chamber), in the world
