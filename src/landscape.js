@@ -326,12 +326,48 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
       // (the relief fades out sooner than the colour: its slope is what lights it, and it aliases first)
       gBump += wv * (1.0 - smoothstep(0.04, 0.2, fw)) * (t == 3 ? 0.06 : 0.015);
     }
-    col *= clamp(detail, vec3(0.6), vec3(1.5));
+    // (the grass texture's mottle belongs to grass: on the crops and the plough it would look sprayed on)
+    col *= mix(vec3(1.0), clamp(detail, vec3(0.6), vec3(1.5)), t <= 1 || t == 4 ? 1.0 : 0.3);
+    // No two strips quite alike, and none of one flat colour: each its own tint (riper or greener, warmer
+    // or cooler), broad patches where the soil is wetter or thinner, and in the crops and the plough, long
+    // streaks along the way it was drilled, as a field looks from a little way off
+    {
+      float tint = hash12(vec2(fg * 91.0, 3.3));
+      col *= mix(vec3(0.93, 1.03, 0.9), vec3(1.08, 0.99, 0.86), tint);
+      col *= 0.93 + 0.14 * vnoiseG(p / 230.0 + fg * 5.0);
+      // the corn and the plough: faint bands the width of the seed drill's pass (about 2 m), each pass a
+      // shade different from the last, crisp-edged, running the length of the strip, as fields look from
+      // the air; faded out before they are finer than a pixel
+      if (t == 2 || t == 3) {
+        float pass = local.y / 2.1, fwp = fwidth(pass);
+        float band = smoothstep(0.5 - fwp, 0.5 + fwp, fract(pass)) * 2.0 - 1.0;
+        col *= 1.0 + band * 0.045 * (1.0 - smoothstep(0.3, 0.6, fwp));
+      }
+      ${MAP.summer ? `// July: half the hay meadows cut, the hay lying in windrows down the strip to dry, pale on the
+      // green aftermath
+      if (t == 1 && fg < 0.5) {
+        // (raked by hand or horse rake: each row wandering a little, fuller in places, thin in others)
+        float row = local.y / 4.5 + 0.08 * sin(local.x / 9.0 + floor(local.y / 4.5) * 2.3), fwr = fwidth(row), f = fract(row);
+        float hw = 0.08 + 0.06 * vnoiseG(vec2(local.x / 6.0, floor(local.y / 4.5) * 3.1));
+        float wind = smoothstep(0.5 - hw - fwr, 0.5 - hw + fwr, f) * (1.0 - smoothstep(0.5 + hw - fwr, 0.5 + hw + fwr, f));
+        float seeW = 1.0 - smoothstep(0.25, 0.6, fwr);
+        col = mix(col * vec3(1.1, 1.0, 0.75), vec3(0.14, 0.125, 0.06) * (0.85 + 0.3 * m1), wind * seeW * 0.6 + (1.0 - seeW) * 0.12);
+        gBump += wind * seeW * 0.08 * nearK;
+      }` : ''}
+    }
     // between the strips, only a furrow; along the ends of the blocks, a grass headland; in the closes,
     // darker margins where the hedges shade them
     {
-      float fe = fwidth(F.edge), ln = (1.0 - smoothstep(0.5 - fe, 0.5 + fe, F.edge)) * min(1.0, 0.5 / max(fe, 1e-3));
-      col = mix(col, col * 0.7 + vec3(0.012, 0.016, 0.004), ln * 0.6);
+      // (drawn only while it is wider than a pixel: further off, a dark line a pixel wide would run the
+      // length of every strip and the fields would look ruled out in ink; the change of crop shows the edge)
+      float fe = fwidth(F.edge), ln = (1.0 - smoothstep(0.5 - fe, 0.5 + fe, F.edge)) * (1.0 - smoothstep(0.25, 0.8, fe));
+      col = mix(col, col * 0.8 + vec3(0.008, 0.012, 0.003), ln * 0.45);
+      // a narrow grass balk between crops, weedy, with poppies in it in summer
+      if ((t == 2 || t == 3) && F.close < 0.5) {
+        float balk = (1.0 - smoothstep(0.4, 1.1, F.edge)) * (1.0 - smoothstep(0.3, 0.9, fe));
+        col = mix(col, vec3(0.058, 0.074, 0.024) * (0.8 + 0.4 * m1), balk * 0.7);
+        ${MAP.summer ? 'col = mix(col, vec3(0.5, 0.035, 0.02), balk * (fh < 0.2 ? fdot * fsee : 0.0));' : ''}
+      }
       float fh = fwidth(F.head), hd = (1.0 - smoothstep(2.8 - fh, 2.8 + fh, F.head)) * (1.0 - F.close);
       vec3 grass = vec3(0.06, 0.078, 0.026) * (0.8 + 0.4 * m1);
       col = mix(col, grass, hd * 0.85);
@@ -361,6 +397,42 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
       gBump += (-rut * 0.06 + m3 * 0.02 * road) * nearK;
     }
     return shelling(p, col);
+  }
+  // Round each battery position the grass is trodden thin and yellow by the detachments, worn to bare earth
+  // in patches, and crossed by footpaths: to the command post, the ammunition, the dug-outs, each other.
+  // (uSites: x, z and the radius of each position; the paths are the contour lines of a slow noise, which
+  // wander as paths do.)
+  vec3 wornGround(vec2 p, vec3 c) {
+    float worn = 0.0, track = 0.0;
+    for (int k = 0; k < 10; k++) {
+      vec3 s = uSites[k]; if (s.z <= 0.0) continue;
+      worn = max(worn, 1.0 - smoothstep(s.z * 0.45, s.z * 1.25, distance(p, s.xy)));
+      // The wagons' track back from the position (ammunition came up from the wagon lines by night): two
+      // wheel ruts, wandering a little. In the air photographs of the time, tracks like these were what
+      // most often gave a battery away.
+      float along = p.y - s.y;
+      if (along > -10.0 && along < 520.0) {
+        float cx = s.x + 9.0 * sin(along / 55.0 + s.x * 0.01) + along * 0.08 * sin(s.x * 0.37);
+        float dx = abs(p.x - cx);
+        float ruts = (1.0 - smoothstep(0.3, 0.6, abs(dx - 0.85))) + 0.7 * (1.0 - smoothstep(1.6, 2.8, dx));
+        track = max(track, clamp(ruts, 0.0, 1.0) * smoothstep(-10.0, 15.0, along) * (1.0 - smoothstep(300.0, 520.0, along)));
+      }
+    }
+    if (worn <= 0.0 && track <= 0.0) return c;
+    float cd = distance(cameraPosition.xz, p), nearK = 1.0 - smoothstep(25.0, 200.0, cd);
+    float n1 = vnoiseG(p / 34.0 + 4.1), w = 0.022 * (1.0 + 1.5 * (1.0 - nearK));
+    // (one set of paths, coming and going: well worn in places, faint or lost in others)
+    float path = (1.0 - smoothstep(w * 0.5, w, abs(n1 - 0.5))) * smoothstep(0.3, 0.65, vnoiseG(p / 45.0 + 6.0));
+    float patchy = smoothstep(0.45, 0.8, vnoiseG(p / 11.0 + 1.7));
+    float grain = 0.85 + 0.3 * vnoiseG(p / 0.9 + 3.0);
+    vec3 trodden = c * vec3(1.15, 1.05, 0.75) + vec3(0.012, 0.008, 0.0);
+    vec3 bare = vec3(0.105, 0.085, 0.058) * grain;
+    c = mix(c, trodden, worn * 0.6);
+    c = mix(c, bare, clamp(patchy * 0.45 + path * 0.9, 0.0, 1.0) * worn);
+    gBump -= path * worn * 0.025 * nearK;
+    c = mix(c, bare * 0.8, track * 0.85);
+    gBump -= track * 0.03 * nearK;
+    return c;
   }
 `;
 

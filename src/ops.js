@@ -253,7 +253,14 @@ export function buildOPs(scene) {
   if (pts.length) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1e1b15 }));
+    // (a cable is a few millimetres thick: drawn a pixel wide it would show as a black line kilometres off,
+    // so it fades out from about 40 m, as the real thing is lost against the grass)
+    const mat = new THREE.LineBasicMaterial({ color: 0x1e1b15, transparent: true, depthWrite: false });
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCamD;').replace('#include <project_vertex>', '#include <project_vertex>\nvCamD = -mvPosition.z;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCamD;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= 1.0 - smoothstep(35.0, 110.0, vCamD);');
+    };
+    const lines = new THREE.LineSegments(g, mat);
     group.add(lines);
   }
   group.traverse((c) => { c.matrixAutoUpdate = false; c.updateMatrix(); });

@@ -125,7 +125,7 @@ export function buildCraters(scene, ground) {
   let n = 0, old = 0, top = 0;   // the session's craters, the old ones, and the highest instance used + 1
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const tilt = new THREE.Quaternion(), nrm = new THREE.Vector3(), up = new THREE.Vector3();
-  const craters = { changed: false, list: [] };
+  const craters = { changed: false, list: [], holes: [] };   // (holes: where each is, for what must not stand in one)
   // size: { r, d } radius and depth in metres
   // opts.old: one of the old craters of the shelled ground (kept for good); opts.water: with a pool in it
   craters.add = (pos, size, opts = {}) => {
@@ -135,6 +135,8 @@ export function buildCraters(scene, ground) {
     top = Math.max(top, i + 1);
     const r = size.r * (0.85 + Math.random() * 0.3), d = size.d * (0.85 + Math.random() * 0.3);
     const sq = 0.85 + Math.random() * 0.3;          // not quite round
+    craters.holes.push({ x: pos.x, z: pos.z, r: r * Math.max(1, sq) });
+    if (craters.holes.length > CAP) craters.holes.shift();
     // on a slope the crater lies in the slope
     q.setFromAxisAngle(Y, Math.random() * Math.PI * 2);
     q.premultiply(tilt.setFromUnitVectors(Y, groundNormal(pos.x, pos.z, nrm)));

@@ -187,11 +187,12 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     shader.uniforms.fieldMap = { value: fields.tex };
     shader.uniforms.uGrassC = uGrassC;
     shader.uniforms.uWet = uWet; shader.uniforms.uSnow = uSnow;
+    shader.uniforms.uSites = { value: Array.from({ length: 10 }, (_, i) => { const st = sites[i]; return st ? new THREE.Vector3(st.x, st.z, st.r || 80) : new THREE.Vector3(0, 0, 0); }) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;\nvWNrm = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;\nuniform sampler2D macroMap;\nuniform sampler2D fieldMap;\nuniform vec2 uGrassC;\nuniform float uWet;\nuniform float uSnow;\n' + FIELD_GLSL + `
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;\nuniform sampler2D macroMap;\nuniform sampler2D fieldMap;\nuniform vec2 uGrassC;\nuniform float uWet;\nuniform float uSnow;\nuniform vec3 uSites[10];\n' + FIELD_GLSL + `
         vec4 noTile(sampler2D samp, vec2 x) {
           float l = vnoiseG(x * 0.37) * 7.0, f = fract(l), ia = floor(l), ib = ia + 1.0;
           vec2 offa = sin(vec2(3.0, 7.0) * ia), offb = sin(vec2(3.0, 7.0) * ib);
@@ -220,12 +221,12 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
         // shaded understory beneath the dense blades, thinning with them away from the gun and from the camera
         float under = (1.0 - smoothstep(16.0, 34.0, gdist)) * (1.0 - smoothstep(14.0, 60.0, distance(cameraPosition, vWPos)));
         gcol *= mix(vec3(1.0), vec3(0.5, 0.6, 0.42), under);
-        diffuseColor.rgb *= mix(gcol, fcol, smoothstep(60.0, 150.0, gdist));
+        diffuseColor.rgb *= ${MAP.dry ? 'mix(gcol, fcol, smoothstep(60.0, 150.0, gdist))' : 'wornGround(vWPos.xz, mix(gcol, fcol, smoothstep(60.0, 150.0, gdist)))'};
         diffuseColor.rgb *= 1.0 - 0.32 * uWet;
         float lie = uSnow * smoothstep(0.86, 0.985, normalize(vWNrm).y) * smoothstep(0.25, 0.65, mac2 * 0.7 + mac * 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.64, 0.68), lie);
       `)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor *= 1.0 - 0.35 * uWet;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor * (1.0 - 0.35 * uWet), 0.28, gWater);')
       // the ground's small relief (gBump, metres: furrows, tussocks, ruts, the craters' hollows), as a tilt
       // of the surface for the lighting: the slope of the relief across the pixel, as three.js does a bump map
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -241,6 +242,9 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
       .replace('#include <common>', `#include <common>
         uniform sampler2D uFarSh; uniform mat4 uFarMat; uniform float uFarOn; uniform vec3 uNearSh; uniform float uFarBias; uniform vec3 uFarSun;`)
       .replace('#include <aomap_fragment>', `
+        // (churned earth: little of the sky's sheen, except off standing water)
+        reflectedLight.indirectSpecular *= mix(1.0, 0.25, gChurn * (1.0 - gWater));
+        reflectedLight.directSpecular *= mix(1.0, 0.2, gChurn * (1.0 - gWater));
         if (uFarOn > 0.5) {
           vec2 nd = abs(vWPos.xz - uNearSh.xy);
           float beyond = smoothstep(0.75, 0.97, max(nd.x, nd.y) / uNearSh.z);

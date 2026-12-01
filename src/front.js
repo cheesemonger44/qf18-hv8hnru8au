@@ -113,7 +113,13 @@ export function inWorks(x, z) {
 export const SHELLED_GLSL = /* glsl */`
   // the ground's small relief (metres), added to by each kind of surface; the lighting is tilted to it
   float gBump = 0.0;
+  // standing water (0 to 1): smooth and glossy, set by the shell holes that hold it (the ground's roughness)
+  float gWater = 0.0;
+  // how churned the ground is (0 to 1): broken earth gives back almost none of the sky's sheen
+  float gChurn = 0.0;
   float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  float vnS(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y); }
   ${WORKS_MASK_GLSL}
   vec3 shelling(vec2 p, vec3 col) {
     float xin = smoothstep(${(FRONT_X0 - 60).toFixed(1)}, ${FRONT_X0.toFixed(1)}, p.x) * (1.0 - smoothstep(${FRONT_X1.toFixed(1)}, ${(FRONT_X1 + 60).toFixed(1)}, p.x));
@@ -127,6 +133,7 @@ export const SHELLED_GLSL = /* glsl */`
     col = mix(col, rank, outer * 0.82);
     float band = smoothstep(${(SHELLED_Z0 - 40).toFixed(1)}, ${SHELLED_Z0.toFixed(1)}, p.y) * (1.0 - smoothstep(${SHELLED_Z1.toFixed(1)}, ${(SHELLED_Z1 + 40).toFixed(1)}, p.y));
     band *= xin;
+    gChurn = max(band, outer * 0.6);
     // (the fields' own relief, furrows and tussocks, is gone where the ground is churned)
     gBump *= 1.0 - max(band, outer * 0.8);
     // no man's land is the worst of it
@@ -136,8 +143,23 @@ export const SHELLED_GLSL = /* glsl */`
     float density = max(mix(0.3, 0.75, nml) * band, 0.09 * outer);
     // churned earth: blotchy, with chalk showing through in places
     float n1 = hash12(floor(p / 3.0)), n2 = hash12(floor(p / 1.3) + 5.0);
-    vec3 mud = ${MAP.dry ? 'mix(vec3(0.12, 0.10, 0.07), vec3(0.17, 0.145, 0.10), n1 * 0.7 + n2 * 0.3)' : 'mix(vec3(0.070, 0.056, 0.040), vec3(0.105, 0.092, 0.070), n1 * 0.7 + n2 * 0.3)'};
+    vec3 mud = ${MAP.dry ? 'mix(vec3(0.12, 0.10, 0.07), vec3(0.17, 0.145, 0.10), n1 * 0.7 + n2 * 0.3)' : 'mix(vec3(0.074, 0.054, 0.034), vec3(0.112, 0.088, 0.058), n1 * 0.7 + n2 * 0.3)'};
     col = mix(col, mud, band * mix(0.55, 0.92, nml));
+    ${MAP.dry ? '' : `// Chalk country: the shelling has thrown up the chalk from under the topsoil, in pale blotches and streaks
+    // over the brown, thickest where the ground is worst; and wetter, darker stretches where water lies
+    {
+      float ch = smoothstep(0.58, 0.82, 0.65 * vnS(p / 13.0 + 3.7) + 0.35 * vnS(p / 3.1 + 8.2));
+      col = mix(col, vec3(0.31, 0.29, 0.235) * (0.85 + 0.3 * vnS(p / 1.3)), ch * band * mix(0.35, 0.7, nml));
+      float damp = smoothstep(0.55, 0.8, vnS(p / 40.0 + 1.9));
+      col *= 1.0 - damp * band * 0.25;
+    }`}
+    // close to, clods and lumps of earth: the churned ground is never smooth (faded out before it can shimmer)
+    {
+      float cdist = distance(cameraPosition.xz, p), near = 1.0 - smoothstep(25.0, 160.0, cdist);
+      float k1 = vnS(p / 0.3 + 5.5), k2 = vnS(p / 0.9 + 2.3), k3 = vnS(p / 2.6 + 7.1);
+      col *= 1.0 + ((k1 - 0.5) * 0.4 + (k2 - 0.5) * 0.3) * near * band;
+      gBump += (k1 * 0.08 + k2 * 0.14 + k3 * 0.22) * near * band;
+    }
     // overlapping craters at three sizes, ragged at the edges; faded out where a pixel covers several,
     // so the far-off belt reads as a churned tone instead of shimmering
     vec2 fw = fwidth(p);
@@ -160,10 +182,18 @@ export const SHELLED_GLSL = /* glsl */`
         if (d > 1.5) continue;
         float pit = 1.0 - smoothstep(0.0, 1.0, d);   // soft: a hollow, not a hole
         float rim = smoothstep(0.75, 1.0, d) * (1.0 - smoothstep(1.0, 1.5, d));
-        vec3 floorCol = mix(vec3(0.034, 0.028, 0.022), vec3(0.06, 0.058, 0.05), step(0.82, hash12(c + 2.2)));  // some hold water
-        col = mix(col, floorCol, pit * pit * 0.6 * vis);
-        col = mix(col, vec3(0.15, 0.14, 0.115), rim * 0.32 * vis);   // spoil and chalk round the lip
-        gBump += (-pit * pit * 0.5 + rim * 0.18) * cell * 0.12 * vis;   // (a hollow, and its lip)
+        // some hold water: a flat, still pool in the bottom, grey-brown with the sky in it (the gloss is
+        // gWater, which takes the roughness off the ground there); the rest a dark, damp hollow
+        float wet = ${MAP.dry ? '0.0' : 'step(0.86, hash12(c + 2.2))'};
+        float pool = wet * smoothstep(0.5, 0.4, d * (1.0 + 0.08 * sin(ang * 5.0 + h * 30.0)));
+        col = mix(col, vec3(0.034, 0.028, 0.022), pit * pit * 0.6 * vis);
+        col = mix(col, vec3(0.03, 0.028, 0.022), pool * vis);
+        gWater = max(gWater, pool * vis);
+        // spoil round the lip: in chalk country, chalk
+        col = mix(col, ${MAP.dry ? 'vec3(0.15, 0.14, 0.115)' : 'vec3(0.26, 0.25, 0.22)'} * (0.8 + 0.4 * hash12(c + 5.3)), rim * ${MAP.dry ? '0.32' : '0.45'} * vis);
+        // (a hollow and its lip, a level pool in it; the lip broken up, not a smooth swell)
+        float lump = 0.6 + 0.8 * vnS(p / 0.8 + h * 13.0);
+        gBump += (-pit * pit * 0.28 * (1.0 - pool) + rim * 0.14 * lump) * cell * 0.12 * vis;   // (a hollow, its lip, and a level pool in it)
       }
     }
     return col;

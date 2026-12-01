@@ -23,6 +23,8 @@ import { heavySteps60 } from './heavy/tutorial60.js';
 import { buildVillage, VILLAGE_C as VILLAGE } from './village.js';
 import { buildEmplacements } from './emplacements.js';
 import { buildCraters } from './craters.js';
+import { buildDebris } from './debris.js';
+import { buildBatteryStores } from './batterystore.js';
 import { buildInfantry } from './infantry.js';
 import { Wind } from './wind.js';
 import { Audio } from './audio.js';
@@ -247,6 +249,7 @@ async function main() {
   const heavies = buildHeavies(scene, m, TARGETS);   // the corps heavy artillery behind the brigade (src/heavies.js)
   const village = buildVillage(scene);
   const emp = buildEmplacements(scene);
+  buildBatteryStores(scene, layout);   // each battery's ammunition, by the wagons' track (src/batterystore.js)
   buildOPs(scene);
   const craters = buildCraters(scene, env.ground);
   emp.seedCraters(craters);   // the enemy's counter-battery fire, from before you arrived
@@ -268,6 +271,9 @@ async function main() {
       placed++;
     }
   }
+
+  // the litter of the shelled ground, close round the camera (src/debris.js)
+  const debris = buildDebris(scene, { holes: () => craters.holes });
 
   const audio = new Audio();
   const fx = buildEffects(scene, tex, scene.fog, audio);
@@ -3229,6 +3235,7 @@ async function main() {
     // the barrage's timetable, and the infantry following it
     barrage.update(dt);
     if (fplan) fplan.update();
+    debris.update(camera.position);
     barStatusT -= rdt;
     if (barStatusT <= 0 && barrage.started) { barStatusT = 0.5; syncBarrage(); if (state.camMode === 'op') renderOpLog(); }
     // the weather moves on; a new report every two and a half minutes, and the guns are re-laid to it
