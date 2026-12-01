@@ -508,3 +508,13 @@ the 6-in: seven 60-pr batteries served there by 1918 (W-60, citing *Statistics o
 - The camera shakes harder and further off for a heavier gun, with a slower shudder near the heavies; the heavies'
   carriages jolt up about the spade and kick back on firing, then settle in a few bounces (0.35° for the 6-in, 0.45°
   for the 60-pr at low elevation: **ASSUMED**, no source measures them); the blast throws up more dust round them.
+
+- **Revised the same day, after the user's second review ("you still don't really hear or feel the difference").**
+  The differences had been mostly in the deep bass (30–90 Hz), which laptop speakers and most headphones barely
+  play, and the compressor that holds sixteen guns together squashed every report to about the same level. Now
+  the heavies' reports go past the compressor (into the limiter only), so they are genuinely louder; their thump
+  is driven through a saturating curve so that its harmonics, which small speakers can play, carry the low note;
+  and the report rolls back off the country in a train of echoes for several seconds (six for the 60-pr, four for
+  the 6-in). The field guns: the 18-pr a sharp bark, the 4.5-in a duller whump. Firing near you, a heavy gun now
+  punches the view in for an instant, throws the light of its flash over the picture, and shakes the view harder
+  and from further off.

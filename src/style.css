@@ -612,3 +612,7 @@ body.touring #dock, body.touring #firebar, body.touring #panel, body.touring #op
 .tlabel.sos::after { background: rgba(232,85,62,0.85); }
 .tlabel.sos.alt { margin-top: -118px; }
 .tlabel.sos.alt::after { height: 94px; }
+
+/* the light of a gun's flash over the whole picture, for an instant (main.js, feel) */
+#blastflash { position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0;
+  background: radial-gradient(ellipse at 50% 55%, rgba(255, 236, 200, 0.95), rgba(255, 214, 160, 0.55) 55%, rgba(255, 200, 140, 0.25)); mix-blend-mode: screen; }

@@ -47,12 +47,14 @@ export class Audio {
     await this.ctx.resume();
     this.enabled = true;
     this.master.gain.setTargetAtTime(0.85, this.ctx.currentTime, 0.1);
+    this.punch.gain.setTargetAtTime(0.85, this.ctx.currentTime, 0.1);
   }
   disable() {
     this.enabled = false;
     this.hush();
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+    this.punch.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
     for (const v of this.voices.values()) this.#endVoice(v);
     this.voices.clear();
   }
@@ -74,10 +76,18 @@ export class Audio {
     for (let i = 0; i < curve.length; i++) { const x = (i / 1024 - 1) * 2; curve[i] = Math.tanh(x * 1.1) / Math.tanh(2.2); }
     soft.curve = curve; soft.oversample = '4x';
     const pre = ctx.createGain(); pre.gain.value = 0.5;   // ±2 into the curve's input range of ±1
-    // (a low-pass in front of it all, wide open: it closes for a moment when a heavy gun fires right beside
-    // you, the ears dulled by the blast, and opens again over a couple of seconds)
+    // (a low-pass after it all, wide open: it closes for a moment when a heavy gun fires right beside you, the
+    // ears dulled by the blast, and opens again over a couple of seconds)
     this.dull = ctx.createBiquadFilter(); this.dull.type = 'lowpass'; this.dull.frequency.value = 20000; this.dull.Q.value = 0.5;
-    this.master.connect(this.dull).connect(comp).connect(lim).connect(pre).connect(soft).connect(ctx.destination);
+    this.master.connect(comp).connect(lim).connect(this.dull).connect(pre).connect(soft).connect(ctx.destination);
+    // A second way in for the heavy guns' reports, past the compressor (which would squash them to the level
+    // of the field guns') and into the limiter only: so a 60-pounder is really louder than an 18-pounder.
+    this.punch = ctx.createGain(); this.punch.gain.value = 0;
+    this.punch.connect(lim);
+    // (and a saturating curve, to give a big gun's thump harmonics that small speakers can play: the ear
+    // hears the low note from them even where the speaker can't make it)
+    this.sat = new Float32Array(1025);
+    for (let i = 0; i < this.sat.length; i++) { const x = (i / 512 - 1) * 3; this.sat[i] = Math.tanh(x) * 0.9; }
     this.out = soft;
 
     this.white = this.#noise(4, false);
@@ -145,7 +155,7 @@ export class Audio {
   // A chain from a point in the world to the ears: delay for the distance, the air's filtering, the fall
   // in level, 3D panning and a send to the echo (more of it the further off). Returns { input, t, d }, or
   // null if it is too far off to hear. gainOverride: a fixed level instead of falling off with distance.
-  #place(pos, { ref = 5, maxD = 30000, wet = 0.3, gainOverride } = {}) {
+  #place(pos, { ref = 5, maxD = 30000, wet = 0.3, gainOverride, bus = null } = {}) {
     if (!this.enabled) return null;
     const ctx = this.ctx, L = this.lis;
     const dx = pos.x - L.x, dy = pos.y - L.y, dz = pos.z - L.z, d = Math.hypot(dx, dy, dz);
@@ -160,7 +170,7 @@ export class Audio {
       panningModel: d < 80 ? 'HRTF' : 'equalpower', distanceModel: 'linear', rolloffFactor: 0,
       positionX: pos.x, positionY: pos.y, positionZ: pos.z,
     });
-    input.connect(air).connect(g).connect(pan).connect(this.master);
+    input.connect(air).connect(g).connect(pan).connect(bus || this.master);
     const send = ctx.createGain(); send.gain.value = level * wet * (0.5 + 0.9 * Math.min(1, d / 400));
     air.connect(send).connect(this.verb);
     return { input, t, d };
@@ -296,25 +306,52 @@ export class Audio {
     const G = { qf18: { lb: 1.7, mv: 492 }, how45: { lb: 2.0, mv: 305 }, how6: { lb: 4.73, mv: 378 }, gun60: { lb: 9.44, mv: 634 } }[type] || { lb: 1.7, mv: 492 };
     const mv = o.mv || G.mv, full = o.full || G.mv;
     const m = G.lb / 1.7 * Math.min(1, (mv / full) ** 2), S = Math.cbrt(m), mach = mv / 343;
-    const v = this.#place(pos, { ref: 5 * Math.pow(m, 0.45), wet: 0.5 + 0.1 * S });
+    const heavy = S > 1.25;
+    // (a heavy gun's report goes in past the compressor: see the set-up)
+    const v = this.#place(pos, { ref: 5 * Math.pow(m, 0.5), wet: 0.5 + 0.12 * S, bus: heavy ? this.punch : null });
     if (!v) return;
     const { input: out, t, d } = v, s = (x) => t + this.#s(x);
-    // the shell's crack, a hair before the blast reaches you (it is ahead, travelling with the shell)
-    if (mach > 1.02) this.#crack(out, t, 1.2 + 2.6 * Math.min(1, mach - 1) * Math.sqrt(S), 0.0012 + 0.0016 * (mach - 1) * S);
-    // the blast: its own shock, a hiss, the body of the boom and the deep thump under it
-    this.#crack(out, t + 0.0008, 1.3 + 0.55 * S, 0.0022 * S);
-    this.#nz(out, t, { dur: 0.16 + 0.07 * S, type: 'highpass', f0: 1100 / Math.sqrt(S), f1: 260, peak: 0.7 + 0.35 * S, attack: 0.0007 });
-    this.#nz(out, t, { buf: this.brown, dur: 0.9 + 0.55 * S, type: 'lowpass', f0: 1700 / S, f1: 70 / S, peak: 1.05 + 0.4 * S, attack: 0.002 });
-    this.#tone(out, t, { f0: 88 / S, f1: 30 / S, dur: 0.55 + 0.35 * S, peak: 0.95 + 0.4 * S });
-    // the heavies' report rolls on: a long, low rumble off the ground and the country round about
-    if (S > 1.25) this.#nz(out, s(0.12), { buf: this.brown, dur: 1.5 * S, type: 'lowpass', f0: 260, f1: 45, peak: 0.35 * S, attack: 0.08 });
+    // the shell's crack, a hair before the blast (it travels ahead with the shell): stronger the faster, and
+    // longer for a bigger shell
+    if (mach > 1.02) this.#crack(out, t, 1.1 + 3.2 * Math.min(1, mach - 1) * Math.sqrt(S), 0.0011 + 0.002 * (mach - 1) * S);
+    // the blast's own shock
+    this.#crack(out, t + 0.0008, 1.1 + 0.6 * S, 0.0018 * S);
+    if (!heavy) {
+      // a field gun: a sharp bark, a short boom
+      const how = type === 'how45';
+      this.#nz(out, t, { dur: how ? 0.18 : 0.14, type: 'highpass', f0: how ? 700 : 1300, f1: 300, peak: how ? 0.6 : 1.0, attack: 0.0007 });     // the bark (the 18-pr's sharper)
+      this.#nz(out, t, { dur: how ? 0.28 : 0.2, type: 'bandpass', f0: how ? 320 : 520, f1: how ? 180 : 260, q: 0.9, peak: how ? 1.3 : 1.0, attack: 0.002 });   // body (the howitzer's a duller whump)
+      this.#nz(out, t, { buf: this.brown, dur: how ? 1.3 : 0.95, type: 'lowpass', f0: how ? 1100 : 1600, f1: 70, peak: 1.15, attack: 0.002 });
+      this.#tone(out, t, { f0: how ? 80 : 92, f1: 34, dur: how ? 0.8 : 0.6, peak: 1.0 });
+    } else {
+      // a heavy gun: a deep thump driven hard enough to give harmonics a small speaker can play, a long boom,
+      // and the report rolling back off the country round about for several seconds
+      const ctx = this.ctx, src = ctx.createBufferSource(); src.buffer = this.brown;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 170 / S; lp.Q.value = 1.2;
+      const drive = ctx.createGain(); this.#env(drive.gain, t, 0.004, 9, 0.28 + 0.12 * S);
+      const sh = ctx.createWaveShaper(); sh.curve = this.sat;
+      const post = ctx.createBiquadFilter(); post.type = 'lowpass'; post.frequency.value = 900;
+      const lvl = ctx.createGain(); lvl.gain.value = 0.55 + 0.25 * S;
+      src.connect(lp).connect(drive).connect(sh).connect(post).connect(lvl).connect(out);
+      src.start(t, Math.random() * 2); src.stop(t + 1.2);
+      this.#nz(out, t, { dur: 0.22, type: 'highpass', f0: 900, f1: 220, peak: 0.6 + 0.4 * S, attack: 0.0006 });
+      this.#nz(out, t, { dur: 0.45 + 0.1 * S, type: 'bandpass', f0: 260 / Math.sqrt(S), f1: 110, q: 0.8, peak: 1.3 + 0.4 * S, attack: 0.003 });   // the chest of it
+      this.#nz(out, t, { buf: this.brown, dur: 1.4 + 0.9 * S, type: 'lowpass', f0: 1300 / S, f1: 50, peak: 1.4 + 0.5 * S, attack: 0.003 });
+      this.#tone(out, t, { f0: 70 / S, f1: 26, dur: 0.9 + 0.5 * S, peak: 1.2 + 0.4 * S });
+      // the echoes: off woods, hills and buildings, each later, lower and duller (a 60-pr's more of them)
+      const n = type === 'gun60' ? 6 : 4;
+      for (let i = 0; i < n; i++) {
+        const at = 0.35 + i * (0.45 + Math.random() * 0.35), k = Math.pow(0.72, i);
+        this.#nz(out, s(at), { buf: this.brown, dur: 0.6 + 0.25 * S + i * 0.15, type: 'lowpass', f0: 420 - i * 45, f1: 60, peak: (0.55 + 0.2 * S) * k, attack: 0.03 + i * 0.02 });
+      }
+    }
     // right beside a heavy gun the blast dulls your ears for a moment
-    if (S > 1.25 && d < 30) {
-      const f = this.dull.frequency, k = 1 - d / 30, now = this.ctx.currentTime;
+    if (heavy && d < 40) {
+      const f = this.dull.frequency, k = 1 - d / 40, now = this.ctx.currentTime;
       f.cancelScheduledValues(now); f.setValueAtTime(f.value, now);
-      f.linearRampToValueAtTime(20000 - (20000 - (1400 - 700 * k * (S - 1.25))) * k, t + 0.03);
-      f.exponentialRampToValueAtTime(20000, t + 0.6 + 1.8 * k);
-      this.#tone(out, s(0.3), { f0: 3900, dur: 1.2 + 1.5 * k, peak: 0.012 * k, attack: 0.25 });   // a faint ringing
+      f.linearRampToValueAtTime(Math.max(500, 20000 * (1 - k) + (2400 - 900 * (S - 1.25)) * k), t + 0.03);
+      f.exponentialRampToValueAtTime(20000, t + 0.8 + 2.2 * k);
+      this.#tone(out, s(0.3), { f0: 3900, dur: 1.5 + 2 * k, peak: 0.015 * k, attack: 0.25 });   // a faint ringing
     }
     if (d >= 120) return;
     // close by, the gun's own movement
@@ -322,12 +359,12 @@ export class Audio {
       this.#nz(out, s(0.015), { dur: 0.18, type: 'bandpass', f0: 900, f1: 500, q: 1.1, peak: 0.18 });                     // back along the cradle
       this.#clank(out, s(0.14), { freqs: [95, 200, 410], q: 4, peak: 0.32, ring: 0.07, thud: 0.6, thudF: 140 });         // the buffer takes it up
       this.#nz(out, s(0.3), { buf: this.brown, dur: 1.3, type: 'bandpass', f0: 420, f1: 260, q: 1.6, peak: 0.08 });     // the springs
-      this.#clank(out, s(0.25), { freqs: [60, 130, 260], q: 3, peak: 0.25, ring: 0.05, thud: 0.7, thudF: 90 });          // the carriage settling on its wheels and spade
+      this.#clank(out, s(0.25), { freqs: [60, 130, 260], q: 3, peak: 0.3, ring: 0.05, thud: 0.8, thudF: 110 });          // the carriage settling on its wheels and spade
       this.#clank(out, s(1.7), { freqs: [130, 280, 560], q: 5, peak: 0.3, ring: 0.05, thud: 0.5, thudF: 170 });          // run out
     } else if (type === 'how6') {
       this.#nz(out, s(0.02), { dur: 0.14, type: 'bandpass', f0: 800, f1: 450, q: 1.1, peak: 0.18 });
       this.#clank(out, s(0.12), { freqs: [80, 170, 350], q: 4, peak: 0.3, ring: 0.08, thud: 0.6, thudF: 120 });
-      this.#clank(out, s(0.22), { freqs: [55, 120, 240], q: 3, peak: 0.25, ring: 0.05, thud: 0.75, thudF: 80 });           // the spade driven into the ground
+      this.#clank(out, s(0.22), { freqs: [70, 150, 300], q: 3, peak: 0.3, ring: 0.05, thud: 0.85, thudF: 100 });          // the spade driven into the ground
       this.#clank(out, s(2.2), { freqs: [110, 240, 480], q: 5, peak: 0.3, ring: 0.06, thud: 0.5, thudF: 150 });         // back into the firing position
     } else {
       const how = type === 'how45';
@@ -337,6 +374,7 @@ export class Audio {
       this.#clank(out, s(how ? 1.45 : 1.6), { freqs: [150, 320, 640], q: 5, peak: 0.28, ring: 0.05, thud: 0.45, thudF: 190 });   // back into battery
     }
   }
+
   // Breech: the 18-pr's single-motion breech (lever, the screw turning out, the carrier swinging round and
   // stopping), or the howitzer's sliding block (the lever swung, the block sliding across and stopping).
   breech(pos, open = true, type = 'qf18') {

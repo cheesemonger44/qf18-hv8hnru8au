@@ -472,7 +472,7 @@ async function main() {
         crew.fired(p);
         state.rounds++; $('v-rounds').textContent = state.rounds;
         state.blast = { pos: pos.clone(), time: clockT };
-        shake(Math.min(1.2, 9 / (camDist(pos) + 2)) * (p.type === 'how45' ? 1.05 : 1));
+        { const dd = camDist(pos); shake(Math.min(1.2, 9 / (dd + 2)) * (p.type === 'how45' ? 1.05 : 1)); feel(p.type === 'how45' ? 1.06 : 1, dd); }
       },
       onBusy: (p, busy) => { if (p === P) btnFire.classList.toggle('busy', busy); },
       onBreech: (p) => { if (p === P) updateBreechButton(); },
@@ -1259,6 +1259,15 @@ async function main() {
   // longer (the bigger the gun, the more of it)
   let shakeLow = 0, shakeLowT = 0;
   shake = (a, low = 0) => { shakeAmt = Math.max(shakeAmt, a); if (low > shakeLow) { shakeLow = low; shakeLowT = 0; } };
+  // The blast felt as well as seen: the view punched in for an instant and the light of the flash over the
+  // whole picture, more for a bigger gun and the nearer you are (S: the gun's size, as the report's in
+  // src/audio.js; d: metres)
+  let kickAmt = 0, flashAmt = 0;
+  const blastEl = document.createElement('div'); blastEl.id = 'blastflash'; document.body.appendChild(blastEl);
+  const feel = (S, d) => {
+    kickAmt = Math.max(kickAmt, Math.min(0.06, 0.5 * S * S / (d + 6)));
+    flashAmt = Math.max(flashAmt, Math.min(0.32, 3.2 * S / (d + 12)));
+  };
 
   // The near plane, moved out as far as the view allows. The depth buffer's precision falls off with the
   // square of the distance and rises with the near plane: with it at 5 cm, two surfaces 10 m apart at
@@ -1934,7 +1943,8 @@ async function main() {
         onFire: (pos, p) => {
           // a heavy gun shakes you harder, and further off: the 60-pr most (its 9½ lb of cordite), then the 6-in
           const S = p.type === 'gun60' ? 1.77 : 1.41, dd = camDist(pos);
-          state.blast = { pos: pos.clone(), time: clockT }; shake(Math.min(2.2, 9 * S / (dd + 2)), Math.min(2.0, 14 * (S - 1) / (dd + 4)));
+          // (felt further off than a field gun: the ground carries a heavy gun's shock a long way)
+          state.blast = { pos: pos.clone(), time: clockT }; shake(Math.min(3.0, 10 * S * S / (dd + 3)), Math.min(3.0, 22 * (S - 1) * S / (dd + 8))); feel(S, dd);
           state.hRounds = (state.hRounds || 0) + 1; $('hv-rounds').textContent = state.hRounds;
         },
       },
@@ -3336,6 +3346,12 @@ async function main() {
       shakeOff.set((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5)).multiplyScalar(shakeAmt * 0.05);
       shakeAmt *= Math.exp(-rdt * 7);
     } else shakeOff.set(0, 0, 0);
+    if (kickAmt > 0.0005 || camera.zoom !== 1) {
+      camera.zoom = 1 + kickAmt; camera.updateProjectionMatrix();
+      kickAmt = kickAmt > 0.0005 ? kickAmt * Math.exp(-rdt * 12) : 0;
+    }
+    if (flashAmt > 0.003) { blastEl.style.opacity = flashAmt.toFixed(3); flashAmt *= Math.exp(-rdt * 14); }
+    else if (flashAmt) { flashAmt = 0; blastEl.style.opacity = '0'; }
     if (shakeLow > 0.001) {
       shakeLowT += rdt;
       shakeOff.y += Math.sin(shakeLowT * Math.PI * 2 * 6.5) * shakeLow * 0.035;
