@@ -19,6 +19,7 @@ import { buildRear } from './rear.js';
 import { buildHeavies, heavySites } from './heavies.js';
 import { buildHeavyCrews } from './heavy/crew6.js';
 import { heavySteps6 } from './heavy/tutorial6.js';
+import { heavySteps60 } from './heavy/tutorial60.js';
 import { buildVillage } from './village.js';
 import { buildEmplacements } from './emplacements.js';
 import { buildCraters } from './craters.js';
@@ -191,7 +192,7 @@ async function main() {
   const layout = brigadeLayout();
   const q = new URLSearchParams(location.search).get('gun') || '';
   const startId = /^[A-D][1-4]$/i.test(q) ? q.toUpperCase() : q === 'how45' ? 'D1' : 'A1';
-  const startHeavy = /^S[1-4]$/i.test(q) ? q.toUpperCase() : null;
+  const startHeavy = /^[SH][1-4]$/i.test(q) ? q.toUpperCase() : null;
   // ---------------- renderer ----------------
   const app = $('app');
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -906,13 +907,14 @@ async function main() {
     const ch = HV ? heavies.chargeOf(hbat) : spec.charges[P.charge];
     const p = pos.clone().addScaledVector(dir, 0.4), v = dir.clone().multiplyScalar(ch.mv * (HV ? 1 : P.mv) * AIR.mvF);   // this gun's own muzzle velocity, and the day's charge
     const w = shells.wind, K = ch.k * AIR.rho;   // (and the day's air)
-    const burstT = HV || P.ammo !== 'shrapnel' ? Infinity : trajectory(P.fuzeElev()).burstT + (P.fuzeAdj || 0);   // the fuze is set for the range, without the angle of sight
+    const burstT = HV ? (hbat.ammo === 'shrapnel' && hbat.fuzeT ? hbat.fuzeT : Infinity) : P.ammo !== 'shrapnel' ? Infinity : trajectory(P.fuzeElev()).burstT + (P.fuzeAdj || 0);   // the fuze is set for the range, without the angle of sight
     const before = [p.clone()], after = [];
     let t = 0, n = 0, burst = null, apex = p.clone(), apexT = 0;
     const dt = 0.005;
     while (t < 150) {
       const rx = v.x - w.x, rz = v.z - w.z, sp = Math.hypot(rx, v.y, rz);   // through the moving air
-      v.x += -K * sp * rx * dt; v.y += (-K * sp * v.y - 9.81) * dt; v.z += -K * sp * rz * dt;
+      const Kv = HV && hbat.TY.spec.law ? K * hbat.TY.spec.law(sp) : K;   // (the 60-pounder's drag changes with speed)
+      v.x += -Kv * sp * rx * dt; v.y += (-Kv * sp * v.y - 9.81) * dt; v.z += -Kv * sp * rz * dt;
       const prevY = p.y - H(p.x, p.z);
       p.addScaledVector(v, dt); t += dt; n++;
       if (p.y > apex.y) { apex.copy(p); apexT = t; }
@@ -952,7 +954,7 @@ async function main() {
   function updateArc() {
     if (!arc.on) return;
     if (HV) {
-      const g = HV.gun, key = ['hv', HV.id, HV.drill.qeTarget.toFixed(3), g.root.rotation.y.toFixed(4), (g.travDeg || 0).toFixed(3), shells.wind.x.toFixed(0), shells.wind.z.toFixed(0), AIR.rho.toFixed(4), AIR.mvF.toFixed(4), hbat.charge ?? ''].join('|');
+      const g = HV.gun, key = ['hv', HV.id, hbat.ammo, HV.drill.qeTarget.toFixed(3), g.root.rotation.y.toFixed(4), (g.travDeg || 0).toFixed(3), shells.wind.x.toFixed(0), shells.wind.z.toFixed(0), AIR.rho.toFixed(4), AIR.mvF.toFixed(4), hbat.charge ?? ''].join('|');
       if (key !== arc.key) { arc.key = key; buildArc(); }
       for (const mk of [burstMark, impactMark, vertexMark]) mk.scale.setScalar(Math.max(0.5, camera.position.distanceTo(mk.position) * 0.008));
       return;
@@ -1889,7 +1891,7 @@ async function main() {
     if (!P || !barrage) return;
     const t = TARGETS.find((x) => x.id === orders[P.battery].target);
     const W = WEATHER[state.weather];
-    if (HV) { $('status').innerHTML = `<b>${HV.id}</b> · Siege battery, R.G.A. · ${hbat.target.name} · ${clockText(state.tod)} · ${W.name.toLowerCase()} · <kbd>?</kbd> keys`; return; }
+    if (HV) { $('status').innerHTML = `<b>${HV.id}</b> · ${hbat.TY.unit}, R.G.A. · ${hbat.target.name} · ${clockText(state.tod)} · ${W.name.toLowerCase()} · <kbd>?</kbd> keys`; return; }
     $('status').innerHTML = `<b>${P.id}</b> · ${BATTERIES[P.battery].name}${barrage.has(P.battery) ? ' · in the barrage' : ` · ${t ? t.name : 'by range and line'}`} · ${clockText(state.tod)} · ${W.name.toLowerCase()} · <kbd>?</kbd> keys`;
   }
 
@@ -1906,9 +1908,10 @@ async function main() {
   for (const o of rearLabels) {
     const st = o.userData.site;
     o.element.title = `Click to go to the ${st.name.toLowerCase()}`;
-    if (st.id === 'siege6') o.element.title = 'Click to go to the siege battery: its No. 1 howitzer becomes your gun';
+    const hb = heavies && heavies.batteries.find((b) => b.id === st.id);
+    if (hb) o.element.title = `Click to go to the ${hb.TY.unit.toLowerCase()}: its No. 1 ${hb.TY.piece} becomes your gun`;
     o.element.addEventListener('click', () => {
-      if (st.id === 'siege6' && heavies) { selectAny('S1'); return; }
+      if (hb) { selectAny(hb.pieces[0].id); return; }
       if (state.camMode !== 'orbit') setCamMode('orbit');
       flyTo(new THREE.Vector3(st.x + st.view[0], st.y + st.view[1], st.z + st.view[2]), new THREE.Vector3(st.x, st.y + 1, st.z), 2.0);
     });
@@ -1918,7 +1921,7 @@ async function main() {
   // to it: the title, the Orders panel (its target, range, elevation, time of flight, battery fire), the
   // fire bar (that howitzer, or the siege battery), the views round it and its part labels. The field
   // guns' own controls are put away meanwhile (body.heavy-mode; style.css).
-  const hbat = heavies ? heavies.batteries[0] : null;
+  let hbat = heavies ? heavies.batteries[0] : null;   // (the battery of the heavy piece you are with)
   if (heavies) {
     heavies.ctx = {
       shells, fx, audio, craters, sched, ease, cond,
@@ -1934,7 +1937,8 @@ async function main() {
     state.hInterval = 10;
     document.querySelectorAll('[data-siege]').forEach((e) => { e.hidden = false; });
     document.querySelector('.gunmap').classList.add('with-siege');
-    $('gp-label').textContent = 'The sixteen guns, and the siege battery';
+    $('gp-label').textContent = 'The sixteen guns, and the heavy artillery';
+    if (heavies.batteries.some((b) => b.TY.id === 'gun60')) { document.querySelectorAll('[data-heavy60]').forEach((e) => { e.hidden = false; }); document.querySelector('.gunmap').classList.add('with-heavy60'); }
     const sel = $('sel-heavy-target');
     const groups = {};
     for (const t of TARGETS) {
@@ -1945,16 +1949,23 @@ async function main() {
       const t = TARGETS.find((x) => x.id === sel.value);
       if (!t) { heavies.layRange(hbat, hbat.rangeYds); syncPanel(); return; }
       heavies.lay(hbat, t);
-      caption(`Siege battery: target ${t.name.toLowerCase()} — H.E.` + (hbat.rangeYds > hbat.maxYds ? ' · out of range' : ''), 3);
+      caption(`${hbat.TY.unit}: target ${t.name.toLowerCase()} — ${hbat.TY.label(hbat.ammo || 'he')}` + (hbat.rangeYds > hbat.maxYds ? ' · out of range' : ''), 3);
       syncPanel();
     });
     document.querySelectorAll('[data-hinterval]').forEach((bt) => bt.addEventListener('click', () => { state.hInterval = +bt.dataset.hinterval; syncPanel(); }));
     $('sl-hv-range').addEventListener('input', (e) => { heavies.layRange(hbat, +e.target.value); syncPanel(); });
-    document.querySelectorAll('[data-hammo]').forEach((bt) => bt.addEventListener('click', () => { hbat.ammo = bt.dataset.hammo; caption(`Siege battery: ${hbat.ammo === 'gas' ? 'gas shell' : 'H.E.'}, from the next round loaded`, 2.4); syncPanel(); }));
+    document.querySelectorAll('.seg.with-gas button').forEach((bt) => bt.addEventListener('click', () => {
+      if (!bt.dataset.hammo) return;
+      hbat.ammo = bt.dataset.hammo;
+      // (shrapnel is laid by its own table, so the battery is laid again)
+      heavies.lay(hbat, hbat.target);
+      caption(`${hbat.TY.unit}: ${hbat.TY.label(hbat.ammo).toLowerCase()}, from the next round loaded`, 2.4); syncPanel();
+    }));
     document.querySelectorAll('[data-hcharge]').forEach((bt) => bt.addEventListener('click', () => {
       hbat.chargeFixed = bt.dataset.hcharge === 'auto' ? null : +bt.dataset.hcharge;
       heavies.lay(hbat, hbat.target);
-      if (hbat.chargeFixed !== null && hbat.charge !== hbat.chargeFixed) caption(`Charge ${hbat.chargeFixed + 1} does not reach ${Math.round(hbat.rangeYds / 25) * 25} yds: the battery stays on charge ${hbat.charge + 1}`, 3.2);
+      const cn = (i) => hui().charges[i] || String(i + 1);
+      if (hbat.chargeFixed !== null && hbat.charge !== hbat.chargeFixed) caption(`The ${cn(hbat.chargeFixed).toLowerCase()} charge does not reach ${Math.round(hbat.rangeYds / 25) * 25} yds: the battery stays on the ${cn(hbat.charge).toLowerCase()}`, 3.2);
       syncPanel();
     }));
     $('sl-hv-defl').addEventListener('input', (e) => { heavies.setDefl(hbat, +e.target.value); syncPanel(); });
@@ -1978,8 +1989,27 @@ async function main() {
       ['wheel', 'Wheel', '5 ft · 14 oak spokes · 6-in tyre'],
       ['brake', 'Brake', 'a swinging arm on each wheel'],
     ];
+    // the 60-pounder's (docs/research-60pdr.md)
+    const PARTS60 = [
+      ['barrel', 'Gun', '5-in, wire-wound · 168 in long, 32 calibres of bore'],
+      ['breech', 'Breech', 'single-motion screw hinged on the right · one pull opens it'],
+      ['springs', 'Running-out springs', 'two spring cases, two banks of four springs each'],
+      ['buffer', 'Hydraulic buffer', 'between the spring cases · recoil about 55 in at every elevation'],
+      ['cradle', 'Cradle', 'front and rear collars: the gun below, the buffer and springs above; trunnions on the front'],
+      ['carriage', 'Carriage body', 'pivoted at its front on the saddle, left of the trail’s centre: 4° either way'],
+      ['saddle', 'Saddle', 'slides along the trail: back for the march, forward to fire'],
+      ['elevWheel', 'Elevating handwheel', 'No. 4 · −5° to +21° 30′'],
+      ['travWheel', 'Traversing handwheel', 'No. 4 · on the saddle'],
+      ['osc', 'Oscillating sight', 'the elevation set on its drum; laid when its bubble is level'],
+      ['dial7', 'No. 7 dial sight', 'on the No. 3 carrier, for line'],
+      ['trail', 'Trail', 'a box trail, open over its middle for the recoiling breech'],
+      ['footboard', 'Footboard', 'chequered: the loading number stands on it'],
+      ['spade', 'Spade', 'fixed · 9.7 in into the ground'],
+      ['wheel', 'Wheel', '5 ft · 14 spokes · 6-in tyre'],
+      ['brake', 'Brake', 'a swinging arm on each wheel'],
+    ];
     for (const hp of heavies.pieces) {
-      for (const [k, title, sub] of PARTS) {
+      for (const [k, title, sub] of hp.type === 'gun60' ? PARTS60 : PARTS) {
         const o = mkLabel('plabel', `${title}<small>${sub}</small>`);
         hp.gun.anchors[k].add(o);
         o.userData.heavyPiece = hp; o.userData.key = k;
@@ -1989,7 +2019,7 @@ async function main() {
     }
   }
   // the views round a siege howitzer, in its own frame (x right, −z to the front)
-  const HVIEWS = {
+  const HVIEWS6 = {
     overview: [[-5.6, 2.7, 6.4], [0, 0.9, 0.7]],
     breech: [[1.6, 1.9, 3.4], [0, 1.15, 0.9]],
     breechHigh: [[1.5, 3.0, 3.2], [0, 0.95, 0.7]],
@@ -2000,6 +2030,51 @@ async function main() {
     rearhigh: [[0.6, 7.5, 13], [0, 0, -9]],
     posts: [[4.0, 2.8, 8.0], [-13, 0.6, -3.5]],
   };
+  // and round a 60-pounder (the breech face 1.16 m behind the axle; its posts out to the front)
+  const HVIEWS60 = {
+    overview: [[-6.6, 2.9, 7.4], [0, 1.0, 0.6]],
+    breech: [[1.7, 2.0, 3.4], [0, 1.25, 1.1]],
+    breechHigh: [[1.6, 3.0, 3.6], [0, 1.1, 1.1]],
+    side: [[-9.8, 1.5, 0.4], [0, 1.0, 0.4]],
+    front: [[2.8, 1.3, -6.6], [0, 1.15, -1.5]],
+    sights: [[-1.9, 2.5, 2.6], [-0.4, 1.8, 0.9]],
+    crew: [[-8.5, 4.6, 10.5], [0, 0.6, 2.4]],
+    rearhigh: [[0.6, 7.5, 13], [0, 0, -9]],
+    posts: [[1.6, 2.7, 6.0], [-5, 0.8, -26]],
+  };
+  // (whichever the piece you are with)
+  const HVIEWS = new Proxy({}, { get: (_, k) => (HV && HV.type === 'gun60' ? HVIEWS60 : HVIEWS6)[k] });
+  // what the page says of each kind of heavy piece
+  const HUI = {
+    how6: {
+      t1: 'Ordnance, B.L. 6-in. 26-cwt. Howitzer Mk I', t2: (no) => `on Carriage, Travelling, Mk I · No. ${no} Howitzer, Siege Battery, Royal Garrison Artillery`,
+      doc: (no) => `6-inch Howitzer · Siege battery No. ${no}`, pick: (id) => `${id} · 6-inch howitzer`, bore: 'Down the bore of the 6-inch, from behind the open breech',
+      reach: 'the 6-in howitzer', hint: 'The siege battery is laid from its centre, its four howitzers parallel. The corps’ heavy artillery was not under the brigade’s orders; here you direct it as the corps would.',
+      ammo: [['he', 'H.E., 100 lb', '100-lb H.E. shell, with the No. 101 percussion fuze (1916)'], [null, 'Shrapnel', 'A 100-lb shrapnel shell for the 6-in howitzer existed (905 bullets), but nothing found shows the 26-cwt firing it in 1916'], ['gas', 'Gas', 'Chemical shell Mk VIII, 100 lb, a small burster; which filling was fired in 1916 is not known']],
+      charges: ['1', '2', '3', '4'], chargeTip: 'The 1916 cartridge was made up in four portions: charge 1 is the first portion alone, charge 4 the whole. Laid on a target, the battery takes the smallest charge that reaches, unless you choose one',
+      rangeMax: 9600,
+    },
+    gun60: {
+      t1: 'Ordnance, B.L. 60-pr. Mk I', t2: (no) => `on Carriage, Field, Mk I · No. ${no} Gun, Heavy Battery, Royal Garrison Artillery`,
+      doc: (no) => `60-pounder · Heavy battery No. ${no}`, pick: (id) => `${id} · 60-pounder`, bore: 'Down the bore of the 60-pounder, from behind the open breech',
+      reach: 'the 60-pounder', hint: 'The heavy battery is laid from its centre, its four guns parallel. The corps’ heavy artillery was not under the brigade’s orders; here you direct it as the corps would.',
+      ammo: [['he', 'Lyddite, 60 lb', 'Common lyddite, 60 lb, 2 c.r.h., percussion fuze (1916)'], ['shrapnel', 'Shrapnel', 'Shrapnel Mk I, 60 lb, about 990 bullets, time and percussion fuze No. 83: set by the range table to burst short of and above the target'], [null, 'Gas', 'The 60-pr chemical shell (Mk Vc, 8 c.r.h.) came with the 1917 shells; not modelled']],
+      charges: ['Reduced', 'Full'], chargeTip: 'Full charge 9 lb 7 oz of cordite (2,080 ft/s); reduced charge 4 lb 15 oz (1,550 ft/s). Laid on a target, the battery takes the smaller charge if it reaches, unless you choose one',
+      rangeMax: 10850,
+    },
+  };
+  const hui = () => HUI[HV ? HV.type : 'how6'];
+  // the ammunition, charge and range controls for the kind of piece you are with
+  function heavyControls() {
+    const U = hui();
+    const ab = document.querySelectorAll('.seg.with-gas button');
+    U.ammo.forEach(([k, txt, tip], i) => { const b = ab[i]; if (!b) return; b.textContent = txt; b.title = tip; b.disabled = !k; if (k) b.dataset.hammo = k; else delete b.dataset.hammo; });
+    const cb = [...document.querySelectorAll('.seg.charges [data-hcharge]')].filter((b) => b.dataset.hcharge !== 'auto');
+    cb.forEach((b, i) => { b.hidden = i >= U.charges.length; if (i < U.charges.length) b.textContent = U.charges[i]; });
+    document.querySelector('.seg.charges').title = U.chargeTip;
+    $('sl-hv-range').max = String(U.rangeMax);
+    if ($('hv-hint')) $('hv-hint').textContent = U.hint;
+  }
   const heavyView = (v) => {
     const root = HV.gun.root; root.updateMatrixWorld(true);
     if (HVIEWS[v]) return HVIEWS[v].map((a) => root.localToWorld(V3(...a)));
@@ -2013,32 +2088,33 @@ async function main() {
     return null;
   };
   function syncHeavy() {
-    const b = hbat, t = b.target, fmt = (x) => Math.round(x / 25 * 25).toLocaleString('en-GB');
-    $('scope-gun').textContent = `${HV.id} only`; $('scope-bty').textContent = 'S · 4 hows';
+    const b = hbat, t = b.target, fmt = (x) => Math.round(x / 25 * 25).toLocaleString('en-GB'), TY = b.TY, U = hui();
+    const cname = U.charges[b.charge] || String(b.charge + 1);
+    $('scope-gun').textContent = `${HV.id} only`; $('scope-bty').textContent = `${TY.prefix} · 4 ${TY.id === 'how6' ? 'hows' : 'guns'}`;
     document.querySelectorAll('[data-pick]').forEach((e) => {
       e.classList.toggle('on', e.dataset.pick === HV.id);
-      e.classList.toggle('fires', state.scope === 'gun' ? e.dataset.pick === HV.id : e.dataset.pick[0] === 'S');
+      e.classList.toggle('fires', state.scope === 'gun' ? e.dataset.pick === HV.id : e.dataset.pick[0] === HV.id[0]);
     });
-    $('fire-label').textContent = state.scope === 'gun' ? `Fire ${HV.id}` : 'Fire the siege battery';
+    $('fire-label').textContent = state.scope === 'gun' ? `Fire ${HV.id}` : `Fire the ${TY.unit.toLowerCase()}`;
     $('hv-scope-note').textContent = state.scope === 'gun'
-      ? `One round from your howitzer, ${HV.id}: No. 1 orders “Ready” and “Fire” as soon as his detachment has it loaded and laid.`
-      : `“Battery fire, ${state.hInterval} seconds”: the siege battery's four howitzers fire in turn from No. 1, each as soon as it is loaded and laid.`;
+      ? `One round from your ${TY.piece}, ${HV.id}: No. 1 gives the order to fire as soon as his detachment has it loaded and laid.`
+      : `“Battery fire, ${state.hInterval} seconds”: the ${TY.unit.toLowerCase()}'s four ${TY.pieces} fire in turn from No. 1, each as soon as it is loaded and laid.`;
     $('sel-heavy-target').value = t.id || '';
     $('sl-hv-range').value = String(Math.round(b.rangeYds / 25) * 25); $('v-hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} yds`;
     $('sl-hv-defl').value = String(b.defl || 0); $('v-hv-defl').textContent = `${Math.abs(b.defl || 0).toFixed(1)}° ${(b.defl || 0) > 0.05 ? 'right' : (b.defl || 0) < -0.05 ? 'left' : ''}`;
-    $('hv-lay-for').textContent = 'for the siege battery';
+    $('hv-lay-for').textContent = `for the ${TY.unit.toLowerCase()}`;
     $('hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} yds`;
-    $('hv-qe').textContent = `${b.qe.toFixed(1)}° · ch. ${b.charge + 1}`;
-    $('hv-tof').textContent = `${b.tof.toFixed(0)} s`;
-    $('hv-note').textContent = b.rangeYds > b.maxYds ? `Out of range: the 6-in howitzer reaches about ${fmt(b.maxYds)} yds with its full charge.`
+    $('hv-qe').textContent = `${b.qe.toFixed(1)}° · ${TY.id === 'how6' ? 'ch. ' + cname : cname.toLowerCase()}`;
+    $('hv-tof').textContent = b.fuzeT ? `${b.tof.toFixed(1)} s, fuze` : `${b.tof.toFixed(0)} s`;
+    $('hv-note').textContent = b.rangeYds > b.maxYds ? `Out of range: ${U.reach} reaches about ${fmt(b.maxYds)} yds with its full charge.`
       : `${t.id ? `Laid on the ${t.name.toLowerCase()}` : 'Laid by range and line'}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} yds inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
     document.querySelectorAll('[data-hinterval]').forEach((e) => e.classList.toggle('on', +e.dataset.hinterval === state.hInterval));
     document.querySelectorAll('[data-hammo]').forEach((e) => e.classList.toggle('on', e.dataset.hammo === (hbat.ammo || 'he')));
     document.querySelectorAll('[data-hcharge]').forEach((e) => e.classList.toggle('on', e.dataset.hcharge === 'auto' ? hbat.chargeFixed == null : +e.dataset.hcharge === hbat.charge && hbat.chargeFixed != null));
-    $('hv-qe').parentElement.title = `Quadrant elevation for the range with charge ${hbat.charge + 1}${hbat.chargeFixed == null ? ' (the smallest that reaches)' : ''}`
+    $('hv-qe').parentElement.title = `Quadrant elevation for the range with the ${TY.id === 'how6' ? 'charge ' + cname : cname.toLowerCase() + ' charge'}${hbat.chargeFixed == null ? ' (the smallest that reaches)' : ''}`
       + (Math.abs(hbat.aos || 0) >= 0.05 ? `, with ${hbat.aos > 0 ? '+' : '−'}${Math.abs(hbat.aos).toFixed(1)}° angle of sight` : '');
     const d = HV.drill;
-    $('hv-drill').textContent = d.waiting ? `${HV.id}: unloaded, the breech open: an order to fire, and the detachment loads it (about 25 s).` : d.order !== null ? `${HV.id}: “Ready”…` : d.ready ? `${HV.id}: loaded and laid, ready to fire.` : `${HV.id}: loading (${Math.round(d.t)} s since the round).`;
+    $('hv-drill').textContent = d.waiting ? `${HV.id}: unloaded, the breech open: an order to fire, and the detachment loads it (about ${Math.round(d.T ? d.T.done : 25)} s).` : d.order !== null ? `${HV.id}: “Ready”…` : d.ready ? `${HV.id}: loaded and laid, ready to fire.` : `${HV.id}: loading (${Math.round(d.t)} s since the round).`;
   }
   function selectHeavy(hp, { fly = true } = {}) {
     if (!hp || hp === HV) return;
@@ -2048,25 +2124,26 @@ async function main() {
     if (HV && HV.gun.cutaway) { HV.gun.setCutaway(false); hbat.instancer.setOwn(hbat.pieces.indexOf(HV), false); $('btn-cutaway').classList.remove('on'); }
     const cur = HV ? HV.gun.root : P.site;
     const rel = fly && camera.position.distanceTo(cur.position) < 60 ? { pos: cur.worldToLocal(camera.position.clone()), tgt: cur.worldToLocal(controls.target.clone()) } : null;
-    HV = hp; state.lastHeavy = hp.id;
+    HV = hp; hbat = hp.bat; state.lastHeavy = hp.id;
+    heavyControls();
     document.body.classList.add('heavy-mode');
     // down the bore, from behind the open breech
-    EYES.bore = { eye: () => HV.gun.boreEye, aim: () => HV.gun.recoil, fov: 24, near: 0.004, note: 'Down the bore of the 6-inch, from behind the open breech' };
+    EYES.bore = { eye: () => HV.gun.boreEye, aim: () => HV.gun.recoil, fov: 24, near: 0.004, note: hui().bore };
     // No. 3's No. 7 dial sight, turned onto the howitzer's aiming posts (the tutorial)
     EYES.posts = { eye: () => HV.gun.anchors.sightEye, aim: sightOnPosts, fov: 10, near: 1.2, note: 'No. 7 Dial Sight, turned onto the aiming posts', kind: 'sight' };   // (near: past the layer's own head)
     dial.set = false;
     updateBreechButton();
     if (state.scope === 'brigade') state.scope = 'battery';
-    document.title = `6-inch Howitzer · Siege battery No. ${hp.no}`;
-    document.querySelector('#title .t1').textContent = 'Ordnance, B.L. 6-in. 26-cwt. Howitzer Mk I';
-    document.querySelector('#title .t2').textContent = `on Carriage, Travelling, Mk I · No. ${hp.no} Howitzer, Siege Battery, Royal Garrison Artillery`;
-    $('pick-note').textContent = `${hp.id} · 6-inch howitzer`;
+    document.title = hui().doc(hp.no);
+    document.querySelector('#title .t1').textContent = hui().t1;
+    document.querySelector('#title .t2').textContent = hui().t2(hp.no);
+    $('pick-note').textContent = hui().pick(hp.id);
     refreshLabels();
     syncPanel();
     const root = hp.gun.root; root.updateMatrixWorld(true);
     if (rel) flyTo(root.localToWorld(rel.pos), root.localToWorld(rel.tgt), 1.6);
     else if (fly) flyTo(...heavyView('overview'), 1.8);
-    caption(`You are now with No. ${hp.no} howitzer, the siege battery`, 2.4);
+    caption(`You are now with No. ${hp.no} ${hp.TY.piece}, the ${hp.TY.unit.toLowerCase()}`, 2.4);
     const url = new URL(location.href); url.searchParams.set('gun', hp.id); history.replaceState(null, '', url);
   }
   // the arm: R.F.A. (the field brigade) or R.G.A. (the heavy batteries)
@@ -2078,7 +2155,7 @@ async function main() {
   }
   const syncArm = () => {
     document.querySelectorAll('[data-arm]').forEach((b) => { const on = (b.dataset.arm === 'rga') === !!HV; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-    if ($('gp-label')) $('gp-label').textContent = HV ? 'The siege battery, R.G.A.' : 'The sixteen guns';
+    if ($('gp-label')) $('gp-label').textContent = HV ? 'The heavy artillery, R.G.A.' : 'The sixteen guns';
   };
   // leave the siege battery for a field gun
   function leaveHeavy() {
@@ -2092,13 +2169,13 @@ async function main() {
   }
   // any gun by its id: A1–D4, or S1–S4 (the siege battery)
   function selectAny(id, opts) {
-    if (heavies && /^S[1-4]$/.test(id)) return selectHeavy(heavies.byId(id), opts);
+    if (heavies && /^[SH][1-4]$/.test(id) && heavies.byId(id)) return selectHeavy(heavies.byId(id), opts);
     return selectPiece(id, opts);
   }
   // fire the siege battery, or your howitzer: each fires when it is loaded and laid; resolves when every
   // howitzer ordered has fired and is loaded again (for Keep firing)
   async function heavyFire() {
-    if (hbat.rangeYds > hbat.maxYds) { caption(`Out of range: the ${hbat.target.name.toLowerCase()} is beyond the 6-in howitzer's reach`, 3); return; }
+    if (hbat.rangeYds > hbat.maxYds) { caption(`Out of range: the ${hbat.target.name.toLowerCase()} is beyond ${hui().reach}'s reach`, 3); return; }
     const list = state.scope === 'gun' ? [HV] : hbat.pieces;
     const before = list.map((p) => p.drill.round);
     for (let i = 0; i < list.length; i++) {
@@ -2538,8 +2615,9 @@ async function main() {
         },
         setRange(yds) { live(); heavies.layRange(hbat, yds); syncPanel(); },
         setCharge(ci) { live(); hbat.chargeFixed = ci; heavies.lay(hbat, hbat.target); syncPanel(); },
-        rangeMax: () => heavies.bal.rangeMax(hbat.charge ?? 3, 'he'),
+        rangeMax: () => hbat.B.rangeMax(hbat.charge ?? hbat.TY.full, hbat.ammo === 'shrapnel' ? 'shrapnel' : 'he'),
         aos: () => hbat.aos || 0,
+        setAmmo(k) { live(); hbat.ammo = k; heavies.lay(hbat, hbat.target); arc.key = ''; syncPanel(); },
         // a switch on the saddle's traverse, the handwheel turned (about 1° a second, ASSUMED)
         setDefl(deg) {
           live();
@@ -2787,7 +2865,7 @@ async function main() {
     if (kind === 'mission') { startMission(); STEPS = fireMissionSteps({ BATTERIES, how: P.type === 'how45' }); }
     else if (kind === 'ammo') STEPS = ammunitionSteps(P.type);
     else if (kind === 'night') STEPS = nightSteps();
-    else STEPS = HV ? heavySteps6({ fireWithCam: fireWithCamHeavy }) : LAY_STEPS;
+    else STEPS = HV ? (HV.type === 'gun60' ? heavySteps60 : heavySteps6)({ fireWithCam: fireWithCamHeavy }) : LAY_STEPS;
     tut.open = true;
     document.body.classList.add('touring');
     $('tutorial').hidden = false;
@@ -2834,6 +2912,7 @@ async function main() {
     showStart(false);
     const k = b.dataset.start;
     if (k === 'heavy') { selectAny('S1', { fly: false }); openTutorial('lay'); }
+    else if (k === 'heavy60') { selectAny('H1', { fly: false }); openTutorial('lay'); }
     else if ((k === 'mission' || k === 'ammo' || k === 'night') && HV) { selectPiece(P.id, { fly: false }); openTutorial(k); }
     else if (k === 'lay' || k === 'mission' || k === 'ammo' || k === 'night') openTutorial(k);
     else if (k === 'barrage') {
@@ -2943,7 +3022,7 @@ async function main() {
       setCamMode('op');
     }
     else if (k === '[' || k === ']') {
-      const ids = HV ? heavies.pieces.map((q2) => q2.id) : brigade.pieces.map((q2) => q2.id), i = ids.indexOf(HV ? HV.id : P.id);
+      const ids = HV ? heavies.pieces.map((q2) => q2.id) : brigade.pieces.map((q2) => q2.id), i = ids.indexOf(HV ? HV.id : P.id);   // (all the heavy pieces, battery after battery)
       selectAny(ids[(i + (k === ']' ? 1 : ids.length - 1)) % ids.length]);
     }
     else if (k === ',' || k === '.') { state.tod = (state.tod + (k === '.' ? 0.25 : -0.25) + 24) % 24; applySky(); }

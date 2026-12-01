@@ -63,6 +63,9 @@ const plain = {
   // No. 1 (the right-hand howitzer); interval in yards; lay: the target the battery is laid on
   heavies: {
     siege6: { id: 'siege6', name: 'Siege battery, R.G.A.', sub: '4 × 6-in 26-cwt howitzers · corps heavy artillery', x: -300, z: 1000, interval: 30, lay: 'battery' },
+    // a heavy battery of four 60-pounders, 25 yds apart (Field Artillery Training, 1914); where it stood is
+    // not recorded: to the right of the siege battery and a little further back (ASSUMED)
+    heavy60: { id: 'heavy60', type: 'gun60', name: 'Heavy battery, R.G.A.', sub: '4 × B.L. 60-pr guns · corps heavy artillery', x: 420, z: 1250, interval: 25, lay: 'battery' },
   },
   commTrenchesG: [-2300, -1500, -620, 140, 860, 1700, 2450],
   commTrenchesB: [-1900, -1000, -300, 520, 1300, 2100],
@@ -117,6 +120,9 @@ const downs = {
   // of 1917 on); the battery stands behind the crest, as on the farmland (docs/heavy-artillery-notes.md)
   heavies: {
     siege6: { id: 'siege6', name: 'Siege battery, R.G.A.', sub: '4 × 6-in 26-cwt howitzers · corps heavy artillery', x: -300, z: 1000, interval: 30, lay: 'battery' },
+    // a heavy battery of four 60-pounders, 25 yds apart (Field Artillery Training, 1914); where it stood is
+    // not recorded: to the right of the siege battery and a little further back (ASSUMED)
+    heavy60: { id: 'heavy60', type: 'gun60', name: 'Heavy battery, R.G.A.', sub: '4 × B.L. 60-pr guns · corps heavy artillery', x: 420, z: 1250, interval: 25, lay: 'battery' },
   },
   op: { x: 40, note: 'Field glasses ×6, from the observation post on the crest' },   // z found on the crest
   seed: 1917,
@@ -196,6 +202,9 @@ const hills = {
   // ASSUMED, not yet confirmed from an order of battle (docs/heavy-artillery-notes.md)
   heavies: {
     siege6: { id: 'siege6', name: 'Siege battery, R.G.A.', sub: '4 × 6-in 26-cwt howitzers · corps heavy artillery', x: -300, z: 1000, interval: 30, lay: 'battery' },
+    // a heavy battery of four 60-pounders, 25 yds apart (Field Artillery Training, 1914); where it stood is
+    // not recorded: to the right of the siege battery and a little further back (ASSUMED)
+    heavy60: { id: 'heavy60', type: 'gun60', name: 'Heavy battery, R.G.A.', sub: '4 × B.L. 60-pr guns · corps heavy artillery', x: 420, z: 1250, interval: 25, lay: 'battery' },
   },
   // an open front (front.js): Ottoman redoubts on low rises, a mile and more apart, and British outposts
   // every 650 yds or so along the lower slopes (the forward observer is in the one at x = 160)

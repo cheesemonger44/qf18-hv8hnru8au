@@ -281,6 +281,22 @@ export class Audio {
     const v = this.#place(pos, { ref: 6, wet: 0.55 });
     if (!v) return;
     const { input: o, t, d } = v, how = type === 'how45', six = type === 'how6';
+    if (type === 'gun60') {
+      // the 60-pounder: a long gun at 2,080 ft/s with 9½ lb of cordite, so a harder, sharper crack than the
+      // 18-pr's and a heavier boom; the long recoil and the springs running it out again (sound design)
+      this.#crack(o, t, 2.6, 0.0035);
+      this.#nz(o, t, { dur: 0.26, type: 'highpass', f0: 1000, f1: 280, peak: 1.4, attack: 0.0006 });
+      this.#nz(o, t, { buf: this.brown, dur: 1.9, type: 'lowpass', f0: 1200, f1: 45, peak: 1.9, attack: 0.002 });
+      this.#tone(o, t, { f0: 58, f1: 22, dur: 1.1, peak: 1.6 });
+      if (d < 120) {
+        const s = (x) => t + this.#s(x);
+        this.#nz(o, s(0.015), { dur: 0.18, type: 'bandpass', f0: 900, f1: 500, q: 1.1, peak: 0.18 });                 // the gun back along the cradle
+        this.#clank(o, s(0.14), { freqs: [95, 200, 410], q: 4, peak: 0.3, ring: 0.07, thud: 0.55, thudF: 140 });     // the buffer takes it up
+        this.#nz(o, s(0.3), { buf: this.brown, dur: 1.3, type: 'bandpass', f0: 420, f1: 260, q: 1.6, peak: 0.07 });   // the springs
+        this.#clank(o, s(1.7), { freqs: [130, 280, 560], q: 5, peak: 0.3, ring: 0.05, thud: 0.5, thudF: 170 });      // run out
+      }
+      return;
+    }
     if (six) {
       // the 6-in howitzer: a deeper, heavier report than the 4.5-in's, longer in its rumble (sound design,
       // not a measurement)
@@ -656,6 +672,7 @@ export class Audio {
     const { input: o, t, d } = v;
     const P = {
       he6: { crack: 2.8, w: 0.006, boomF: 600, boomEnd: 35, boomDur: 3.0, boom: 2.3, sub: [34, 14, 2.0, 1.8] },
+      he60: { crack: 2.6, w: 0.005, boomF: 680, boomEnd: 40, boomDur: 2.6, boom: 2.1, sub: [38, 16, 1.7, 1.6] },
       he45: { crack: 2.4, w: 0.0045, boomF: 750, boomEnd: 45, boomDur: 2.3, boom: 1.9, sub: [42, 18, 1.5, 1.4] },
       he18: { crack: 1.9, w: 0.0032, boomF: 1100, boomEnd: 60, boomDur: 1.6, boom: 1.4, sub: [52, 24, 1.0, 1.0] },
       shrapnel: { crack: 1.7, w: 0.0022, boomF: 2200, boomEnd: 160, boomDur: 0.8, boom: 0.8, sub: null },
@@ -672,7 +689,7 @@ export class Audio {
       this.#tone(o, t, { f0: 140, f1: 60, dur: 0.22, peak: 0.55 });
       if (d < 300) this.#nz(o, s(0.05), { dur: 1.4, type: 'bandpass', f0: 2600, f1: 1400, q: 0.8, peak: 0.05, attack: 0.08 });
     }
-    if ((kind === 'he6' || kind === 'he45' || kind === 'he18' || kind === 'graze') && d < 260) {
+    if ((kind === 'he6' || kind === 'he60' || kind === 'he45' || kind === 'he18' || kind === 'graze') && d < 260) {
       // earth and stones coming down
       const n = kind === 'he45' ? 34 : 20;
       for (let i = 0; i < n; i++) this.#nz(o, s(0.5 + Math.pow(Math.random(), 0.7) * 2.2), { buf: this.brown, dur: 0.03 + Math.random() * 0.06, type: 'lowpass', f0: 300 + Math.random() * 500, peak: 0.05 + Math.random() * 0.08 });

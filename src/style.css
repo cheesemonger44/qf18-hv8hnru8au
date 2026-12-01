@@ -181,6 +181,8 @@ button.fire.busy { filter: saturate(0.4) brightness(0.8); }
 .gunmap .bty[data-bty="C"] { grid-area: c; } .gunmap .bty[data-bty="D"] { grid-area: d; padding-left: 26%; }
 /* the siege battery, well behind the brigade, on maps that have one */
 .gunmap.with-siege { grid-template-areas: "b a c" "d d ." "s s ."; }
+.gunmap.with-siege.with-heavy60 { grid-template-areas: "b a c" "d d ." "s s ." "h h ."; }
+.gunmap .bty[data-bty="H"] { grid-area: h; padding-left: 14%; }
 .gunmap .bty[data-bty="S"] { grid-area: s; padding-left: 14%; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(239,230,207,0.14); }
 .gunmap .bty.siege .g4 button { border-width: 2px; }
 /* with a siege howitzer as your gun, the field guns' own controls are put away, and its own shown */
@@ -188,6 +190,8 @@ body:not(.heavy-mode) [data-heavy] { display: none !important; }
 body.heavy-mode [data-field] { display: none !important; }
 body.heavy-mode .gunmap .bty:not(.siege), body:not(.heavy-mode) .gunmap .bty.siege { display: none !important; }
 body.heavy-mode .gunmap.with-siege { grid-template-areas: "s s s"; }
+body.heavy-mode .gunmap.with-siege.with-heavy60 { grid-template-areas: "s s s" "h h h"; }
+body.heavy-mode .gunmap .bty[data-bty="H"] { padding-left: 0; }
 body.heavy-mode .gunmap .bty[data-bty="S"] { padding-left: 0; margin-top: 0; padding-top: 0; border-top: 0; }
 /* the arm: R.F.A. (the field brigade) or R.G.A. (the heavy batteries) */
 #dock .arm { display: flex; gap: 0; margin-right: 4px; padding-right: 4px; border-right: 1px solid rgba(239,230,207,0.14); }

@@ -504,11 +504,14 @@ export function buildGun60(m) {
   const rocking = new THREE.Group(); sightPivot.add(rocking);
   mesh(cylX(2.6 * IN, 1.2 * IN, 28), m.paint, rocking, [-1.0 * IN, 0, 0]);                                                    // the elevation drum
   mesh(cylX(2.65 * IN, 0.7 * IN, 28), m.brass, rocking, [-1.9 * IN, 0, 0]);
-  mesh(new THREE.BoxGeometry(1.8 * IN, 1.4 * IN, 14 * IN), m.paint, rocking, [0, 3.0 * IN, 1.0 * IN]);                       // the bar
-  mesh(new THREE.BoxGeometry(1.6 * IN, 0.8 * IN, 2.4 * IN), m.brass, rocking, [0, 4.1 * IN, 5.5 * IN]);                      // its level
-  mesh(new THREE.BoxGeometry(1.4 * IN, 3.2 * IN, 2.0 * IN), m.paint, rocking, [0, 5.0 * IN, 0]);                             // the No. 3 carrier
+  // (the bar runs back from the drum; Plate VII has the telescope's eyepiece about 12 in behind the drum,
+  // which the layer reaches from the rear sighting step (C). The No. 7 dial sight on its No. 3 carrier is
+  // placed at the bar's rear end likewise: ASSUMED, as no plate of the 1916 fit has been found.)
+  mesh(new THREE.BoxGeometry(1.8 * IN, 1.4 * IN, 16 * IN), m.paint, rocking, [0, 3.0 * IN, 3.0 * IN]);                       // the bar
+  mesh(new THREE.BoxGeometry(1.6 * IN, 0.8 * IN, 2.4 * IN), m.brass, rocking, [0, 4.1 * IN, 1.5 * IN]);                      // its level
+  mesh(new THREE.BoxGeometry(1.4 * IN, 3.2 * IN, 2.0 * IN), m.paint, rocking, [0, 5.0 * IN, 8.5 * IN]);                      // the No. 3 carrier
   const dial = buildDialSight(m);
-  dial.position.set(0, 6.4 * IN, 0);
+  dial.position.set(0, 6.4 * IN, 8.5 * IN);
   rocking.add(dial);
   // leather case for the dial sight, on the carriage body
   mesh(new THREE.BoxGeometry(3 * IN, 6 * IN, 7 * IN), m.leather, travIn, [-(BW + 1.6) * IN, 47 * IN, 4 * IN]);
@@ -529,13 +532,14 @@ export function buildGun60(m) {
     lock: anchor(carrier, SX, 0, FZ + 3.6),
     lever: (() => { const o = new THREE.Object3D(); o.position.copy(LV).addScaledVector(LD, -1.7 * IN); lever.add(o); return o; })(),
     sightEye: (() => { const o = new THREE.Object3D(); o.position.copy(dial.position).add(new THREE.Vector3(0, 0.086, 0.1)); rocking.add(o); return o; })(),
-    clino: anchor(rocking, 0, 4.1, 5.5),
+    clino: anchor(rocking, 0, 4.1, 1.5),
     elevWheel: gun.elevWheel, travWheel: gun.travWheel,
     footboard: anchor(body, CX + 6, 0, 38),
     // (for the part labels)
     barrel: anchor(recoil, 0, by + 6, zM + 50), springs: anchor(elev, -SPR.x - 4.5, SPR.y, zc(-45)), buffer: anchor(elev, 0, BUF.y + 3, zc(-30)),
     cradle: anchor(elev, -12.6, by, zc(-8)), carriage: anchor(travIn, -BW - 0.6, 46, 6), saddle: anchor(body, CX - TW - 2, sTop(10) + 2, 10),
-    dial7: anchor(rocking, 0, 12, 0), osc: anchor(rocking, -1.4, 0, 0),
+    dial7: anchor(rocking, 0, 12, 8.5), osc: anchor(rocking, -1.4, 0, 0),
+    step: anchor(body, CX - TW - 4.5, 12.75, 59),
     trail: anchor(body, CX - TW - 1, 18, 70), spade: anchor(body, CX - 12, 0, 116), eye: anchor(body, CX, 8, H60.eyeZ),
     wheel: anchor(body, CX - half - 4, A, 0), brake: anchor(body, CX + half - 2, 13, -25),
   };

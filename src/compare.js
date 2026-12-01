@@ -197,7 +197,7 @@ const GUNS = [
       g.setElev(deg);
     },
     elevMax: 21.5,
-    mapYdsBehind: null,
+    mapYdsBehind: 1375,   // the heavy battery, about 1,375 yds behind A Battery (its siting ASSUMED: src/maps.js)
     // the range tables: full charge (2,080 ft/s) and reduced (1,550 ft/s), 2-c.r.h. shell, at the carriage's
     // 21° 30′; the 8-c.r.h. shell of 1917 reached about 12,280 yds
     ranges: { max: 10850, charges: [{ n: 'reduced', yds: 8520 }, { n: 'full', yds: 10850 }], alt: '12,280 yds with the 8-c.r.h. shell of 1917' },
@@ -375,7 +375,7 @@ function buildChart() {
   if (assumed.length) note += ` Hatched: worked out from assumed velocities, since no range table of the time has been found (${assumed.map((g) => esc(g.name)).join(', ')}).`;
   for (const g of GUNS) if (g.ranges.alt) note += ` ${esc(g.name)}: ${esc(g.ranges.alt)}.`;
   if (onMap) note += ' The dot marks where each battery stands.';
-  else note += ' D Battery stands about 440 yds behind A, the siege battery about 1,100 yds: see “As placed on the map”.';
+  else note += ' D Battery stands about 440 yds behind A, the siege battery about 1,100 yds and the heavy battery about 1,375: see “As placed on the map”.';
   note += '</p>';
   $('chart').innerHTML = s + note;
 }

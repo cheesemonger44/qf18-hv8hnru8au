@@ -423,3 +423,67 @@ Thumbnails in `photos/`. Colour (paint) of the gun: **NOT FOUND**; photographs s
 - **Palestine**: batteries and carriage marks at Third Gaza NOT FOUND; sand wheels' design NOT FOUND (H03857 only).
 - **Range table 40/W.O./3272** (the 1916 2-c.r.h. full-charge table) not found; the 1918 reprint (6040) used.
 - The 8-c.r.h. right-hand-page values (remaining velocity, descent) are read with a possible one-row offset.
+
+## How the 60-pounder was modelled (src/heavy/gun60.js, drill60.js, crew60.js, tutorial60.js; src/heavies.js)
+
+**The model** follows H60-1909 Plates I, III and VII, read on a 6-in grid from the axle, and the dimension table.
+- Gun profile from Plate I as tabulated above; bore 5 in, 24 grooves, 1 turn in 30 calibres; chamber 21.9 in.
+  **ASSUMED:** breech screw 5½ in long (not given); guide ribs 1.6 × 1.2 in (section not given).
+- Bore axis 52.4 in above the ground (table); trunnions 0.6 in above the bore, 10 in ahead of the axle (Plate III);
+  muzzle 122.5 in ahead of the axle and breech face 45.5 in behind it, run out.
+- Recoil cylinders from Plate III elevation and plan: spring cases 8½ in across, 7.1 in either side of the bore's
+  vertical plane, their axes 9.55 in above the bore; the buffer 5 in across between and above them; the group
+  from 59.5 in ahead of the axle back to the rear collar at 26–31 in behind it. The crosshead on the breech ring
+  carries the three rods, which draw out of the cylinders as the gun recoils (55 in, constant). The springs are
+  drawn as two helices in each case (inner and outer banks, 1921 p. 16), seen in the cutaway.
+- The gun stands 2.2 in left of the carriage's centre (Plate III plan: 1.5–2.9 in), the carriage body pivoted
+  there; track 62 in (the table; the plan's 58.4 in is unresolved).
+- Trail from Plate III: 38.7 in high at the front, falling about 15° to the ground 96 in behind the axle, a sole
+  to the spade (116.4 in, 9.7 in deep) and the eye at 133.5 in. Open over its middle back to the rear top plate
+  at 100 in. **Checked:** at 21° 30′ and full recoil the breech passes 3 in above the trail's bottom plate and
+  clears the rear transom; this needs the gun rest taken off, as the 1921 handbook says it must be to fire.
+  **ASSUMED:** spade width 24 in; the chequered footboard 30–50 in behind the axle (plan).
+- Wheels: the No. 12 wheel of the 1921 handbook, the same pattern as the 6-in howitzer's (that model reused).
+- Sights: the oscillating sight on the left of the cradle's rear collar (Plate VII, its line 6 ft 0.5 in), the
+  No. 7 dial sight on its carrier at the bar's rear end. **ASSUMED:** where on the bar the 1916 carrier held the
+  dial sight (no plate of the 1916 fit found). The front dial-sight socket is drawn empty. Fore and tangent
+  sights on the right.
+- Breech: single-motion, carrier hinged on the right. **ASSUMED:** the carrier's swing, 105° (not given); the
+  lever's shape and the friction tube for 1916–17 (see above).
+- Handwheels: traversing 12.7 in across on the saddle's left rear (Plate III); elevating on a longitudinal
+  spindle at the left rear of the carriage body, 9 in across (**ASSUMED**: seen edge-on).
+
+**Ballistics.** The range tables (RT60-AWM) are matched by a drag law, not by the plain square law the field guns
+use: the G1 drag curve with Mach number, half as much again above Mach 1 (fitted), and a constant for each charge
+so that 21° 30′ gives 10,850 yds (full) and 8,520 yds (reduced). Against the tables (elevation, time of flight):
+
+| Range | Full, table | Full, model | Reduced, table | Reduced, model |
+|---|---|---|---|---|
+| 2,000 | 1° 36′, 3.4 s | 1° 32′, 3.4 s | 2° 52′, 4.5 s | 2° 52′, 4.6 s |
+| 4,000 | 4° 04′, 8.0 s | 3° 59′, 7.9 s | 6° 59′, 10.2 s | 7° 07′, 10.3 s |
+| 6,000 | 7° 45′, 13.9 s | 7° 35′, 13.6 s | 12° 20′, 17.0 s | 12° 32′, 17.0 s |
+| 8,000 | 12° 36′, 20.7 s | 12° 20′, 20.2 s | 19° 19′, 25.1 s | 19° 22′, 24.8 s |
+| 10,000 | 18° 34′, 28.5 s | 18° 23′, 27.8 s | — | — |
+
+- Scatter from the full-charge table's 50% zones at 5,000 yds (39.3 yds in range, 4.4 in line): about 0.058° in
+  elevation and 0.038° in line, one standard deviation.
+- Shrapnel: the time fuze set from the table, fuzed by the same rule as the 18-pr's (burst short of and above the
+  target); about one round in ten grazes first. ~990 bullets (Mk I).
+- **ASSUMED:** the lyddite shell's burst and crater, scaled from the 4.5-in's by the cube root of the 1917 H.E.
+  filling (6 lb 2 oz; the lyddite filling not found); run-out 1.6 s (not found); the spade bedding in over the
+  first rounds, as the 6-in's drill describes (not described for the 60-pr). The 8-c.r.h. shell of 1917 is not
+  modelled.
+
+**The drill** (GD60-1915; drill60.js, crew60.js): the order of the work is the drill's; the times (about 18½ s a
+round) are **ASSUMED** (no rate of fire found). No. 4 brings the gun down to load if it is laid high: the drill
+says "a convenient position for loading"; **ASSUMED** 5° when laid above 8°. The shell stands at the left rear and
+comes up "on the left of the trail"; the cartridges at the right rear (**ASSUMED**). The layer stands on the rear
+sighting step (C) to the sight. The rammer's length (8 ft) and the friction-tube lanyard's form are **ASSUMED**.
+
+**On the maps.** A heavy battery of four 60-pounders, 25 yds apart (FAT-1914), stands to the right of the siege
+battery and a little further back, about 1,375 yds behind A Battery, on all three maps. **ASSUMED:** where it
+stood (no rule found), and four guns (six from mid-1916 rests on a secondary source). The position as the
+Dainville photographs of May 1916 show it: wattle hurdles round the flanks, a screen of branches on poles
+overhead, planks under the wheels and logs under the trail; in Palestine, in the open (AWM J06536). The aiming
+posts 25 and 50 yds out in front, 10° left (the angle **ASSUMED**). The siting in Palestine is **ASSUMED** as for
+the 6-in: seven 60-pr batteries served there by 1918 (W-60, citing *Statistics of the Military Effort*).

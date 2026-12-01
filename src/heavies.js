@@ -24,6 +24,9 @@ import { ballisticsFor } from './ballistics.js';
 import { AIR } from './air.js';
 import { buildHow6, buildShell6, H6, recoilLength } from './heavy/how6.js';
 import { Drill6 } from './heavy/drill6.js';
+import { buildGun60, buildShell60, H60, RECOIL60 } from './heavy/gun60.js';
+import { Drill60 } from './heavy/drill60.js';
+import { STACK60, BOX60 } from './heavy/crew60.js';
 
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
 // The 6-in H.E. burst and crater against the 4.5-in's (4.3 lb of amatol: a crater about 3 m across and
@@ -35,10 +38,9 @@ const PLANK = 0.06;   // the platform's planks, under the wheels
 // (most of the shock going into the ground at high ones), and the spade beds itself in over the first
 // rounds, the carriage sliding back a little each time: the drill has No. 3 take the dial sight off "for
 // the first two rounds or until the spade is properly embedded". (The amounts are ASSUMED.)
-const SPADE_LOCAL = { y: -0.34, z: 3.35 };
 function placeRoot(p) {
   const r = p.gun.root, a = p.jumpA || 0, sl = p.slide || 0, yaw = r.rotation.y;
-  const Py = SPADE_LOCAL.y, Pz = SPADE_LOCAL.z;
+  const Py = p.TY.spade.y, Pz = p.TY.spade.z;
   const oy = Py - (Py * Math.cos(a) - Pz * Math.sin(a)), oz = Pz - (Py * Math.sin(a) + Pz * Math.cos(a)) + sl;
   r.rotation.x = a;
   r.position.set(p.base.x + Math.sin(yaw) * oz, p.base.y + oy, p.base.z + Math.cos(yaw) * oz);
@@ -74,6 +76,72 @@ export const HOW6_SPEC = {
 };
 const FULL = 3;
 
+// The 60-pounder's ballistics (docs/research-60pdr.md, the range tables of 1916–18, AWM2023.9.12): the full
+// charge, 9 lb 7 oz of cordite, 2,080 ft/s; the reduced charge, 4 lb 15 oz 6 dr, 1,550 ft/s; the 60-lb
+// 2-c.r.h. shell of 1916. At 2,080 ft/s the shell starts well above the speed of sound, where its drag is
+// far higher than the plain square law the field guns use would give, so its drag follows the standard
+// G1 curve with Mach number, half as much again above Mach 1 (fitted), and a constant for each charge set
+// so that the range at the carriage's 21° 30′ is the tables': 10,850 yds full, 8,520 yds reduced. Against
+// the tables, every row from 2,000 to 10,000 yds (full) and 2,000 to 8,000 (reduced) comes within 15′ of
+// elevation and about a second of time of flight. The 8-c.r.h. shell of 1917 (12,280 yds) is not modelled.
+const G1 = [[0, 0.2629], [0.5, 0.2034], [0.6, 0.2034], [0.7, 0.2165], [0.8, 0.2546], [0.85, 0.284], [0.9, 0.3385], [0.95, 0.404], [1.0, 0.4805], [1.05, 0.542], [1.1, 0.5933], [1.2, 0.6318], [1.3, 0.644], [1.4, 0.6465], [1.5, 0.6427], [1.6, 0.638], [1.8, 0.623], [2.0, 0.604], [2.2, 0.583]];
+const g1 = (M) => { if (M <= 0) return G1[0][1]; for (let i = 1; i < G1.length; i++) if (M <= G1[i][0]) { const [a, ca] = G1[i - 1], [b, cb] = G1[i]; return ca + (cb - ca) * (M - a) / (b - a); } return G1[G1.length - 1][1]; };
+export const law60 = (v) => { const M = v / 340.3; return g1(M) * (1 + 0.5 * Math.min(1, Math.max(0, (M - 0.9) / 0.3))) / 0.2034; };
+const H60m = H60.boreY * 0.0254;
+const fitK = (mv, yds, elev, law) => {
+  const reach = (k) => {
+    const a = elev * Math.PI / 180, dt = 0.01;
+    let vy = mv * Math.sin(a), vz = mv * Math.cos(a), y = H60m, z = 0;
+    while (y > 0) { const v = Math.hypot(vy, vz), kk = k * law(v); vy += (-kk * v * vy - 9.81) * dt; vz += (-kk * v * vz) * dt; y += vy * dt; z += vz * dt; }
+    return z;
+  };
+  let lo = 0, hi = 0.0005;
+  for (let i = 0; i < 36; i++) { const mid = (lo + hi) / 2; if (reach(mid) > yds / 1.0936) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+};
+const MV60 = [1550 * 0.3048, 2080 * 0.3048];
+export const GUN60_SPEC = {
+  charges: [
+    { name: 'Reduced', mv: MV60[0], k: fitK(MV60[0], 8520, 21.5, law60) },
+    { name: 'Full', mv: MV60[1], k: fitK(MV60[1], 10850, 21.5, law60) },
+  ],
+  law: law60,
+  muzzleH: H60m, calibH: H60m, elevMax: H60.elevMax, tableStep: 0.05,
+};
+
+// The kinds of heavy piece: what differs between them, for the battery, the firing and the position.
+export const TYPES = {
+  how6: {
+    id: 'how6', prefix: 'S', unit: 'Siege battery', short: 'Siege battery', piece: 'howitzer', pieces: 'howitzers',
+    build: buildHow6, shell: buildShell6, spec: HOW6_SPEC, full: FULL, Drill: Drill6, natures: ['he', 'gas'],
+    recoil: (deg) => recoilLength(deg), runup: (deg) => 1.8 - 0.6 * Math.min(1, deg / 45), shortFirst: [0.85, 0.93], lift: 0.2,
+    scatter: { elev: 0.02, line: 0.05 },          // (the 4.5-in's figures: ASSUMED, no 6-in 50% zones found)
+    burst: BURST6, crater: CRATER6, report: 'how6', bang: 'he6', blast: 1.6, balls: 0,
+    label: (k) => `${k === 'gas' ? 'Gas shell' : 'H.E.'}, 100-lb`,
+    spade: { y: -0.34, z: 3.35 }, spadeZin: H6.spadeZ, wheelX: [-1.06, 1.06],
+    posts: { ang: 75, d: [12, 24] },
+    elevMax: 45, depMax: 0,
+  },
+  gun60: {
+    id: 'gun60', prefix: 'H', unit: 'Heavy battery', short: 'Heavy battery', piece: 'gun', pieces: 'guns',
+    build: buildGun60, shell: buildShell60, spec: GUN60_SPEC, full: 1, Drill: Drill60, natures: ['he', 'shrapnel'],
+    // the recoil is constant at every elevation (about 55 in); the run-out time is not given: 1.6 s ASSUMED
+    recoil: () => RECOIL60, runup: () => 1.6, shortFirst: [1, 1], lift: 0.25,
+    // the full-charge table's 50% zones at 5,000 yds, 39.3 yds in range and 4.4 in line: in angle about
+    // 0.058° and 0.038° (one standard deviation)
+    scatter: { elev: 0.058, line: 0.038 },
+    // 60-lb lyddite: its filling is not given; the 1917 H.E. shell's 6 lb 2 oz is used, the burst and crater
+    // scaled from the 4.5-in's (4.3 lb) by the cube root (ASSUMED, as for the 6-in)
+    burst: 1.6, crater: { r: 1.7, d: 1.1 }, report: 'gun60', bang: 'he60', blast: 1.45, balls: 990,
+    label: (k) => `${k === 'shrapnel' ? 'Shrapnel' : 'Common lyddite'}, 60-lb`,
+    spade: { y: -0.246, z: 2.957 }, spadeZin: H60.spadeZ, wheelX: [-0.73, 0.84],
+    // "Aiming posts about 50 yds in front, in line with the rocking-bar sight" (drill, 1915, p. 7); the
+    // angle off the line of fire is not given: 10° left, ASSUMED
+    posts: { ang: 10, d: [23, 46] },
+    elevMax: H60.elevMax, depMax: H60.depMax,
+  },
+};
+
 export function heavySites() {
   const Q = MAP.heavies;
   if (!Q) return [];
@@ -94,14 +162,16 @@ export function buildHeavies(scene, m, targets) {
     const cx = bat.x - 1.5 * bat.interval * YD;
     const dx = t.x - cx, dz = t.z - bat.z, rangeYds = Math.hypot(dx, dz) * 1.0936;
     const yaw = Math.atan2(-dx, -dz);
-    const B = ballisticsFor(HOW6_SPEC);
-    const qe = B.yardsToQE(rangeYds, FULL, 'he');
+    const TY = TYPES[bat.type || 'how6'];
+    const B = ballisticsFor(TY.spec);
+    const qe = B.yardsToQE(rangeYds, TY.full, 'he');
     const pieces = [];
+    bat.TY = TY; bat.B = B; bat.ammo = bat.ammo || 'he';
     for (let n = 1; n <= 4; n++) {
       // numbered from the right, as the field batteries are; the line of guns square to the line of fire
       const off = -(n - 1) * bat.interval * YD;
       const x = bat.x + Math.cos(yaw) * off, z = bat.z - Math.sin(yaw) * off;
-      const gun = buildHow6(m);
+      const gun = TY.build(m);
       bakeGun(gun, gun.keep);
       // (on its platform: the wheels stand on the planks, 2½ in thick, not in them)
       gun.root.rotation.order = 'YXZ';
@@ -110,11 +180,11 @@ export function buildHeavies(scene, m, targets) {
       gun.setElev(qe);
       gun.setTrav((rand() - 0.5) * 0.6);
       scene.add(gun.root);
-      pieces.push({ gun, x, z, yaw, no: n, id: `S${n}`, heavy: true, base: gun.root.position.clone() });
+      pieces.push({ gun, x, z, yaw, no: n, id: `${TY.prefix}${n}`, heavy: true, type: TY.id, TY, base: gun.root.position.clone() });
     }
-    out.shellRack = buildPosition(scene, m, pieces, rand).userData.shellRack;
-    // the four drawn as instances of a spare build, each following its own howitzer's moving parts
-    const template = buildHow6(m);
+    bat.shellRack = buildPosition(scene, m, pieces, rand, TY).userData.shellRack;
+    // the four drawn as instances of a spare build, each following its own piece's moving parts
+    const template = TY.build(m);
     bakeGun(template, template.keep);
     template.root.updateMatrixWorld(true);
     scene.updateMatrixWorld(true);
@@ -126,32 +196,31 @@ export function buildHeavies(scene, m, targets) {
     out.pieces.push(...pieces);
   }
   // ---- laying and firing (main.js gives out.ctx: shells, fx, audio, craters, sched, ease, hooks) ----
-  const B = ballisticsFor(HOW6_SPEC);
-  out.bal = B;
   out.ctx = null;
   // Lay a battery on a target: the line from the battery's centre, every howitzer parallel to it (their
   // trails shifted round by handspikes for a big switch, the saddle's 4° of traverse for the rest), and
   // the elevation for the range from the range table. Takes a few seconds unless `now`.
   out.lay = (bat, target, now = false) => {
-    const c = bat.centre, dx = target.x - c.x, dz = target.z - c.z;
+    const c = bat.centre, dx = target.x - c.x, dz = target.z - c.z, B = bat.B, TY = bat.TY;
+    const nat = bat.ammo === 'shrapnel' ? 'shrapnel' : 'he';   // (shrapnel is laid by its own table: fuzed to burst short of and above the target)
     bat.target = target;
     bat.rangeYds = Math.hypot(dx, dz) * 1.0936;
     // the charge: the smallest that reaches with a little in hand, unless one has been ordered
     const fixed = bat.chargeFixed;
-    bat.charge = fixed !== undefined && fixed !== null && B.rangeMax(fixed, 'he') >= bat.rangeYds ? fixed : B.chargeFor(bat.rangeYds, 'he');
+    bat.charge = fixed !== undefined && fixed !== null && B.rangeMax(fixed, nat) >= bat.rangeYds ? fixed : B.chargeFor(bat.rangeYds, nat);
     const ci = bat.charge;
-    bat.maxYds = B.rangeMax(FULL, 'he');
+    bat.maxYds = B.rangeMax(TY.full, nat);
     // from the range table; then, with "corrections of the moment" on, allowing for the reported wind and
     // the air's temperature and barometer, as the field guns do (src/piece.js, aim)
-    const yaw0 = Math.atan2(-dx, -dz), qeTab = B.yardsToQE(bat.rangeYds, ci, 'he');
+    const yaw0 = Math.atan2(-dx, -dz), qeTab = B.yardsToQE(bat.rangeYds, ci, nat);
     bat.line0 = yaw0;   // (the line to the target, before any correction)
     // the angle of sight: the target above or below the battery (the downs, the Judaean hills). The angle
     // to the target was added to the elevation for the range, with a "complementary" angle for the
     // trajectory's not being rigid at a howitzer's steep elevations: here the two together, solved so
     // the descending branch passes through the target's height.
     const D = Math.hypot(dx, dz), dh = (target.y ?? H(target.x, target.z)) - H(c.x, c.z);
-    bat.aos = Math.abs(dh) < 2 ? 0 : sightAngle(dh, D, ci, qeTab);
-    const qe0 = THREE.MathUtils.clamp(qeTab + bat.aos, 0, 45);
+    bat.aos = Math.abs(dh) < 2 ? 0 : sightAngle(TY.spec, dh, D, ci, qeTab);
+    const qe0 = THREE.MathUtils.clamp(qeTab + bat.aos, -TY.depMax, TY.elevMax);
     let qe = qe0, yaw = yaw0;
     const cond = out.ctx && out.ctx.cond;
     if (cond && cond.correct) {
@@ -163,10 +232,12 @@ export function buildHeavies(scene, m, targets) {
         yaw += ang(T) - ang(A);
         if (Math.abs(slope) > 1e-3) qe += (R(T) - R(A)) / slope;
       }
-      qe = THREE.MathUtils.clamp(qe, 0, 45);
+      qe = THREE.MathUtils.clamp(qe, -TY.depMax, TY.elevMax);
     }
     bat.qe = qe; bat.qe0 = qe0;
-    bat.tof = B.trajectory(bat.qe, ci).tof;
+    // the time of flight; for shrapnel, the fuze's time to the burst (set for the range, without the angle of sight)
+    bat.fuzeT = nat === 'shrapnel' ? B.trajectory(qeTab, ci).burstT : null;
+    bat.tof = bat.fuzeT ?? B.trajectory(bat.qe, ci).tof;
     for (const p of bat.pieces) {
       const y0 = p.gun.root.rotation.y, q0 = p.gun.qeDeg;
       let dy = yaw - y0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -180,14 +251,14 @@ export function buildHeavies(scene, m, targets) {
   };
   // the angle of sight, rigid and complementary together: the elevation for which the shell, coming
   // down, passes the target's height dh at distance D, less the elevation for the range on the level
-  const sightAngle = (dh, D, ci, qeTab) => {
-    const { mv, k } = HOW6_SPEC.charges[ci], rigid = Math.atan2(dh, D) * 180 / Math.PI;
+  const sightAngle = (spec, dh, D, ci, qeTab) => {
+    const { mv, k } = spec.charges[ci], rigid = Math.atan2(dh, D) * 180 / Math.PI;
     const heightAt = (eDeg) => {
       const e = eDeg * Math.PI / 180, dt = 0.01;
-      let vy = mv * Math.sin(e), vz = mv * Math.cos(e), y = HOW6_SPEC.muzzleH, z = 0, py = y, pz = 0, t = 0;
+      let vy = mv * Math.sin(e), vz = mv * Math.cos(e), y = spec.muzzleH, z = 0, py = y, pz = 0, t = 0;
       while (z < D && t < 150) {
-        const v = Math.hypot(vy, vz);
-        vy += (-k * v * vy - 9.81) * dt; vz += (-k * v * vz) * dt;
+        const v = Math.hypot(vy, vz), kk = spec.law ? k * spec.law(v) : k;
+        vy += (-kk * v * vy - 9.81) * dt; vz += (-kk * v * vz) * dt;
         py = y; pz = z; y += vy * dt; z += vz * dt; t += dt;
         if (vy < 0 && y < dh - 400) break;
       }
@@ -201,52 +272,57 @@ export function buildHeavies(scene, m, targets) {
     }
     return Number.isFinite(e) ? e - qeTab : rigid;
   };
-  const pools = { he: [], gas: [] };
-  const projectile = (kind) => pools[kind].pop() || (() => { const g = new THREE.Group(); const sh = buildShell6(m, kind); g.add(sh); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g; })();
+  const pools = {};
+  const projectile = (TY, kind) => { const key = TY.id + kind, pool = pools[key] || (pools[key] = []); return pool.pop() || (() => { const g = new THREE.Group(); const sh = TY.shell(m, kind); g.add(sh); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.userData.pool = pool; return g; })(); };
   // Fire one howitzer: the shell leaves along the bore, with a little scatter, flies through the air of the
   // day and the wind, and bursts on impact; the howitzer recoils and the recuperator runs it back up.
   out.fireOne = (p) => {
     const { shells, fx, audio, craters, sched, ease, hooks = {} } = out.ctx;
-    const g = p.gun;
+    const g = p.gun, TY = p.TY, bat = p.bat;
     g.root.updateMatrixWorld(true);
     const pos = g.muzzle.getWorldPosition(new THREE.Vector3());
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(g.recoil.getWorldQuaternion(new THREE.Quaternion()));
     const D2R = Math.PI / 180, across = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
-    // (scatter: the same order as the 4.5-in's, ASSUMED: no 6-in figures found yet)
-    dir.applyAxisAngle(across, gauss() * 0.02 * D2R).applyAxisAngle(new THREE.Vector3(0, 1, 0), gauss() * 0.05 * D2R).normalize();
-    const kind = (p.drill && p.drill.loadedKind) || (p.bat.ammo === 'gas' ? 'gas' : 'he');
-    const proj = projectile(kind);
+    dir.applyAxisAngle(across, gauss() * TY.scatter.elev * D2R).applyAxisAngle(new THREE.Vector3(0, 1, 0), gauss() * TY.scatter.line * D2R).normalize();
+    const kind = (p.drill && p.drill.loadedKind) || bat.ammo || 'he';
+    const ci = (p.drill && p.drill.loadedCharge != null) ? p.drill.loadedCharge : bat.charge ?? TY.full;
+    const ch = TY.spec.charges[ci];
+    // shrapnel: the time fuze set for the range by the table (a small scatter in the burst; about one round
+    // in ten grazes first and bursts on the ground, as the field guns' do)
+    const graze = kind === 'shrapnel' && Math.random() < 0.1;
+    const burstTime = kind !== 'shrapnel' || graze ? Infinity : Math.max(0.05, (bat.fuzeT ?? bat.tof) + (Math.random() + Math.random() + Math.random() - 1.5) * 0.06);
+    const proj = projectile(TY, kind);
     const s = shells.launch(proj, pos.clone().addScaledVector(dir, 0.5), dir, {
-      speed: out.chargeOf(p.bat).mv * (1 + gauss() * 0.0035) * AIR.mvF, k: K6 * AIR.rho,
-      onImpact: (pt) => {
-        // H.E.: 11 lb of high explosive; the chemical shell's small burster (6 oz 14 dr, handbook p. 61) only
-        // breaks it open and throws out its filling (its crater ASSUMED, as the 4.5-in's)
+      burstTime, speed: ch.mv * (1 + gauss() * 0.0035) * AIR.mvF, k: ch.k * AIR.rho, law: TY.spec.law || null,
+      onBurst: (pt, v) => { s.balls = fx.airburst(pt, v, TY.balls || 375); audio.burst(pt, 'shrapnel'); hooks.onBurst && hooks.onBurst(pt, s); },
+      onImpact: (pt, v) => {
+        // H.E.: its burst and crater (see TYPES); the chemical shell's small burster only breaks it open
+        // and throws out its filling (its crater ASSUMED, as the 4.5-in's); shrapnel on graze, a scrape
         if (kind === 'gas') { fx.gasBurst(pt); if (craters) craters.add(pt, { r: 0.6, d: 0.2 }); audio.burst(pt, 'gas'); }
-        else { fx.groundBurst(pt, BURST6); if (craters) craters.add(pt, CRATER6); audio.burst(pt, 'he6'); }
+        else if (kind === 'shrapnel') { s.balls = fx.grazeBurst(pt, v, TY.balls || 300); if (craters) craters.add(pt, { r: 0.5, d: 0.15 }); audio.burst(pt, 'graze'); }
+        else { fx.groundBurst(pt, TY.burst); if (craters) craters.add(pt, TY.crater); audio.burst(pt, TY.bang); }
         hooks.onBurst && hooks.onBurst(pt, s);
       },
-      onDone: () => pools[kind].push(proj),
+      onDone: () => proj.userData.pool.push(proj),
     });
-    s.from = pos.clone(); s.nature = kind; s.heavy = true; s.tofEst = p.bat.tof;
-    s.kindLabel = `${kind === 'gas' ? 'Gas shell' : 'H.E.'}, 100-lb · siege battery No. ${p.no}`;
+    s.from = pos.clone(); s.nature = kind; s.heavy = true; s.tofEst = bat.tof; s.graze = graze;
+    s.kindLabel = `${TY.label(kind)} · ${TY.short.toLowerCase()} No. ${p.no}`;
     hooks.onShell && hooks.onShell(s, p);
-    fx.muzzleBlast(pos, dir, 1.6);
-    audio.gun(pos, 'how6');
+    fx.muzzleBlast(pos, dir, TY.blast);
+    audio.gun(pos, TY.report);
     hooks.onFire && hooks.onFire(pos, p);
-    // recoil, about 52 in level and less as the elevation rises; the recuperator returns it in about two
-    // seconds (ASSUMED: the handbook gives no time)
     return (async () => {
       // the carriage rocks back on its spade and settles; the spade beds in over the first rounds
       // (the rocking is a token: no source describes the wheels lifting; the bedding-in of the spade is the
-      // drill's, and the handbook notes that the first round or two recoil short while the gun settles)
-      const n = p.drill ? p.drill.round : 9, lift = 0.2 * Math.PI / 180 * Math.cos(g.qeDeg * Math.PI / 180) ** 2;
-      const short = n <= 1 ? 0.85 : n === 2 ? 0.93 : 1;
+      // 6-in drill's, and its handbook notes that the first round or two recoil short while the gun settles;
+      // for the 60-pr the same bedding-in is ASSUMED, the short first recoils not)
+      const n = p.drill ? p.drill.round : 9, lift = TY.lift * Math.PI / 180 * Math.cos(g.qeDeg * Math.PI / 180) ** 2;
+      const short = n <= 1 ? TY.shortFirst[0] : n === 2 ? TY.shortFirst[1] : 1;
       const bed = n <= 1 ? 0.05 : n === 2 ? 0.025 : 0.003, slide0 = p.slide || 0;
       sched.tween(0.12, (k) => { p.jumpA = lift * k; p.slide = slide0 + bed * 0.7 * k; placeRoot(p); out.moved(p); }, ease.outQuad)
         .then(() => sched.tween(0.45, (k) => { p.jumpA = lift * (1 - k); p.slide = slide0 + bed * (0.7 + 0.3 * k); placeRoot(p); out.moved(p); }, ease.inOut));
-      // run-up: no period source times it; about 1.8 s level and 1.2 s at 45° (ASSUMED, from the US
-      // "Theory and Design of Recoil Systems", 1921, design run-out velocities; see the research notes)
-      const runup = 1.8 - 0.6 * Math.min(1, g.qeDeg / 45);
+      // run-up: no period source times either; see TYPES
+      const runup = TY.runup(g.qeDeg);
       await sched.tween(0.09, (k) => { g.setRecoil(k * short); out.moved(p); }, ease.outQuad);
       await sched.wait(0.15);
       await sched.tween(runup, (k) => { g.setRecoil(short * (1 - k)); out.moved(p); }, ease.inOut);
@@ -279,16 +355,16 @@ export function buildHeavies(scene, m, targets) {
   // each frame (after world matrices are up to date): copy moved howitzers into their instances
   out.byId = (id) => out.pieces.find((p) => p.id === id);
   // the charge a battery is firing (with its drag, fitted by ballistics.js)
-  out.chargeOf = (bat) => HOW6_SPEC.charges[bat.charge ?? FULL];
+  out.chargeOf = (bat) => bat.TY.spec.charges[bat.charge ?? bat.TY.full];
   out.update = (dt, cam) => {
     if (out.ctx) for (const p of out.pieces) p.drill.update(dt);
-    if (out.shellRack) out.shellRack.flush();
+    for (const b of out.batteries) if (b.shellRack) b.shellRack.flush();
     for (const b of out.batteries) b.instancer.update(cam);
   };
   out.moved = (piece) => { for (const b of out.batteries) { const k = b.pieces.indexOf(piece); if (k >= 0) b.instancer.dirty[k] = true; } };
   // each howitzer's drill: the service of the piece, round by round, with or without the men drawn
   for (const p of out.pieces) {
-    p.drill = new Drill6(p, m, scene, out); p.drill.qeTarget = p.gun.qeDeg;
+    p.drill = new p.TY.Drill(p, m, scene, out); p.drill.qeTarget = p.gun.qeDeg;
     // the sounds of the work at the breech (src/audio.js)
     p.drill.sfx = (kind) => { const a = out.ctx && out.ctx.audio; if (a && a.heavy) a.heavy(kind, p.gun.anchors.breech.getWorldPosition(new THREE.Vector3())); };
   }
@@ -303,8 +379,8 @@ export function buildHeavies(scene, m, targets) {
   for (const p of out.pieces) {
     p.gun.root.updateMatrixWorld(true);
     p.gun.anchors.sightEye.getWorldPosition(eye);
-    const h = p.gun.root.rotation.y + 75 * Math.PI / 180;
-    const pair = [12, 24].map((d) => { const x = eye.x - Math.sin(h) * d, z = eye.z - Math.cos(h) * d; return new THREE.Vector3(x, H(x, z), z); });
+    const h = p.gun.root.rotation.y + p.TY.posts.ang * Math.PI / 180;
+    const pair = p.TY.posts.d.map((d) => { const x = eye.x - Math.sin(h) * d, z = eye.z - Math.cos(h) * d; return new THREE.Vector3(x, H(x, z), z); });
     posts.set(p.id, { near: pair[0], far: pair[1] });
     for (const q of pair) for (let k = 0; k < 6; k++) {
       const seg = new THREE.CylinderGeometry(0.025, 0.025, 0.305, 6).toNonIndexed().translate(q.x, q.y + 0.15 + k * 0.305, q.z);
@@ -326,7 +402,7 @@ export function buildHeavies(scene, m, targets) {
 // The position, as on the Somme in 1916: no deep pit; a low sandbag wall round the front and the side
 // open to the enemy, planks and baulks of timber underfoot, the trail's end dug in, shells stood up on
 // their bases and cartridges in their boxes behind the trail, and a dug-out between the howitzers.
-function buildPosition(scene, m, pieces, rand) {
+function buildPosition(scene, m, pieces, rand, TY) {
   const lit = (map, color, extra = {}) => new THREE.MeshStandardMaterial({ map, color, roughness: 1, metalness: 0, vertexColors: true, ...extra });
   const off = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
   const sand = sandbagTexture(51), spoil = spoilTexture(52, true);
@@ -343,17 +419,20 @@ function buildPosition(scene, m, pieces, rand) {
     g.setAttribute('color', new THREE.BufferAttribute(a, 3));
     plainG.push(g);
   };
-  // shells: 100-lb H.E., stood on their bases (instanced)
-  const shellParts = bakeObject(buildShell6(m));
+  // shells stood on their bases (instanced)
+  const shellParts = bakeObject(TY.shell(m));
   const shells = new Rack(scene, shellParts, pieces.length * 24);
   let nShell = 0;
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
   for (const p of pieces) {
     const { x, z, yaw } = p, gy = H(x, z);
-    p.stackPoint = () => { const c0 = Math.cos(yaw), s0 = Math.sin(yaw); return new THREE.Vector3(x + c0 * 2.0 + s0 * 2.18, gy, z - s0 * 2.0 + c0 * 2.18); };
+    const six = TY.id === 'how6';
+    const SP = six ? { u: 2.0, w: 2.18 } : { u: STACK60.x, w: STACK60.z };
+    p.stackPoint = () => { const c0 = Math.cos(yaw), s0 = Math.sin(yaw); return new THREE.Vector3(x + c0 * SP.u + s0 * SP.w, gy, z - s0 * SP.u + c0 * SP.w); };
     const c = Math.cos(yaw), s = Math.sin(yaw);
     // local (u right, w back) → world
     const W = (u, w) => [x + c * u + s * w, z - s * u + c * w];
+    if (!six) { position60(p, W, gy, yaw); continue; }
     // the sandbag wall: round the front from the right flank to the left, about 2½ ft high, lower at
     // the ends, open behind for the trail, the ammunition and the detachment
     const path = [];
@@ -417,6 +496,81 @@ function buildPosition(scene, m, pieces, rand) {
       const [px, pz] = W(-13.7, 2.0);
       dugout(px, pz, 3.0, 2.4, 1.3, -yaw);
     }
+  }
+  // The 60-pounder's position, as photographs of 1916–17 show (research-60pdr.md, "Period photographs"):
+  // at Dainville in May 1916 (IWM Q 563, Q 564) the emplacement walled with wattle hurdles and screened
+  // overhead with branches on poles, logs and planks under the wheels and the trail; in Palestine, batteries
+  // firing in the open desert (AWM J06536). The hurdles' size and the screen's form are ASSUMED from the
+  // photographs. The shell stands at the left rear, so that it comes up "on the left of the trail" (drill),
+  // and the cartridges at the right rear (ASSUMED).
+  function position60(p, W, gy, yaw) {
+    const WATTLE = col(0.15, 0.11, 0.065), STAKE = col(0.12, 0.09, 0.06), LEAF = col(0.11, 0.15, 0.06);
+    // planks under each wheel, logs under the trail
+    for (let i = 0; i < 7; i++) for (const ux of TY.wheelX) {
+      const [px, pz] = W(ux + (rand() - 0.5) * 0.04, -0.85 + i * 0.27);
+      boxAt(0.5, 0.06, 0.24, px, gy + 0.03, pz, PLANK.clone().multiplyScalar(0.8 + rand() * 0.35), -yaw + Math.PI / 2 + (rand() - 0.5) * 0.04);
+    }
+    for (const u of [-0.25, 0.37]) {
+      const [px, pz] = W(u, 2.55);
+      const g = new THREE.CylinderGeometry(0.11, 0.12, 1.6, 8).rotateX(Math.PI / 2);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationY(-yaw)).translate(px, gy + 0.1, pz);
+      const nn = g.toNonIndexed(); const a = new Float32Array(nn.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) a.set([BAULK.r, BAULK.g, BAULK.b], i);
+      nn.setAttribute('color', new THREE.BufferAttribute(a, 3)); plainG.push(nn);
+    }
+    // the spade's pit and the earth thrown up behind it
+    {
+      const [px, pz] = W(0.056, TY.spadeZin * 0.0254 + 0.3);
+      const mound = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.8, 0.2, 0.5).translate(px, gy, pz);
+      mound.clearGroups(); mound.addGroup(0, mound.index.count, 1); uvBox(mound, gy);
+      geos.push(mound);
+    }
+    if (!MAP.dry) {
+      // wattle hurdles round the flanks and the front corners, about 4 ft high, on stakes
+      const hurdle = (u0, w0, u1, w1, hgt) => {
+        const [x0, z0] = W(u0, w0), [x1, z1] = W(u1, w1), len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);
+        boxAt(0.07, hgt, len, (x0 + x1) / 2, gy + hgt / 2, (z0 + z1) / 2, WATTLE.clone().multiplyScalar(0.85 + rand() * 0.3), ry);
+        for (let k = 0; k <= Math.round(len / 0.45); k++) { const t = k / Math.round(len / 0.45); boxAt(0.05, hgt + 0.15, 0.05, x0 + (x1 - x0) * t, gy + (hgt + 0.15) / 2, z0 + (z1 - z0) * t, STAKE, ry); }
+        for (let k = 1; k < 6; k++) boxAt(0.09, 0.025, len, (x0 + x1) / 2, gy + hgt * k / 6, (z0 + z1) / 2, STAKE.clone().multiplyScalar(0.8), ry);   // the weave
+      };
+      hurdle(-2.9, -1.6, -2.9, 2.0, 1.25); hurdle(3.0, -1.6, 3.0, 2.0, 1.25);
+      hurdle(-2.9, -1.6, -1.6, -2.6, 1.0); hurdle(3.0, -1.6, 1.7, -2.6, 1.0);
+      // the screen overhead: four poles, a frame and branches laid on it round the edges, high enough
+      // for the muzzle at full elevation (about 3½ m)
+      const top = 3.6;
+      for (const [u, w] of [[-2.7, -2.2], [2.8, -2.2], [-2.7, 1.8], [2.8, 1.8]]) { const [px, pz] = W(u, w); boxAt(0.1, top, 0.1, px, gy + top / 2, pz, STAKE); }
+      for (const [u0, w0, u1, w1] of [[-2.7, -2.2, 2.8, -2.2], [-2.7, 1.8, 2.8, 1.8], [-2.7, -2.2, -2.7, 1.8], [2.8, -2.2, 2.8, 1.8]]) {
+        const [x0, z0] = W(u0, w0), [x1, z1] = W(u1, w1);
+        boxAt(0.08, 0.08, Math.hypot(x1 - x0, z1 - z0), (x0 + x1) / 2, gy + top, (z0 + z1) / 2, STAKE, Math.atan2(x1 - x0, z1 - z0));
+      }
+      for (let k = 0; k < 26; k++) {
+        const edge = k % 4, t = rand(), [u, w] = edge === 0 ? [-2.7 + 5.5 * t, -2.2] : edge === 1 ? [-2.7 + 5.5 * t, 1.8] : edge === 2 ? [-2.7, -2.2 + 4 * t] : [2.8, -2.2 + 4 * t];
+        const [px, pz] = W(u + (rand() - 0.5) * 0.8, w + (rand() - 0.5) * 0.8);
+        boxAt(0.9 + rand() * 0.8, 0.12, 0.35 + rand() * 0.3, px, gy + top + 0.08, pz, LEAF.clone().multiplyScalar(0.7 + rand() * 0.5), rand() * 6.28);
+      }
+    }
+    // the shell, stood on its bases at the left rear; a dozen and a half
+    for (let i = 0; i < 18; i++) {
+      const row = Math.floor(i / 6), k = i % 6;
+      const [px, pz] = W(STACK60.x - 0.35 + k * 0.14 + (row % 2) * 0.07, STACK60.z - 0.15 + row * 0.15);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28).multiply(up);
+      M.compose(new THREE.Vector3(px, gy + 0.005, pz), q, new THREE.Vector3(1, 1, 1));
+      const slot = nShell++;
+      shells.set(slot, M);
+      (p.stack = p.stack || []).push({ slot, m: M.clone(), pos: new THREE.Vector3(px, gy, pz) });
+    }
+    p.stackLeft = p.stack.length;
+    p.takeShell = () => {
+      if (p.stackLeft <= 4) { for (const st of p.stack) shells.set(st.slot, st.m); p.stackLeft = p.stack.length; }
+      const st = p.stack[--p.stackLeft];
+      shells.set(st.slot, null); shells.dirty = true;
+      return st.pos.clone();
+    };
+    // the cartridges in their cases at the right rear ("Case, powder, metal-lined", 1909: drawn plain)
+    for (let k = 0; k < 4; k++) {
+      const [px, pz] = W(BOX60.x + (k % 2) * 0.55, BOX60.z + Math.floor(k / 2) * 0.45);
+      boxAt(0.5, 0.3, 0.38, px, gy + 0.15, pz, CRATE.clone().multiplyScalar(0.85 + rand() * 0.25), -yaw + (rand() - 0.5) * 0.2);
+    }
+    if (!MAP.dry && p.no < 4) { const [px, pz] = W(-11.4, 2.4); dugout(px, pz, 3.0, 2.4, 1.3, -yaw); }
   }
   function dugout(x, z, w, d, hgt, ry) {
     const g = H(x, z);

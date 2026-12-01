@@ -40,6 +40,7 @@
       <button data-start="ammo"><b>The ammunition</b><small>The shells cut in half; the fuze and its timing; the howitzer's charges, increment by increment.</small><span>Guided · 4–5 steps</span></button>
       <button data-start="night"><b>At night: the SOS</b><small>Guns laid on their SOS lines in the dark, by lamps on the aiming posts; the infantry's rocket goes up, and the batteries answer.</small><span>Guided · 5 steps</span></button>
       <button data-start="heavy" data-siege hidden><b>The siege howitzer</b><small>A 6-inch howitzer of the Royal Garrison Artillery: its ten men, how it is laid, loaded and fired.</small><span>Tutorial · 9 steps</span></button>
+      <button data-start="heavy60" data-heavy60 hidden><b>The 60-pounder</b><small>A heavy battery's gun: its ten men, how it is laid, loaded and fired, shrapnel and lyddite.</small><span>Tutorial · 9 steps</span></button>
       <button data-start="barrage"><b>The creeping barrage</b><small>Three batteries of 18-pounders lay a curtain of shrapnel and lift it forward, a hundred yards at a time, ahead of the infantry.</small><span>Watch it run</span></button>
     </div>
     <div class="start-foot">
@@ -67,7 +68,7 @@
           <label for="sel-heavy-target">Target</label>
           <select id="sel-heavy-target"><option value="">None: by range and line</option></select>
         </div>
-        <p class="hint">The siege battery is laid from its centre, its four howitzers parallel. The corps' heavy artillery was not under the brigade's orders; here you direct it as the corps would.</p>
+        <p class="hint" id="hv-hint">The siege battery is laid from its centre, its four howitzers parallel. The corps' heavy artillery was not under the brigade's orders; here you direct it as the corps would.</p>
         <div class="line-note" id="hv-note"></div>
         <div class="seg with-gas" role="radiogroup" aria-label="Ammunition"><button data-hammo="he" title="100-lb H.E. shell, with the No. 101 percussion fuze (1916)">H.E., 100 lb</button><button disabled title="A 100-lb shrapnel shell for the 6-in howitzer existed (905 bullets), but nothing found shows the 26-cwt firing it in 1916">Shrapnel</button><button data-hammo="gas" title="Chemical shell Mk VIII, 100 lb, a small burster; which filling was fired in 1916 is not known">Gas</button></div>
         <div class="seg charges" role="radiogroup" aria-label="Charge" title="The 1916 cartridge was made up in four portions: charge 1 is the first portion alone, charge 4 the whole. Laid on a target, the battery takes the smallest charge that reaches, unless you choose one"><span class="seg-label">Charge</span><button data-hcharge="0" role="radio">1</button><button data-hcharge="1" role="radio">2</button><button data-hcharge="2" role="radio">3</button><button data-hcharge="3" role="radio">4</button><button data-hcharge="auto" role="radio" title="The smallest charge that reaches">Auto</button></div>
@@ -196,8 +197,9 @@
         <div class="bty" data-bty="C"><span class="bl">C</span><div class="g4"><button data-pick="C4" title="No. 4 gun, C Battery">4</button><button data-pick="C3" title="No. 3 gun, C Battery">3</button><button data-pick="C2" title="No. 2 gun, C Battery">2</button><button data-pick="C1" title="No. 1 gun, C Battery">1</button></div></div>
         <div class="bty how" data-bty="D"><span class="bl">D</span><div class="g4"><button data-pick="D4" title="No. 4 gun, D Battery">4</button><button data-pick="D3" title="No. 3 gun, D Battery">3</button><button data-pick="D2" title="No. 2 gun, D Battery">2</button><button data-pick="D1" title="No. 1 gun, D Battery">1</button></div></div>
         <div class="bty siege" data-bty="S" data-siege hidden><span class="bl" title="Siege battery, Royal Garrison Artillery: 6-in 26-cwt howitzers, about 1,100 yds behind">S</span><div class="g4"><button data-pick="S4" title="No. 4 howitzer, siege battery">4</button><button data-pick="S3" title="No. 3 howitzer, siege battery">3</button><button data-pick="S2" title="No. 2 howitzer, siege battery">2</button><button data-pick="S1" title="No. 1 howitzer, siege battery">1</button></div></div>
+        <div class="bty siege" data-bty="H" data-heavy60 hidden><span class="bl" title="Heavy battery, Royal Garrison Artillery: 60-pounder guns, behind the brigade">H</span><div class="g4"><button data-pick="H4" title="No. 4 gun, heavy battery">4</button><button data-pick="H3" title="No. 3 gun, heavy battery">3</button><button data-pick="H2" title="No. 2 gun, heavy battery">2</button><button data-pick="H1" title="No. 1 gun, heavy battery">1</button></div></div>
     </div>
-        <div class="gp-foot">As they stand, facing the enemy · guns numbered from the right · D Battery are howitzers<span data-siege hidden> · S, well behind, the siege battery of the R.G.A.</span> · or click a gun in the scene, or <kbd>[</kbd> <kbd>]</kbd></div>
+        <div class="gp-foot">As they stand, facing the enemy · guns numbered from the right · D Battery are howitzers<span data-siege hidden> · S, well behind, the siege battery of the R.G.A.</span><span data-heavy60 hidden> · H, the heavy battery (60-pounders)</span> · or click a gun in the scene, or <kbd>[</kbd> <kbd>]</kbd></div>
       </section>
       <section>
         <button id="btn-tutorial" class="wide primary">How the gun is laid — tutorial</button>

@@ -30,12 +30,12 @@ export const aimingPostsStep = (o = {}) => ({
   title: 'Aiming posts',
   body: "<p>The gun can't see its target. It is laid for line on two posts, through its dial sight.</p>",
   run: async (d) => {
-    const { near = 25, far = 50, ang = 30, note = '' } = o;
+    const { near = 25, far = 50, ang = 30, note = '', where = 'Not straight in front, where they would be in the gun’s blast and smoke. Anywhere the layer can see them will do, because the head of the dial sight turns right round.' } = o;
     d.plan(true);
     await d.say(`Two <b>aiming posts</b>, red and white, are planted out from the gun: one about ${near} yards off, the other about ${far}, in line with its dial sight.${note ? ' ' + note : ''}`);
     d.labels(['sight']);
     await d.cam('posts');
-    await d.say('Not straight in front, where they would be in the gun’s blast and smoke. Anywhere the layer can see them will do, because the head of the dial sight turns right round.');
+    await d.say(where);
     await d.say('Through the dial sight, turned onto them: the near post hides the far one. The posts are his fixed mark.');
     d.eye('posts');
     await d.say(`The dial reads the angle the sight’s head is turned through: here about <b>${ang}° left</b> of the line the gun points along. The plan, top right, shows it from above.`);
@@ -45,7 +45,7 @@ export const aimingPostsStep = (o = {}) => ({
 
 // Laying for line by the posts: an order to switch, the dial turned, the posts off the cross-hair, the gun
 // traversed until they are back on it
-export const layingForLineStep = (deg = 2.5) => {
+export const layingForLineStep = (deg = 2.5, turner = 'He turns his') => {
   const n = deg === 2.5 ? '2½' : String(deg);
   return {
     title: 'Laying for line',
@@ -56,7 +56,7 @@ export const layingForLineStep = (deg = 2.5) => {
       await d.say(`The order comes: <b>Right ${n}°</b>. The layer turns his dial by ${n}° the other way…`);
       await d.wait(0.6); await d.dial(deg, 1.6);
       await d.say('…and the posts swing off his cross-hair. The gun hasn’t moved yet.');
-      await d.say('He turns his <b>traversing handwheel</b>, swinging the gun to the right. On the ground: the battery’s <b>zero line</b> and the gun’s <b>line of fire</b>.');
+      await d.say(`${turner} <b>traversing handwheel</b>, swinging the gun to the right. On the ground: the battery’s <b>zero line</b> and the gun’s <b>line of fire</b>.`);
       d.labels(['travWheel']); d.show('line');
       await d.cam('rearhigh'); d.setDefl(deg); await d.laid();
       await d.say(`Through the sight again: the posts are back on the cross-hair. The gun now points ${n}° further right, and the posts never moved.`);

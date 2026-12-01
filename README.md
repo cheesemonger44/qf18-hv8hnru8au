@@ -401,7 +401,7 @@ The figures are approximate, and each crater varies a little in size and shape. 
 
 ## The heavy artillery (in progress)
 
-Behind the brigade, on the summer farmland, stands a **siege battery of the Royal Garrison Artillery: four 6-inch 26-cwt howitzers** of the corps heavy artillery. The brigade can't order them: the heavies worked to the corps' fire plan, on trenches, strong points, the enemy's batteries, roads and railways, while the field guns cut the wire and fired the barrage. Click *Siege battery, R.G.A.* on the map to go there.
+Behind the brigade, on every map, stand two batteries of the corps heavy artillery, Royal Garrison Artillery: a **siege battery of four 6-inch 26-cwt howitzers** and a **heavy battery of four 60-pounder guns**. The R.F.A./R.G.A. switch on the dock moves between the field brigade and the heavies, and *Compare* in the dock puts all the guns side by side at true scale. The brigade can't order them: the heavies worked to the corps' fire plan, on trenches, strong points, the enemy's batteries, roads and railways, while the field guns cut the wire and fired the barrage. Click *Siege battery, R.G.A.* on the map to go there.
 
 - **How many.** On 1 July 1916 the British had 427 heavy guns and howitzers on 25,000 yds of front, about one to every 58½ yds (Official History). On our 750 yds that is about 13. In the proportions of the day that makes a battery each of 60-pounders and 6-inch howitzers and a section each of 8-inch and 9.2-inch howitzers: twelve pieces. The 6-inch howitzers are the first in place; the others follow.
 - **The howitzer** is built from the War Office handbook of the B.L. 6-inch 26-cwt Mk I howitzer on its Mk I travelling carriage (1919), from its dimension tables, descriptions and scale drawings:
@@ -415,11 +415,12 @@ Behind the brigade, on the summer farmland, stands a **siege battery of the Roya
 - **Where.** No rule for siting siege batteries has been found. They stand about 1,100 yds behind A Battery, in front of a wood, laid on the hostile battery at 5,600 yds, well within their 9,500-yd reach.
 - **Any of the four howitzers can be your gun.** Choose it in the gun map (the **S** row, behind the brigade), click it in the scene or the siege battery's name on the map, use `[` `]`, or open the page with `?gun=S1`. The page turns to it:
   - **The title.**
-  - **Orders:** its target (it reaches the railhead at about 8,300 yds, which the field guns can't), the range, Q.E. and time of flight, rounds fired, and battery fire at 10, 20 or 30 seconds. With *Corrections of the moment* on, the howitzers are laid for the day's wind and air, like the field guns. H.E. only, with the full charge, for now.
+  - **Orders:** its target (it reaches the railhead at about 8,300 yds, which the field guns can't), the range, Q.E. (with the angle of sight on the hilly maps) and time of flight, rounds fired, the charge (1 to 4, or the smallest that reaches), H.E. or gas, and battery fire at 10, 20 or 30 seconds. With *Corrections of the moment* on, the howitzers are laid for the day's wind and air, like the field guns. Waiting for orders, the howitzer stands laid at its elevation, unloaded with the breech open; on the order it is dropped to 7½° to load.
   - **The fire bar:** *Gun* fires your howitzer, *Battery* the siege battery. Each howitzer fires when its detachment has it loaded and laid. *Keep firing* goes on round after round, and *Follow the shell* rides with the next one.
   - **Views:** overview, breech, side, muzzle and sights round the howitzer, the siege battery from behind, and its target.
   - **Part labels:** with the handbook's names.
-  - **Field-gun-only controls are put away:** the brigade fire order, the laying sliders, the look-through views, the tutorials and the cutaway.
+  - **Its own tutorial** (*How the gun is laid*, or *The siege howitzer* in Start here): the detachment, the two layers, aiming posts and the dial sight, laying for line and elevation, and the loading, held at each stage.
+  - **The cutaway, the bore view and the breech by hand**, as for the field guns.
 - Every figure, its source, and what is assumed: [docs/heavy-artillery-notes.md](docs/heavy-artillery-notes.md).
 
 - **The detachments**: ten men at each howitzer, working the drill of the General Staff's *Gun Drill for the 6-inch B.L. 26-cwt Howitzer* (1920):
@@ -433,7 +434,17 @@ Behind the brigade, on the summer farmland, stands a **siege battery of the Roya
   - A round takes about 25 seconds. The drill book gives the order of the work, not its times, so the times are a reconstruction.
   - *Who's who* labels them, and their words are shown and spoken as the field detachments' are.
 
-Not yet done: the lower charges, the 60-pounders, the 8-inch and 9.2-inch howitzers, and the other maps.
+### The 60-pounders
+
+The heavy battery's **B.L. 60-pounder Mk I on its Mk I carriage** is built from the War Office handbooks of 1909 (its dimensioned plates of the gun and carriage, read at 1/24) and 1921, worked to the *Section Gun Drill* of 1915, and fired by the range tables of 1916–18. Every figure, its source and what is assumed: [docs/research-60pdr.md](docs/research-60pdr.md).
+- **The gun:** 168 in long, a 5-in bore of 32 calibres, a 60-lb shell. Over the barrel, its recoil system: a hydraulic buffer between two spring cases, three cylinders in the cradle's collars, the rods drawing out as it recoils about 55 in at every elevation. A box trail, open over its middle for the breech at full elevation (21° 30′), a footboard inside, a fixed spade; the oscillating sight and No. 7 dial sight on the left; no shield.
+- **Ballistics:** full charge 2,080 ft/s and reduced 1,550 ft/s, to 10,850 and 8,520 yds. A drag law that changes with the shell's speed (it starts well above the speed of sound) matches the range tables to within a quarter of a degree.
+- **Shrapnel and lyddite**, the shrapnel's time fuze set by the table to burst short of the target and above it.
+- **The detachment:** ten men; No. 4 brings the gun down to load, loads and rams from the footboard, and turns the handwheels as No. 3 directs from the rear sighting step; No. 1 uncaps the fuze; No. 2 works the breech and fires by lanyard. About 18½ seconds a round (the times are a reconstruction).
+- **The position** as photographs of 1916 show: wattle hurdles and a screen of branches on poles, planks and logs underfoot; in the open in Palestine.
+- **Its own tutorial** (*The 60-pounder* in Start here).
+
+Not yet done: the 8-inch and 9.2-inch howitzers.
 
 ## What is simplified, and why
 

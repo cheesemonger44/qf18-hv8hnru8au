@@ -308,19 +308,20 @@ const NEG_Z = new THREE.Vector3(0, 0, -1);
 export class Shells {
   // wind: the wind at the heights shells fly (m/s, world), shared with whoever sets it
   constructor(scene, k) { this.scene = scene; this.k = k; this.list = []; this.wind = new THREE.Vector3(); }
-  launch(mesh, pos, dir, { burstTime = Infinity, onBurst, onImpact, onDone, speed = MV, k = this.k }) {
+  launch(mesh, pos, dir, { burstTime = Infinity, onBurst, onImpact, onDone, speed = MV, k = this.k, law = null }) {
     mesh.position.copy(pos);
     this.scene.add(mesh);
-    const s = { mesh, pos: pos.clone(), vel: dir.clone().multiplyScalar(speed), t: 0, k, burstTime, onBurst, onImpact, onDone, done: false };
+    // (law(v): the drag's change with speed, where it is not the plain square law: the 60-pounder)
+    const s = { mesh, pos: pos.clone(), vel: dir.clone().multiplyScalar(speed), t: 0, k, law, burstTime, onBurst, onImpact, onDone, done: false };
     this.list.push(s);
     return s;
   }
   // Where and when a shell in flight will burst (or strike), flying a copy of it through the present wind.
   predict(s) {
-    const p = s.pos.clone(), v = s.vel.clone(), w = this.wind, k = s.k, h = 0.005;
+    const p = s.pos.clone(), v = s.vel.clone(), w = this.wind, k0 = s.k, h = 0.005;
     let t = s.t;
     while (t < s.burstTime && p.y > H(p.x, p.z) && t < 120) {
-      const rx = v.x - w.x, rz = v.z - w.z, sp = Math.hypot(rx, v.y, rz);
+      const rx = v.x - w.x, rz = v.z - w.z, sp = Math.hypot(rx, v.y, rz), k = s.law ? k0 * s.law(sp) : k0;
       v.x += -k * sp * rx * h; v.y += (-k * sp * v.y - 9.81) * h; v.z += -k * sp * rz * h;
       p.addScaledVector(v, h);
       t += h;
@@ -330,12 +331,12 @@ export class Shells {
   update(dt) {
     const g = 9.81;
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const s = this.list[i], k = s.k;
+      const s = this.list[i], k0 = s.k;
       const steps = Math.max(1, Math.ceil(dt / 0.005));
       const h = dt / steps;
       const w = this.wind;
       for (let n = 0; n < steps && !s.done; n++) {
-        const rx = s.vel.x - w.x, rz = s.vel.z - w.z, v = Math.hypot(rx, s.vel.y, rz);   // drag through the moving air
+        const rx = s.vel.x - w.x, rz = s.vel.z - w.z, v = Math.hypot(rx, s.vel.y, rz), k = s.law ? k0 * s.law(v) : k0;   // drag through the moving air
         s.vel.x += -k * v * rx * h;
         s.vel.y += (-k * v * s.vel.y - g) * h;
         s.vel.z += -k * v * rz * h;

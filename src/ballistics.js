@@ -22,12 +22,15 @@ export function ballisticsFor(spec) {
   // drag calibrated per charge so the tabulated maximum range comes out right
   for (const c of spec.charges) if (c.k === undefined) c.k = calibrateDrag(c.calib[0], c.calib[1], c.mv, spec.calibH);
 
+  // (spec.law(v): the drag's change with speed, for a piece whose drag is not the plain square law: see
+  // heavies.js, the 60-pounder)
+  const law = spec.law || null;
   const trajectory = (elevDeg, ci = 0, dt = 0.005) => {
     const e = THREE.MathUtils.degToRad(elevDeg);
-    const { mv, k: K } = spec.charges[ci];
+    const { mv, k: K0 } = spec.charges[ci];
     let vy = mv * Math.sin(e), vz = mv * Math.cos(e), y = spec.muzzleH, z = 0, t = 0, burstT = null, burstZ = 0;
     while (y > 0 && t < 120) {
-      const v = Math.hypot(vy, vz);
+      const v = Math.hypot(vy, vz), K = law ? K0 * law(v) : K0;
       vy += (-K * v * vy - 9.81) * dt; vz += (-K * v * vz) * dt;
       y += vy * dt; z += vz * dt; t += dt;
       if (burstT === null && vy < 0 && y <= z * Math.tan(HOB)) { burstT = t; burstZ = z; }
@@ -80,12 +83,12 @@ export function ballisticsFor(spec) {
   // rho: the air's density against the standard (src/air.js); mvFactor includes the charge's temperature.
   // Returns where it lands, relative to the gun (metres, x right, z back) and when.
   const fly = (elevDeg, ci = 0, line = 0, mvFactor = 1, wx = 0, wz = 0, dt = 0.02, rho = 1) => {
-    const e = THREE.MathUtils.degToRad(elevDeg), { mv } = spec.charges[ci], K = spec.charges[ci].k * rho, v0 = mv * mvFactor;
+    const e = THREE.MathUtils.degToRad(elevDeg), { mv } = spec.charges[ci], K0 = spec.charges[ci].k * rho, v0 = mv * mvFactor;
     const hx = -Math.sin(line), hz = -Math.cos(line);
     let vx = v0 * Math.cos(e) * hx, vz = v0 * Math.cos(e) * hz, vy = v0 * Math.sin(e);
     let x = 0, y = spec.muzzleH, z = 0, t = 0, px = 0, py = y, pz = 0;
     while (y > 0 && t < 150) {
-      const rx = vx - wx, rz = vz - wz, r = Math.hypot(rx, vy, rz);   // drag acts on the shell's speed through the air
+      const rx = vx - wx, rz = vz - wz, r = Math.hypot(rx, vy, rz), K = law ? K0 * law(r) : K0;   // drag acts on the shell's speed through the air
       vx += -K * r * rx * dt; vy += (-K * r * vy - 9.81) * dt; vz += -K * r * rz * dt;
       px = x; py = y; pz = z;
       x += vx * dt; y += vy * dt; z += vz * dt; t += dt;
