@@ -184,8 +184,19 @@ Wikipedia, "Caquot kite balloon" and "Kite balloon".
   metres (3 miles)"), 3,000–4,000 ft up. Here 2.9–3.3 miles back and 2,900–3,300 ft. Two on each side
   (WFA 2008 has three or four up at once along a front; the spacing, about 4–5 km here, is ASSUMED).
 - **The winch.** A winch "bolted to the back of a 3-ton lorry and powered by a petrol engine" (WFA 2008).
-  The lorry's form is ASSUMED. The balloon rides downwind of it, nose into the wind; the cable's lean (about
-  20° from the upright) is ASSUMED. They follow the wind's direction slowly.
+  The lorry's form is ASSUMED. The balloon rides downwind of it, nose into the wind, following the wind's
+  direction slowly.
+- **In the wind.** The wind of the day (its strength aloft, with the gusts) lays the balloon over: the cable
+  leans about 20° from the upright in an ordinary 11 mph breeze, about 55° in 30–35 mph, nearly upright in a
+  calm, so on the same length of cable it flies lower and further downwind as the wind gets up. On a
+  kilometre of cable it moves over slowly (no faster than about 3 m/s), so a change in the wind takes minutes
+  to lay it over, and a gust only surges it a few yards. It hunts about, swings and pitches more in a
+  stronger wind, the Drachen about twice as much as the Caquot (the Caquot rode higher, steadier and in
+  stronger winds than the Parseval-Sigsfeld type: Wikipedia, "Kite balloon"; that the Drachen's observers were
+  often airsick is general, not checked against a source). The basket swings under the envelope as a pendulum
+  on its rigging, about 6 s to a swing: a degree or two in a breeze, several degrees in a gale. All of these
+  amounts are ASSUMED: no source gives the cable's angle against the wind, and in a real gale the balloon
+  would have been hauled down.
 - **Types and dates.** The Drachen (Parseval-Sigsfeld) type, flown steeply nose-up with its steering bag
   round the tail, about 65 × 27 ft; the Caquot, about 92 × 32 ft, nearly level, with three inflated tail
   fins (WFA 2008). The Caquot was just reaching the British in 1916: 46 built in France for them between

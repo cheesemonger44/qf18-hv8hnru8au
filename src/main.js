@@ -1309,6 +1309,7 @@ async function main() {
     let d = Math.max(0.05, p.y - H(p.x, p.z));
     if (state.camMode === 'orbit') d = Math.min(d, p.distanceTo(controls.target));
     if (state.camMode === 'shell' && state.followed) d = Math.min(d, p.distanceTo(state.followed.pos));
+    d = Math.min(d, balloons.clearance(p));   // (up beside a kite balloon, its envelope and basket are close)
     const near = THREE.MathUtils.clamp(d * 0.25, 0.05, 40);
     if (Math.abs(near - camera.near) > camera.near * 0.1) { camera.near = near; camera.updateProjectionMatrix(); }
   };
@@ -3310,7 +3311,7 @@ async function main() {
     shells.update(dt);
     warElsewhere(dt);
     fx.update(dt, camera, WIND, rdt);
-    balloons.update(dt, camera, state.camMode === 'orbit' ? controls : null);
+    balloons.update(dt, camera, state.camMode === 'orbit' ? controls : null, wind, camTween);
     // (the dust over the targets thickens and settles between rounds: the post's log shows it as it goes)
     if (MAP.dry && state.camMode === 'op' && (dustLogT -= rdt) <= 0) { dustLogT = 2; renderOpLog(); }
     const menMoved = infantry.update(dt);

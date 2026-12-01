@@ -301,26 +301,67 @@ export function buildBalloons(scene) {
   const wSm = new THREE.Vector3().copy(WIND).setY(0);
   if (wSm.lengthSq() < 1e-6) wSm.set(0, 0, -1);
   wSm.normalize();
-  const place = (b) => {
-    const { s, u } = b;
-    // downwind of the winch, the cable leaning about 20° from the upright (ASSUMED), with a slow wander
+  // The wind at the balloon's height: its strength (m/s, with the gusts) from the wind of the day
+  // (src/wind.js; the full strength aloft, as the shells have it), set by update() each frame.
+  let V = 5, gustNow = 0;
+  const G = 9.81, dTop = new THREE.Vector3(), pivot = new THREE.Vector3(), bTop = new THREE.Vector3();
+  // How far the cable leans from the upright, as the tangent of its angle, for a wind of v m/s: the wind's
+  // drag on the envelope against its free lift (both growing with the square of the wind, the lift because
+  // a kite balloon flies partly as a kite); about 20° in an ordinary breeze of 11 mph, 50–55° in a strong
+  // wind of 30–35 mph, nearly upright in a calm. The Drachen leans and pitches more than the Caquot, which was
+  // built to ride steadier in a wind. (The figures are ASSUMED: no source gives the angle against the wind.)
+  const leanTan = (v, drachen) => 0.05 + (drachen ? 1.25 : 1) * 0.0142 * v * v / (1 + 0.00586 * v * v);
+  const place = (b, dt = 0) => {
+    const { s, u } = b, drachen = b.type === 'drachen';
+    // the cable's length, paid out for its height in an ordinary breeze; a stronger wind lays the balloon
+    // over, further downwind and lower on the same cable, and each gust pushes it over a little more, the
+    // balloon following in some seconds
+    const Lc = b.Lc || (b.Lc = s.h * Math.sqrt(1 + leanTan(5, drachen) ** 2));
+    const want = Math.atan(leanTan(V, drachen));
+    // (on a kilometre of cable it moves over slowly: no faster than about 3 m/s, so that a change in the
+    // wind takes minutes to lay it over, and a gust of a few seconds only surges it a few yards downwind)
+    if (b.lean === undefined) b.lean = want;
+    else b.lean += THREE.MathUtils.clamp((want - b.lean) * (1 - Math.exp(-dt / 20)), -3 * dt / Lc, 3 * dt / Lc);
     wHat.copy(wSm);
-    const lean = s.h * 0.36;
-    hook.copy(b.winch).addScaledVector(wHat, lean);
-    hook.x += 4 * Math.sin(t / 37 + b.ph); hook.z += 4 * Math.sin(t / 43 + b.ph * 1.7); hook.y += s.h + 2 * Math.sin(t / 19 + b.ph);
-    // nose into the wind, with a slow swing and pitch
-    const yaw = Math.atan2(wHat.x, wHat.z) + 0.07 * Math.sin(t / 23 + b.ph);
-    q.setFromAxisAngle(Y, yaw).multiply(qp.setFromAxisAngle(X, u.pitch + 0.025 * Math.sin(t / 9 + b.ph)));
+    const wander = 2 + V * 0.6;                         // (it hunts about more in a stronger wind)
+    hook.copy(b.winch).addScaledVector(wHat, Lc * Math.sin(b.lean) + gustNow * (2 + V * 0.5));
+    hook.x += wander * Math.sin(t / 37 + b.ph); hook.z += wander * Math.sin(t / 43 + b.ph * 1.7);
+    hook.y += Lc * Math.cos(b.lean) + (1 + V * 0.25) * Math.sin(t / 19 + b.ph);
+    // nose into the wind, swinging and pitching more as the wind gets up, and kicked by the gusts
+    const rough = (drachen ? 2 : 1) * (0.01 + 0.004 * V);
+    const yaw = Math.atan2(wHat.x, wHat.z) + (0.04 + rough) * Math.sin(t / (23 - V * 0.6) + b.ph) + rough * 0.6 * Math.sin(t * 0.83 + b.ph * 3);
+    const pitch = u.pitch + (drachen ? 0.012 : 0.006) * (V - 5) + rough * Math.sin(t / (9 - V * 0.25) + b.ph) + gustNow * (drachen ? 0.12 : 0.05);
+    q.setFromAxisAngle(Y, yaw).multiply(qp.setFromAxisAngle(X, pitch));
     b.rig.position.copy(hook); b.rig.quaternion.copy(q);
-    // the basket hangs straight down below the belly, turning slowly on its ropes
-    const bx = hook.x, bz = hook.z, by = hook.y + u.belly - u.hang;
-    b.basket.position.set(bx, by, bz); b.basket.rotation.set(0.02 * Math.sin(t / 5 + b.ph), yaw + Math.PI + 0.15 * Math.sin(t / 31 + b.ph), 0.02 * Math.sin(t / 6.3 + b.ph));
+    // The basket swings under the envelope as a pendulum on its rigging (about 6 s to a swing): thrown back
+    // by the envelope's lurches, jostled by the turbulence of a strong wind, and damped by the air.
+    if (!b.hv) { b.hv = new THREE.Vector3(); b.hp = hook.clone(); b.sw = { x: 0, z: 0, vx: 0, vz: 0 }; }
+    if (dt > 0) {
+      // (the envelope's acceleration, smoothed: read off frame by frame it is too ragged to swing a basket by)
+      const vx = (hook.x - b.hp.x) / dt, vz = (hook.z - b.hp.z) / dt, k = 1 - Math.exp(-dt / 0.6);
+      b.ax = (b.ax || 0) + ((vx - b.hv.x) / dt - (b.ax || 0)) * k; b.az = (b.az || 0) + ((vz - b.hv.z) / dt - (b.az || 0)) * k;
+      const ax = b.ax, az = b.az;
+      b.hv.set(vx, 0, vz); b.hp.copy(hook);
+      dt = Math.min(dt, 0.05);                         // (and stepped no coarser than this)
+      const w0 = Math.sqrt(G / u.hang), sw = b.sw, turb = 0.0004 * V * V * (1 + Math.abs(gustNow) * 3);
+      const kick = (x) => THREE.MathUtils.clamp(x, -1, 1);
+      for (const [k, kv, a] of [['x', 'vx', ax], ['z', 'vz', az]]) {
+        const acc = -w0 * w0 * sw[k] - 2 * 0.12 * w0 * sw[kv] - kick(a) / u.hang + turb * (Math.sin(t * 1.9 + b.ph * (k === 'x' ? 1 : 2.3)) + Math.sin(t * 3.1 + b.ph));
+        sw[kv] += acc * dt; sw[k] = THREE.MathUtils.clamp(sw[k] + sw[kv] * dt, -0.14, 0.14);
+      }
+    }
+    const tx = b.sw.x, tz = b.sw.z;
+    pivot.set(hook.x, hook.y + u.belly, hook.z);
+    dTop.set(Math.sin(tx), -Math.sqrt(Math.max(0, 1 - Math.sin(tx) ** 2 - Math.sin(tz) ** 2)), Math.sin(tz));
+    b.basket.position.copy(pivot).addScaledVector(dTop, u.hang);
+    b.basket.rotation.order = 'XZY';
+    b.basket.rotation.set(-tz, yaw + Math.PI + 0.15 * Math.sin(t / 31 + b.ph), tx);
     b.basket.updateMatrixWorld(true); b.rig.updateMatrixWorld(true);
     // the rigging
     const bu = b.basket.userData, P = b.lines.geometry.attributes.position;
     let n = 0;
     const seg = (p1, p2) => { P.setXYZ(n++, p1.x, p1.y, p1.z); P.setXYZ(n++, p2.x, p2.y, p2.z); };
-    ring.set(bx, by + bu.Hh + 4.5, bz);
+    b.basket.localToWorld(bTop.set(0, bu.Hh, 0)); ring.copy(bTop).addScaledVector(dTop, -4.5);   // (on the line of the swing)
     for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) {
       const z = -u.L * 0.28 + (i / 5) * u.L * 0.48, r = u.rAt(z);
       b.rig.localToWorld(tmp.set(Math.sin(sd * 2.2) * r, Math.cos(2.2) * r, z));
@@ -337,7 +378,7 @@ export function buildBalloons(scene) {
     // the cable, sagging a little, from the winch's drum to the bridle
     const C = b.cable.geometry.attributes.position, a = tmp.copy(b.winch).setY(b.winch.y + 2), top = tmp2.copy(bridle);
     for (let i = 0; i <= 32; i++) {
-      const f = i / 32, sag = Math.sin(f * Math.PI) * s.h * 0.04;
+      const f = i / 32, sag = Math.sin(f * Math.PI) * Lc * (0.015 + 0.04 * Math.sin(b.lean));
       C.setXYZ(i, a.x + (top.x - a.x) * f - wHat.x * sag, a.y + (top.y - a.y) * Math.pow(f, 1.08) - sag * 0.3, a.z + (top.z - a.z) * f - wHat.z * sag);
     }
     C.needsUpdate = true;
@@ -398,17 +439,35 @@ export function buildBalloons(scene) {
       return [p.clone().addScaledVector(toFront, -4.2).addScaledVector(side, 1.6).setY(p.y + 2.6), p.clone().addScaledVector(toFront, 1.2).setY(p.y + 1.1)];
     },
     // controls: the orbit camera's (a camera beside a basket is carried along with it)
-    update(dt, camera, controls) {
+    // how near the camera at p is to any balloon, its basket or its rigging (metres; for the camera's near
+    // plane, which must come in close when they do)
+    clearance(p) {
+      let d = Infinity;
+      for (const b of list) {
+        if (p.distanceTo(b.rig.position) > 200) continue;
+        // from the envelope's surface (its axis, less its radius and the fins), and from the basket and the
+        // rigging above it
+        b.rig.worldToLocal(tmp.copy(p));
+        const zc = THREE.MathUtils.clamp(tmp.z, -b.u.L * 0.5, b.u.L * 0.6);
+        d = Math.min(d, Math.max(0, Math.hypot(tmp.x, tmp.y, tmp.z - zc) - b.u.R * 1.7));
+        const bp = b.basket.position, dy = THREE.MathUtils.clamp(p.y - bp.y, 0, b.u.hang + 2);
+        d = Math.min(d, Math.max(0, Math.hypot(p.x - bp.x, p.y - bp.y - dy, p.z - bp.z) - 1.5));
+      }
+      return d;
+    },
+    // wind: the wind of the day (src/wind.js); tween: the camera's flight, if it is flying (a flight to a
+    // basket ends where the basket has got to, not where it was when the flight began)
+    update(dt, camera, controls, wind, tween) {
       t += dt;
+      if (wind) { gustNow = wind.gust || 0; V = wind.mph * 0.447 * Math.max(0, 1 + 0.7 * gustNow); }
       tmp.copy(WIND).setY(0);
       if (tmp.lengthSq() > 1e-6) wSm.lerp(tmp.normalize(), 1 - Math.exp(-dt / 60)).normalize();
       for (const b of list) {
         const was = b.basket.position.clone();
-        place(b);
-        if (controls && camera.position.distanceTo(was) < 80) {
-          const d = b.basket.position.clone().sub(was);
-          camera.position.add(d); controls.target.add(d);
-        }
+        place(b, dt);
+        const d = b.basket.position.clone().sub(was);
+        if (controls && camera.position.distanceTo(was) < 80) { camera.position.add(d); controls.target.add(d); }
+        if (tween && tween.p1.distanceTo(was) < 80) { tween.p1.add(d); tween.t1.add(d); }
         // (the observers are posed only when the camera is near enough to see them)
         if (b.men.length && camera.position.distanceTo(b.basket.position) < 400) pose(b, dt);
       }
