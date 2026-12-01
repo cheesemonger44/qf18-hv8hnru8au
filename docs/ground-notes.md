@@ -53,6 +53,16 @@ changed, and what each part rests on.
     from the bombardment of Fricourt (July 1916); AWM, a pile of empty cases beside a gun at Pozières (July
     1916). Where the empties were heaped at a position is ASSUMED.
 
+- **The heavy batteries' ammunition** (src/batterystore.js, buildHeavyStores), beside their tracks: no cane
+  baskets; the shells stand on their bases on planks, fuzed, in blocks under tarpaulins (the 6-in drill's
+  No. 9 keeps shell "stored standing on clean planks", GD6-1920; the 60-pounder's taken to be the same,
+  ASSUMED), and the cartridges are kept apart: the 6-in's in wooden boxes marked with a red square for a
+  howitzer cartridge (Explanatory List of Service Markings, 1918, p. 29), the 60-pounder's 12 to a metal-lined
+  powder case (60-pr handbook, 1909). About 200 rounds a battery, after the 95th Siege Battery's allowance of
+  50 shells a gun a day at the opening of the Somme bombardment (ASSUMED as a day's stock). Their empties are
+  emptied cartridge boxes and powder cases, heaped for return: a bag charge leaves no fired case. The layout,
+  the tarpaulins and the heaps are ASSUMED.
+
 ## The shelled ground (src/front.js, shelling; src/debris.js)
 
 - **Chalk:** on the two chalk maps (the farmland, which stands for the Somme, and the downs), the shelling
@@ -63,3 +73,41 @@ changed, and what each part rests on.
   old wooden stakes, scraps of iron. Within about 170 m of the camera (the small clods within 34 m), placed
   afresh as it moves; kept off the trench lines and the craters. What lay about is from the photographs; the
   proportions and sizes are the demonstration's.
+
+## Shell colours (review of 2 Dec 2026)
+
+The rule followed is the one in force for 1916, the *Treatise on Ammunition*, 10th ed., 1915 (pp. 236–7, and
+its section on shrapnel); the *Explanatory List of Service Markings*, 1918 (pp. 13–15), shows what changed by
+1918. Both are held in the sources (`toa1915`, `markings1918`).
+
+- **Body:** lyddite and H.E. shell yellow; all others black, or slate (lead colour); "the driving band is
+  never painted" (1915). The 13- and 18-pr's shrapnel Marks II and III were lead colour, "to distinguish them
+  from the Mark I"; the slate colour was discontinued by 1918. Smoke light green, chemical light grey (1918).
+- **Ring round the head:** red, on every filled shell.
+- **Band round the body:** red on H.E. other than lyddite (1915); by 1918 a light green band for amatol and
+  trotyl, and none for lyddite.
+- **Shrapnel:** the nose painted red as well as the red ring (1915); a red tip (1918).
+- **Tips:** black on common shell (except lyddite) (1915); by 1918 black on H.E. without smoke composition.
+
+What the demonstration draws now:
+
+| Shell | Body | Head ring | Body band | Nose | Fuze (as drawn; the metal not checked) | Driving band |
+|---|---|---|---|---|---|---|
+| 18-pr shrapnel (Mk II) | lead colour | red | – | red | No. 80, brass | copper |
+| 18-pr H.E. | yellow | red | red (amatol/T.N.T.) | – | brass | copper |
+| 4.5-in H.E. | yellow | red | red | – | No. 101, brass | copper |
+| 4.5-in shrapnel | black | red | – | red | brass, time ring | copper |
+| 4.5-in gas | light grey | red | green (filling: ASSUMED) | – | brass | copper |
+| 6-in H.E. | yellow | red | red (amatol: ASSUMED filling) | – | No. 101, brass | copper |
+| 60-pr common lyddite | yellow | red | none (lyddite) | – | brass | copper |
+| 60-pr shrapnel | black | red | – | red | No. 83, brass | copper |
+
+Corrected in this review: the H.E. and lyddite paint was drawn over the gun's olive paint texture, which
+turned the yellow a dark olive-brown wherever a shell was shown (at the guns, in flight); the heavies' new
+ammunition stores used a separate, brassy yellow; the 4.5-in's and 60-pr's shrapnel were drawn in the 18-pr's
+lead colour instead of black; shrapnel had no red ring or red nose; the 18-pr's and 4.5-in's H.E. had no red
+band round the body. The stores' shells are now the guns' own shell models. Still to do: the sectioned shells
+on the ammunition table carry no rings or bands.
+
+Which filling (amatol, T.N.T. or lyddite) each H.E. shell had in 1916 is not established here: the body band
+follows the model's stated filling, and is marked ASSUMED where the filling is.

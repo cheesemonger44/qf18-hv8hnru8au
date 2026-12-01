@@ -186,8 +186,12 @@ export function buildRound(m, kind = 'shrapnel') {
     [0.029, -0.48], [0.0, -0.48]], 36), body, shell);
   mesh(latheZ([[0.0436, -0.375], [0.0436, -0.393], [0.0418, -0.393]], 36), m.copper, shell); // driving band (exposed part)
   mesh(cylZ(0.0437, 0.016, 36), m.copper, shell, [0, 0, -0.384]);
+  // the red band round the head: filled (both kinds); round the body: H.E. other than lyddite; and on
+  // shrapnel the nose painted red (Treatise on Ammunition, 1915)
   const band = mesh(cylZ(0.0421, 0.012, 36), m.redBand, shell, [0, 0, -0.43]);
-  band.visible = kind === 'he';
+  const bodyBand = mesh(cylZ(0.0421, 0.014, 36), m.redBand, shell, [0, 0, -0.335]);
+  const nose = mesh(latheZ([[0.0, -0.466], [0.0341, -0.466], [0.0322, -0.473], [0.0299, -0.4795], [0.0, -0.4795]], 36), m.redBand, shell);
+  bodyBand.visible = kind === 'he'; nose.visible = kind !== 'he';
   // No. 80 time-and-percussion fuze: brass cone with a setting ring
   const fuze = new THREE.Group();
   shell.add(fuze);
@@ -198,7 +202,7 @@ export function buildRound(m, kind = 'shrapnel') {
   g.userData.setKind = (k) => {
     g.userData.kind = k;
     bodyMesh.material = k === 'he' ? m.shellHE : m.shellBody;
-    band.visible = k === 'he';
+    bodyBand.visible = k === 'he'; nose.visible = k !== 'he';
   };
   return g;
 }

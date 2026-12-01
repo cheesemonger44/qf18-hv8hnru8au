@@ -88,7 +88,14 @@ export function buildShell60(m, kind = 'he') {
   mesh(latheZ([[hb(H.shoulder + 0.4) + 0.01, -(H.shoulder + 0.4)], [hb(H.shoulder + 1.3) + 0.01, -(H.shoulder + 1.3)]].map(([a, b]) => [a * IN, b * IN]), 40), m.redBand, he);
   mesh(latheZ([[0.98, -19.05], [1.0, -19.25], [0.95, -19.9], [0.7, -20.45], [0.38, -20.75], [0, -20.8]].map(([a, b]) => [a * IN, b * IN]), 24), m.brass, he);
   const S = make(15.28, 1.3);
-  mesh(S.geo, m.shellBody, sh);
+  // shrapnel: black, a red band round the head (filled) and its nose painted red (Treatise on Ammunition,
+  // 1915); the common lyddite shell has the red band only (no band round the body: lyddite)
+  mesh(S.geo, m.shellBlack || m.shellBody, sh);
+  {
+    const sb = (z) => (r - R) + Math.sqrt(R * R - (z - S.shoulder) ** 2);
+    mesh(latheZ([[sb(S.shoulder + 0.4) + 0.01, -(S.shoulder + 0.4)], [sb(S.shoulder + 1.3) + 0.01, -(S.shoulder + 1.3)]].map(([a, b]) => [a * IN, b * IN]), 40), m.redBand, sh);
+    mesh(latheZ([[sb(14.4) + 0.01, -14.4], [sb(15.0) + 0.01, -15.0], [1.3, -15.28], [0, -15.28]].map(([a, b]) => [a * IN, b * IN]), 40), m.redBand, sh);
+  }
   mesh(latheZ([[1.28, -15.28], [1.3, -15.5], [1.24, -16.6], [1.02, -17.6], [0.68, -18.35], [0.4, -18.7], [0, -18.78]].map(([a, b]) => [a * IN, b * IN]), 28), m.brass, sh);
   for (const z of [-16.0, -16.9]) mesh(cylZ(1.25 * IN, 0.06 * IN, 28), m.darkSteel, sh, [0, 0, z * IN]);   // the joins of the time rings
   mesh(cylZ((5.125 / 2) * IN, 1.5 * IN, 40), m.copper, g, [0, 0, -1.35 * IN]);           // driving band

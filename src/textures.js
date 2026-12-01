@@ -315,8 +315,17 @@ export function buildMaterials() {
   m.crate = new THREE.MeshStandardMaterial({ ...crate, color: 0xffffff, roughness: 0.9 });
   m.crateDark = new THREE.MeshStandardMaterial({ ...crate, color: 0x9a8a72, roughness: 0.95 });
   m.canvas = new THREE.MeshStandardMaterial({ color: 0x7a7457, roughness: 1, map: paintedMetal([140, 132, 100], 256, 44).map });
-  m.shellBody = new THREE.MeshStandardMaterial({ color: 0x8a8578, metalness: 0.55, roughness: 0.42, map: gunPaint.map }); // shrapnel: dark lead-grey paint
-  m.shellHE = new THREE.MeshStandardMaterial({ color: 0xc8a43a, metalness: 0.3, roughness: 0.55, map: gunPaint2.map }); // HE: yellow
+  // Shell paint, by the Treatise on Ammunition, 1915 (pp. 236–7, and on shrapnel): lyddite and H.E. yellow; all
+  // others black, except the 13- and 18-pr's shrapnel Marks II and III, lead colour; the driving band never
+  // painted; every filled shell a red band round the head; H.E. other than lyddite a red band round the body
+  // (by 1918 a light green band for amatol and trotyl: Explanatory List of Service Markings, 1918); shrapnel
+  // a red nose as well (docs/ground-notes.md, "Shell colours")
+  // (the paints' grain from a neutral texture: the gun's olive paint texture under them turned the yellow a
+  // dark olive-brown, so that the H.E. shell never looked yellow)
+  const shellPaint = paintedMetal([236, 234, 228], 256, 6, { mottle: 0.4, chips: 0 });
+  m.shellBody = new THREE.MeshStandardMaterial({ color: 0x7c7d7a, metalness: 0.5, roughness: 0.45, map: shellPaint.map }); // the 18-pr's shrapnel: lead colour
+  m.shellBlack = new THREE.MeshStandardMaterial({ color: 0x262523, metalness: 0.35, roughness: 0.5, map: shellPaint.map }); // other shrapnel: black
+  m.shellHE = new THREE.MeshStandardMaterial({ color: 0xc29a30, metalness: 0.15, roughness: 0.6, map: shellPaint.map }); // H.E. and lyddite: yellow
   m.redBand = new THREE.MeshStandardMaterial({ color: 0x8e2a1e, roughness: 0.6 });
   // gas (the howitzer's chemical shell): grey, with a green band for a lethal filling and the red ring of a filled shell
   m.shellGas = new THREE.MeshStandardMaterial({ color: 0xc4c5bc, metalness: 0.2, roughness: 0.6, map: paintedMetal([138, 140, 134], 256, 10).map });

@@ -83,7 +83,7 @@ export function buildAmmoDisplay(m, type) {
     silk: mat({ color: 0xcdbf98, roughness: 0.95, side: THREE.DoubleSide }),
     lead: mat({ color: 0x7c7f84, metalness: 0.5, roughness: 0.4 }),
   };
-  const S = { steel: m.paint, he: m.shellHE, shrap: m.shellBody, gas: m.shellGas || m.shellBody, brass: m.brass, copper: m.copper };
+  const S = { steel: m.paint, he: m.shellHE, shrap: type === 'qf18' ? m.shellBody : (m.shellBlack || m.shellBody), gas: m.shellGas || m.shellBody, brass: m.brass, copper: m.copper };
 
   // ---- the table ----
   const tableH = 0.78, W = 1.7, Dp = 0.8;

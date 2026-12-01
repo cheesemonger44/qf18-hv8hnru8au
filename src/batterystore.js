@@ -159,3 +159,119 @@ export function buildBatteryStores(scene, layout) {
   scene.add(group);
   return group;
 }
+
+// ---------------- the heavy batteries' ammunition ----------------
+// The same idea for the siege battery's 6-in howitzers and the heavy battery's 60-pounders, but no cane
+// baskets: their shells stand on their bases on planks, and their cartridges, bagged charges with no brass
+// case, come in boxes and cases kept apart from the shells.
+//   · Shell "stored standing on clean planks", fuzed: No. 9's duties, 6-in drill (GD6-1920;
+//     docs/heavy-artillery-notes.md). The 60-pounder's taken to be the same (ASSUMED).
+//   · 6-in cartridges in boxes marked with a red square (Explanatory List of Service Markings, 1918, p. 29);
+//     the box's size and how many it held ASSUMED.
+//   · 60-pr cartridges 12 to a "Case, powder, metal-lined" (60-pr handbook, 1909; docs/research-60pdr.md).
+//   · How much: the 95th Siege Battery opened the Somme bombardment with "an allowance of 50 shells per gun
+//     per day"; here about that, some 200 for the battery, for both kinds (ASSUMED).
+//   · The empties: no fired cases (a bag charge leaves none); the empty cartridge boxes and powder cases are
+//     heaped for return. Their heap, the layout and the tarpaulins are ASSUMED.
+export function buildHeavyStores(scene, heavies, m) {
+  if (!heavies) return null;
+  const rand = (() => { let k = 6060; return () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; }; })();
+  const YD = 0.9144;
+  const mWood = new THREE.MeshStandardMaterial({ color: 0x5a4532, roughness: 1 });
+  const mBox = new THREE.MeshStandardMaterial({ color: 0x4e3d2b, roughness: 0.95 });
+  const mCase = new THREE.MeshStandardMaterial({ color: 0x4a4c44, roughness: 0.7, metalness: 0.35 });
+  const mRed = new THREE.MeshStandardMaterial({ color: 0x8a1a12, roughness: 0.8 });
+  const tarpTex = canvasTexture();
+  const mTarp = new THREE.MeshStandardMaterial({ map: tarpTex, roughness: 0.95, side: THREE.DoubleSide });
+  // The shells are drawn from the very models the guns fire (TY.shell: src/heavy/how6.js, gun60.js), each
+  // part instanced, so that their paint, bands and fuzes are the same in the store as at the gun.
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+  const kits = new Map();
+  const kitFor = (TY, kind) => {
+    const key = TY.id + kind;
+    if (kits.has(key)) return kits.get(key);
+    const g = TY.shell(m, kind);
+    g.rotation.x = Math.PI / 2;   // (stood on its base: the model's nose is along −z)
+    g.updateMatrixWorld(true);
+    const parts = [];
+    g.traverseVisible((o) => {
+      if (!o.isMesh) return;
+      const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      const im = new THREE.InstancedMesh(geo, o.material, 240);
+      im.count = 0; im.castShadow = true; im.receiveShadow = true; scene.add(im);
+      parts.push(im);
+    });
+    kits.set(key, parts);
+    return parts;
+  };
+  const shell = (TY, kind, x, y, z) => {
+    q.setFromEuler(e.set((rand() - 0.5) * 0.03, rand() * 6.28, (rand() - 0.5) * 0.03)); m4.compose(p.set(x, y, z), q, sc.set(1, 1, 1));
+    for (const im of kitFor(TY, kind)) if (im.count < 240) im.setMatrixAt(im.count++, m4);
+  };
+  const group = new THREE.Group();
+  const box = (w, h, d, x, y, z, ry, mat, rx = 0, rz = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.castShadow = b.receiveShadow = true; group.add(b); return b; };
+  const drape = (cx, cz, yaw, W, D, top, open) => {
+    // a tarpaulin over a flat-topped block, its edges on the ground; open: one end drawn back
+    const NX = 24, NZ = 14, geo = new THREE.PlaneGeometry(W + 0.9, D + 0.9, NX, NZ).rotateX(-Math.PI / 2), pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let lx = pos.getX(i); const lz = pos.getZ(i), lim = open ? -W * 0.1 : -W, fold = lx < lim;
+      if (fold) lx = lim + (lim - lx) * 0.25;
+      const ox = Math.max(0, Math.abs(lx) - W / 2), oz = Math.max(0, Math.abs(lz) - D / 2), out = Math.hypot(ox, oz);
+      let h = out <= 0 ? top + 0.03 - 0.02 * Math.abs(Math.sin(lx * 4 + lz * 3)) : Math.max(0.03, (top + 0.03) * (1 - out / 0.45));
+      if (fold) h += 0.05 + 0.06 * Math.abs(Math.sin(pos.getX(i) * 6));
+      const wx = cx + lx * Math.cos(yaw) + lz * Math.sin(yaw), wz = cz - lx * Math.sin(yaw) + lz * Math.cos(yaw);
+      pos.setXYZ(i, wx, Math.max(H(wx, wz) + 0.02, H(cx, cz) + h), wz);
+    }
+    geo.computeVertexNormals();
+    const t = new THREE.Mesh(geo, mTarp); t.castShadow = t.receiveShadow = true; group.add(t);
+  };
+  for (const bat of heavies.batteries) {
+    const six = bat.TY.id === 'how6';
+    // (the battery's site and its wagons' track as the ground's shader has them: src/heavies.js heavySites, src/landscape.js)
+    const sx = bat.x - 1.5 * bat.interval * YD, sz = bat.z;
+    const along = 36, tx = sx + 9 * Math.sin(along / 55 + sx * 0.01) + along * 0.08 * Math.sin(sx * 0.37);
+    const yaw = 0.06 * (rand() - 0.5);
+    const at = (lx, lz) => [tx + 6 + lx * Math.cos(yaw) + lz * Math.sin(yaw), sz + along - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+    // the shell: blocks of shells standing on planks, two covered and one half open, in use
+    // (the 60-pounders' third block is shrapnel: black, red-nosed)
+    const r = six ? 0.076 : 0.0635, L = six ? 0.6 : 0.53, step = r * 2.15, cols = 10, rows = 7;
+    for (let blk = 0; blk < 3; blk++) {
+      const kind = !six && blk === 2 ? 'shrapnel' : 'he';
+      const ox = (blk - 1) * (cols * step + 1.8);
+      const [bx, bz] = at(ox, 0), gy = H(bx, bz);
+      for (const lz of [-rows * step * 0.35, 0, rows * step * 0.35]) { const [px, pz] = at(ox, lz); box(cols * step + 0.2, 0.05, 0.25, px, gy + 0.025, pz, yaw, mWood); }
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+        if (blk === 0 && i < 3 && j < 4) continue;   // (some issued from the block in use)
+        const [px, pz] = at(ox + (i - (cols - 1) / 2) * step, (j - (rows - 1) / 2) * step);
+        shell(bat.TY, kind, px, gy + 0.05, pz);
+      }
+      drape(bx, bz, yaw, cols * step, rows * step, 0.05 + L, blk === 0 || kind === 'shrapnel');
+    }
+    // the cartridges, apart from the shell: the 6-in's in wooden boxes (a red square on each, for a howitzer
+    // cartridge), the 60-pounder's in metal-lined powder cases, stacked three high under a tarpaulin
+    {
+      const [cx, cz] = at(0, 7.5), gy = H(cx, cz);
+      const bw = six ? 0.56 : 0.5, bh = 0.3, bd = six ? 0.42 : 0.38, nx = 5, nz = 3, layers = 3;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) for (let k = 0; k < layers; k++) {
+        if (i === 0 && k === layers - 1) continue;
+        const [px, pz] = at((i - (nx - 1) / 2) * (bw + 0.03), 7.5 + (j - (nz - 1) / 2) * (bd + 0.03));
+        const b = box(bw, bh, bd, px, gy + bh / 2 + k * (bh + 0.01), pz, yaw + (rand() - 0.5) * 0.04, six ? mBox : mCase);
+        if (six && j === 0) box(0.1, 0.1, 0.005, px, gy + bh / 2 + k * (bh + 0.01), pz - bd / 2 - 0.004, yaw, mRed);
+      }
+      drape(cx, cz, yaw, nx * (bw + 0.03), nz * (bd + 0.03), layers * (bh + 0.01), true);
+    }
+    // the empties for return: emptied cartridge boxes (lids off) or powder cases, thrown in a heap
+    {
+      const [hx, hz] = at(cols * step * 1.5 + 4.5, 5);
+      for (let i = 0; i < 26; i++) {
+        const a = rand() * 6.28, dd = Math.pow(rand(), 0.6) * 1.4, x = hx + Math.cos(a) * dd, z = hz + Math.sin(a) * dd;
+        const y = H(x, z) + 0.16 + Math.max(0, 1.4 - dd) * 0.25 * rand();
+        box(six ? 0.56 : 0.5, 0.3, six ? 0.42 : 0.38, x, y, z, rand() * 6.28, six ? mBox : mCase, (rand() - 0.5) * 0.8, (rand() - 0.5) * 0.8);
+      }
+      if (six) for (let i = 0; i < 8; i++) { const x = hx + (rand() - 0.5) * 3, z = hz + (rand() - 0.5) * 3; box(0.56, 0.03, 0.42, x, H(x, z) + 0.02, z, rand() * 6.28, mBox, 0, 0); }
+    }
+  }
+  for (const parts of kits.values()) for (const im of parts) im.instanceMatrix.needsUpdate = true;
+  scene.add(group);
+  return group;
+}

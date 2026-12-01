@@ -39,7 +39,10 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // shrapnel with a No. 82 time-and-percussion fuze, or gas: the H.E. shell's case with a liquid filling and
 // a small burster down the centre, painted grey with a green band and the red ring, and the same
 // percussion fuze. (The paint scheme is approximate: British gas-shell markings changed during the war.)
-const BODY = { he: 'shellHE', gas: 'shellGas', shrapnel: 'shellBody' };
+// Paint (Treatise on Ammunition, 1915): H.E. yellow, a red band round the head (filled) and one round the
+// body (H.E. other than lyddite); shrapnel black (lead colour was the 13- and 18-pr's), with the red ring
+// and a red nose.
+const BODY = { he: 'shellHE', gas: 'shellGas', shrapnel: 'shellBlack' };
 export function buildShell(m, kind = 'he') {
   const g = new THREE.Group();
   const bodyMesh = mesh(latheZ([[0.0, 0.0], [0.054, 0.0], [0.0565, -0.006], [0.0568, -0.026], [0.0568, -0.195], [0.0545, -0.236],
@@ -47,6 +50,8 @@ export function buildShell(m, kind = 'he') {
   mesh(cylZ(0.0586, 0.018, 40), m.copper, g, [0, 0, -0.036]);                     // driving band
   const band = mesh(cylZ(0.0572, 0.014, 40), m.redBand, g, [0, 0, -0.205]);
   const green = mesh(cylZ(0.0571, 0.03, 40), m.greenBand, g, [0, 0, -0.15]);
+  const bodyBand = mesh(cylZ(0.0571, 0.014, 40), m.redBand, g, [0, 0, -0.15]);
+  const nose = mesh(latheZ([[0.0, -0.316], [0.0325, -0.316], [0.0291, -0.325], [0.0261, -0.332], [0.0, -0.332]], 40), m.redBand, g);
   // fuze: brass, with a graduated setting ring on the time fuze
   mesh(latheZ([[0.0, -0.332], [0.025, -0.332], [0.027, -0.345], [0.025, -0.36], [0.022, -0.36], [0.019, -0.395], [0.011, -0.414], [0.004, -0.42], [0.0, -0.42]], 32),
     m.brass, g);
@@ -54,9 +59,9 @@ export function buildShell(m, kind = 'he') {
   g.userData = { kind, ring };
   g.userData.setKind = (k) => {
     g.userData.kind = k;
-    bodyMesh.material = m[BODY[k]];
-    band.visible = k !== 'shrapnel';
-    green.visible = k === 'gas';
+    bodyMesh.material = m[BODY[k]] || m.shellBody;
+    band.visible = true;
+    green.visible = k === 'gas'; bodyBand.visible = k === 'he'; nose.visible = k === 'shrapnel';
     ring.visible = k === 'shrapnel';
   };
   g.userData.setKind(kind);

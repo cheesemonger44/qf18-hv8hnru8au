@@ -24,7 +24,7 @@ import { buildVillage, VILLAGE_C as VILLAGE } from './village.js';
 import { buildEmplacements } from './emplacements.js';
 import { buildCraters } from './craters.js';
 import { buildDebris } from './debris.js';
-import { buildBatteryStores } from './batterystore.js';
+import { buildBatteryStores, buildHeavyStores } from './batterystore.js';
 import { buildInfantry } from './infantry.js';
 import { Wind } from './wind.js';
 import { Audio } from './audio.js';
@@ -247,6 +247,7 @@ async function main() {
   buildTargets(scene);
   const rear = buildRear(scene);
   const heavies = buildHeavies(scene, m, TARGETS);   // the corps heavy artillery behind the brigade (src/heavies.js)
+  buildHeavyStores(scene, heavies, m);   // and their ammunition, by their wagons' tracks (src/batterystore.js)
   const village = buildVillage(scene);
   const emp = buildEmplacements(scene);
   buildBatteryStores(scene, layout);   // each battery's ammunition, by the wagons' track (src/batterystore.js)
