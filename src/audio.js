@@ -74,7 +74,10 @@ export class Audio {
     for (let i = 0; i < curve.length; i++) { const x = (i / 1024 - 1) * 2; curve[i] = Math.tanh(x * 1.1) / Math.tanh(2.2); }
     soft.curve = curve; soft.oversample = '4x';
     const pre = ctx.createGain(); pre.gain.value = 0.5;   // ±2 into the curve's input range of ±1
-    this.master.connect(comp).connect(lim).connect(pre).connect(soft).connect(ctx.destination);
+    // (a low-pass in front of it all, wide open: it closes for a moment when a heavy gun fires right beside
+    // you, the ears dulled by the blast, and opens again over a couple of seconds)
+    this.dull = ctx.createBiquadFilter(); this.dull.type = 'lowpass'; this.dull.frequency.value = 20000; this.dull.Q.value = 0.5;
+    this.master.connect(this.dull).connect(comp).connect(lim).connect(pre).connect(soft).connect(ctx.destination);
     this.out = soft;
 
     this.white = this.#noise(4, false);
@@ -274,54 +277,64 @@ export class Audio {
   }
 
   // ---------------- the guns ----------------
-  // The report: the shock of the muzzle blast, a broadband roar, the deep boom of the gas, and from
-  // close by the gun itself running back and out again. The howitzer's lower velocity gives less crack
-  // and more boom.
-  gun(pos, type = 'qf18') {
-    const v = this.#place(pos, { ref: 6, wet: 0.55 });
+  // The report, built from what sets one gun's sound apart from another's (sound design on those
+  // principles, not a recording):
+  //   · the shell's own crack: a shock wave only if it leaves faster than sound (343 m/s): the 18-pr
+  //     (492 m/s) and above all the 60-pr (634 m/s) crack sharply; the 6-in howitzer only faintly, at its full
+  //     charge (378 m/s); the 4.5-in howitzer never (its full charge is subsonic). Stronger the faster, and
+  //     longer for a bigger shell
+  //   · the muzzle blast: its loudness grows with the charge, and its length with the cube root of the
+  //     charge, so that a bigger gun's report is lower and longer (S, the "size" below); a howitzer on a low
+  //     charge gives a softer thud
+  //   · a heavy gun's report rolls on afterwards, longer the bigger it is
+  //   · close by, the gun itself: recoiling, the buffer taking it up, running out (each its own: see below)
+  // o.mv: the round's muzzle velocity (m/s); o.full: the full charge's (so a lower charge is a smaller blast)
+  gun(pos, type = 'qf18', o = {}) {
+    // the full charge (lb of cordite) and muzzle velocity of each: the 6-in's 4 lb 11¾ oz (1919 handbook) and
+    // the 60-pr's 9 lb 7 oz (1909 handbook); the 18-pr's and the 4.5-in's are not in the notes (ASSUMED about
+    // 1¾ and 2 lb). A lower charge is taken as smaller in proportion to the square of its velocity.
+    const G = { qf18: { lb: 1.7, mv: 492 }, how45: { lb: 2.0, mv: 305 }, how6: { lb: 4.73, mv: 378 }, gun60: { lb: 9.44, mv: 634 } }[type] || { lb: 1.7, mv: 492 };
+    const mv = o.mv || G.mv, full = o.full || G.mv;
+    const m = G.lb / 1.7 * Math.min(1, (mv / full) ** 2), S = Math.cbrt(m), mach = mv / 343;
+    const v = this.#place(pos, { ref: 5 * Math.pow(m, 0.45), wet: 0.5 + 0.1 * S });
     if (!v) return;
-    const { input: o, t, d } = v, how = type === 'how45', six = type === 'how6';
+    const { input: out, t, d } = v, s = (x) => t + this.#s(x);
+    // the shell's crack, a hair before the blast reaches you (it is ahead, travelling with the shell)
+    if (mach > 1.02) this.#crack(out, t, 1.2 + 2.6 * Math.min(1, mach - 1) * Math.sqrt(S), 0.0012 + 0.0016 * (mach - 1) * S);
+    // the blast: its own shock, a hiss, the body of the boom and the deep thump under it
+    this.#crack(out, t + 0.0008, 1.3 + 0.55 * S, 0.0022 * S);
+    this.#nz(out, t, { dur: 0.16 + 0.07 * S, type: 'highpass', f0: 1100 / Math.sqrt(S), f1: 260, peak: 0.7 + 0.35 * S, attack: 0.0007 });
+    this.#nz(out, t, { buf: this.brown, dur: 0.9 + 0.55 * S, type: 'lowpass', f0: 1700 / S, f1: 70 / S, peak: 1.05 + 0.4 * S, attack: 0.002 });
+    this.#tone(out, t, { f0: 88 / S, f1: 30 / S, dur: 0.55 + 0.35 * S, peak: 0.95 + 0.4 * S });
+    // the heavies' report rolls on: a long, low rumble off the ground and the country round about
+    if (S > 1.25) this.#nz(out, s(0.12), { buf: this.brown, dur: 1.5 * S, type: 'lowpass', f0: 260, f1: 45, peak: 0.35 * S, attack: 0.08 });
+    // right beside a heavy gun the blast dulls your ears for a moment
+    if (S > 1.25 && d < 30) {
+      const f = this.dull.frequency, k = 1 - d / 30, now = this.ctx.currentTime;
+      f.cancelScheduledValues(now); f.setValueAtTime(f.value, now);
+      f.linearRampToValueAtTime(20000 - (20000 - (1400 - 700 * k * (S - 1.25))) * k, t + 0.03);
+      f.exponentialRampToValueAtTime(20000, t + 0.6 + 1.8 * k);
+      this.#tone(out, s(0.3), { f0: 3900, dur: 1.2 + 1.5 * k, peak: 0.012 * k, attack: 0.25 });   // a faint ringing
+    }
+    if (d >= 120) return;
+    // close by, the gun's own movement
     if (type === 'gun60') {
-      // the 60-pounder: a long gun at 2,080 ft/s with 9½ lb of cordite, so a harder, sharper crack than the
-      // 18-pr's and a heavier boom; the long recoil and the springs running it out again (sound design)
-      this.#crack(o, t, 2.6, 0.0035);
-      this.#nz(o, t, { dur: 0.26, type: 'highpass', f0: 1000, f1: 280, peak: 1.4, attack: 0.0006 });
-      this.#nz(o, t, { buf: this.brown, dur: 1.9, type: 'lowpass', f0: 1200, f1: 45, peak: 1.9, attack: 0.002 });
-      this.#tone(o, t, { f0: 58, f1: 22, dur: 1.1, peak: 1.6 });
-      if (d < 120) {
-        const s = (x) => t + this.#s(x);
-        this.#nz(o, s(0.015), { dur: 0.18, type: 'bandpass', f0: 900, f1: 500, q: 1.1, peak: 0.18 });                 // the gun back along the cradle
-        this.#clank(o, s(0.14), { freqs: [95, 200, 410], q: 4, peak: 0.3, ring: 0.07, thud: 0.55, thudF: 140 });     // the buffer takes it up
-        this.#nz(o, s(0.3), { buf: this.brown, dur: 1.3, type: 'bandpass', f0: 420, f1: 260, q: 1.6, peak: 0.07 });   // the springs
-        this.#clank(o, s(1.7), { freqs: [130, 280, 560], q: 5, peak: 0.3, ring: 0.05, thud: 0.5, thudF: 170 });      // run out
-      }
-      return;
-    }
-    if (six) {
-      // the 6-in howitzer: a deeper, heavier report than the 4.5-in's, longer in its rumble (sound design,
-      // not a measurement)
-      this.#crack(o, t, 1.9, 0.0065);
-      this.#nz(o, t, { dur: 0.3, type: 'highpass', f0: 700, f1: 220, peak: 0.9, attack: 0.001 });
-      this.#nz(o, t, { buf: this.brown, dur: 2.4, type: 'lowpass', f0: 650, f1: 40, peak: 2.1, attack: 0.003 });
-      this.#tone(o, t, { f0: 46, f1: 18, dur: 1.4, peak: 1.9 });
-      if (d < 120) {
-        const s = (x) => t + this.#s(x);
-        this.#nz(o, s(0.02), { dur: 0.14, type: 'bandpass', f0: 800, f1: 450, q: 1.1, peak: 0.18 });
-        this.#clank(o, s(0.12), { freqs: [80, 170, 350], q: 4, peak: 0.3, ring: 0.08, thud: 0.6, thudF: 120 });
-        this.#clank(o, s(2.2), { freqs: [110, 240, 480], q: 5, peak: 0.3, ring: 0.06, thud: 0.5, thudF: 150 });   // back into the firing position
-      }
-      return;
-    }
-    this.#crack(o, t, how ? 1.5 : 2.2, how ? 0.0045 : 0.0028);
-    this.#nz(o, t, { dur: 0.22, type: 'highpass', f0: 900, f1: 300, peak: how ? 0.8 : 1.2, attack: 0.0008 });
-    this.#nz(o, t, { buf: this.brown, dur: how ? 1.7 : 1.25, type: 'lowpass', f0: how ? 900 : 1500, f1: 60, peak: how ? 1.7 : 1.35, attack: 0.002 });
-    this.#tone(o, t, { f0: how ? 62 : 78, f1: how ? 24 : 30, dur: how ? 1.0 : 0.75, peak: how ? 1.5 : 1.15 });
-    if (d < 120) {
-      const s = (x) => t + this.#s(x);
-      this.#nz(o, s(0.015), { dur: 0.1, type: 'bandpass', f0: 1100, f1: 600, q: 1.1, peak: 0.16 });   // the slide back in its guides
-      this.#clank(o, s(0.09), { freqs: [110, 230, 460], q: 4, peak: 0.25, ring: 0.06, thud: 0.5, thudF: 160 });   // the buffer takes it up
-      this.#nz(o, s(0.25), { buf: this.brown, dur: 1.1, type: 'bandpass', f0: 500, f1: 300, q: 1.5, peak: 0.05 });   // springs / recuperator
-      this.#clank(o, s(how ? 1.45 : 1.6), { freqs: [150, 320, 640], q: 5, peak: 0.28, ring: 0.05, thud: 0.45, thudF: 190 });   // back into battery
+      this.#nz(out, s(0.015), { dur: 0.18, type: 'bandpass', f0: 900, f1: 500, q: 1.1, peak: 0.18 });                     // back along the cradle
+      this.#clank(out, s(0.14), { freqs: [95, 200, 410], q: 4, peak: 0.32, ring: 0.07, thud: 0.6, thudF: 140 });         // the buffer takes it up
+      this.#nz(out, s(0.3), { buf: this.brown, dur: 1.3, type: 'bandpass', f0: 420, f1: 260, q: 1.6, peak: 0.08 });     // the springs
+      this.#clank(out, s(0.25), { freqs: [60, 130, 260], q: 3, peak: 0.25, ring: 0.05, thud: 0.7, thudF: 90 });          // the carriage settling on its wheels and spade
+      this.#clank(out, s(1.7), { freqs: [130, 280, 560], q: 5, peak: 0.3, ring: 0.05, thud: 0.5, thudF: 170 });          // run out
+    } else if (type === 'how6') {
+      this.#nz(out, s(0.02), { dur: 0.14, type: 'bandpass', f0: 800, f1: 450, q: 1.1, peak: 0.18 });
+      this.#clank(out, s(0.12), { freqs: [80, 170, 350], q: 4, peak: 0.3, ring: 0.08, thud: 0.6, thudF: 120 });
+      this.#clank(out, s(0.22), { freqs: [55, 120, 240], q: 3, peak: 0.25, ring: 0.05, thud: 0.75, thudF: 80 });           // the spade driven into the ground
+      this.#clank(out, s(2.2), { freqs: [110, 240, 480], q: 5, peak: 0.3, ring: 0.06, thud: 0.5, thudF: 150 });         // back into the firing position
+    } else {
+      const how = type === 'how45';
+      this.#nz(out, s(0.015), { dur: 0.1, type: 'bandpass', f0: 1100, f1: 600, q: 1.1, peak: 0.16 });                   // the slide back in its guides
+      this.#clank(out, s(0.09), { freqs: [110, 230, 460], q: 4, peak: 0.25, ring: 0.06, thud: 0.5, thudF: 160 });       // the buffer takes it up
+      this.#nz(out, s(0.25), { buf: this.brown, dur: 1.1, type: 'bandpass', f0: 500, f1: 300, q: 1.5, peak: 0.05 });     // springs / recuperator
+      this.#clank(out, s(how ? 1.45 : 1.6), { freqs: [150, 320, 640], q: 5, peak: 0.28, ring: 0.05, thud: 0.45, thudF: 190 });   // back into battery
     }
   }
   // Breech: the 18-pr's single-motion breech (lever, the screw turning out, the carrier swinging round and

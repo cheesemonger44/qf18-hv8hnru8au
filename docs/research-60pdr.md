@@ -487,3 +487,24 @@ Dainville photographs of May 1916 show it: wattle hurdles round the flanks, a sc
 overhead, planks under the wheels and logs under the trail; in Palestine, in the open (AWM J06536). The aiming
 posts 25 and 50 yds out in front, 10° left (the angle **ASSUMED**). The siting in Palestine is **ASSUMED** as for
 the 6-in: seven 60-pr batteries served there by 1918 (W-60, citing *Statistics of the Military Effort*).
+
+## Corrections (1 Dec 2026, after the user's review)
+
+- **The shells' heads.** The first model spread each 2-c.r.h. head over more length than its radius can span, and
+  filled the rest with a thin neck under the fuze. Redrawn from Plates XX and XXI (1/3): the lyddite shell's head
+  struck with the plate's 11.16-in radius, tangent 13.47 in up and cut flat at the fuze-hole bush (2.0 in across)
+  at 19.05 in; the shrapnel's from 10.32 in, flat at 2.6 in across. The driving band 0.6–2.1 in up. The 6-in
+  howitzer's shell had the same fault and is redrawn from its Plate XXXIII (H6-1919): tangent at about 15 in, flat
+  at the fuze hole 2.45 in across. The fuzes (not on the plates) stay **ASSUMED** in their proportions: the No. 83
+  time fuze from the Royal Laboratory's drawing the user supplied.
+
+## The report and the sense of power (sound design and effect, 1 Dec 2026)
+
+- Each gun's report is built from its charge and muzzle velocity: the shell's own shock wave only above the speed
+  of sound (the 18-pr and 60-pr crack; the 6-in only faintly at its full charge; the 4.5-in never), a blast louder,
+  lower and longer the bigger the charge (the 6-in's 4 lb 11¾ oz and the 60-pr's 9 lb 7 oz from the handbooks;
+  the 18-pr's and 4.5-in's **ASSUMED** about 1¾ and 2 lb), a howitzer softer on a low charge, a long rumble after
+  a heavy gun, and the ears dulled for a moment right beside one. Sound design on those principles, not recordings.
+- The camera shakes harder and further off for a heavier gun, with a slower shudder near the heavies; the heavies'
+  carriages jolt up about the spade and kick back on firing, then settle in a few bounces (0.35° for the 6-in, 0.45°
+  for the 60-pr at low elevation: **ASSUMED**, no source measures them); the blast throws up more dust round them.

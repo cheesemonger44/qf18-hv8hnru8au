@@ -114,7 +114,7 @@ export const TYPES = {
   how6: {
     id: 'how6', prefix: 'S', unit: 'Siege battery', short: 'Siege battery', piece: 'howitzer', pieces: 'howitzers',
     build: buildHow6, shell: buildShell6, spec: HOW6_SPEC, full: FULL, Drill: Drill6, natures: ['he', 'gas'],
-    recoil: (deg) => recoilLength(deg), runup: (deg) => 1.8 - 0.6 * Math.min(1, deg / 45), shortFirst: [0.85, 0.93], lift: 0.2,
+    recoil: (deg) => recoilLength(deg), runup: (deg) => 1.8 - 0.6 * Math.min(1, deg / 45), shortFirst: [0.85, 0.93], lift: 0.35,
     scatter: { elev: 0.02, line: 0.05 },          // (the 4.5-in's figures: ASSUMED, no 6-in 50% zones found)
     burst: BURST6, crater: CRATER6, report: 'how6', bang: 'he6', blast: 1.6, balls: 0,
     label: (k) => `${k === 'gas' ? 'Gas shell' : 'H.E.'}, 100-lb`,
@@ -126,7 +126,7 @@ export const TYPES = {
     id: 'gun60', prefix: 'H', unit: 'Heavy battery', short: 'Heavy battery', piece: 'gun', pieces: 'guns',
     build: buildGun60, shell: buildShell60, spec: GUN60_SPEC, full: 1, Drill: Drill60, natures: ['he', 'shrapnel'],
     // the recoil is constant at every elevation (about 55 in); the run-out time is not given: 1.6 s ASSUMED
-    recoil: () => RECOIL60, runup: () => 1.6, shortFirst: [1, 1], lift: 0.25,
+    recoil: () => RECOIL60, runup: () => 1.6, shortFirst: [1, 1], lift: 0.45,
     // the full-charge table's 50% zones at 5,000 yds, 39.3 yds in range and 4.4 in line: in angle about
     // 0.058° and 0.038° (one standard deviation)
     scatter: { elev: 0.058, line: 0.038 },
@@ -309,7 +309,7 @@ export function buildHeavies(scene, m, targets) {
     s.kindLabel = `${TY.label(kind)} · ${TY.short.toLowerCase()} No. ${p.no}`;
     hooks.onShell && hooks.onShell(s, p);
     fx.muzzleBlast(pos, dir, TY.blast);
-    audio.gun(pos, TY.report);
+    audio.gun(pos, TY.report, { mv: ch.mv, full: TY.spec.charges[TY.full].mv });
     hooks.onFire && hooks.onFire(pos, p);
     return (async () => {
       // the carriage rocks back on its spade and settles; the spade beds in over the first rounds
@@ -319,8 +319,15 @@ export function buildHeavies(scene, m, targets) {
       const n = p.drill ? p.drill.round : 9, lift = TY.lift * Math.PI / 180 * Math.cos(g.qeDeg * Math.PI / 180) ** 2;
       const short = n <= 1 ? TY.shortFirst[0] : n === 2 ? TY.shortFirst[1] : 1;
       const bed = n <= 1 ? 0.05 : n === 2 ? 0.025 : 0.003, slide0 = p.slide || 0;
-      sched.tween(0.12, (k) => { p.jumpA = lift * k; p.slide = slide0 + bed * 0.7 * k; placeRoot(p); out.moved(p); }, ease.outQuad)
-        .then(() => sched.tween(0.45, (k) => { p.jumpA = lift * (1 - k); p.slide = slide0 + bed * (0.7 + 0.3 * k); placeRoot(p); out.moved(p); }, ease.inOut));
+      // the jolt: up about the spade and a kick to the rear as the shock goes into the carriage, then a few
+      // quick dying shudders as it settles (ASSUMED amounts: TYPES.lift; no source measures them)
+      const kick = 0.012 * Math.cos(g.qeDeg * Math.PI / 180) ** 2, D = 0.75;
+      sched.tween(D, (k) => {
+        const tt = k * D, up = tt < 0.08 ? Math.sin(Math.PI / 2 * tt / 0.08) : Math.exp(-(tt - 0.08) * 6.5) * Math.abs(Math.cos((tt - 0.08) * Math.PI * 4.5));   // (bounces: it can't go below the ground)
+        p.jumpA = lift * up;
+        p.slide = slide0 + bed * Math.min(1, tt / 0.25) + kick * (tt < 0.05 ? tt / 0.05 : Math.exp(-(tt - 0.05) * 11));
+        placeRoot(p); out.moved(p);
+      }, (x) => x).then(() => { p.jumpA = 0; p.slide = slide0 + bed; placeRoot(p); out.moved(p); });
       // run-up: no period source times either; see TYPES
       const runup = TY.runup(g.qeDeg);
       await sched.tween(0.09, (k) => { g.setRecoil(k * short); out.moved(p); }, ease.outQuad);

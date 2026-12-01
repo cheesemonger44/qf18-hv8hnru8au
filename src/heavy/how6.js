@@ -55,29 +55,28 @@ export const SPADE_Z = H6.spadeZ * IN;
 // No. 106 (instantaneous, with its cap) or No. 101. Base at z = 0, nose to −Z.
 export function buildShell6(m, kind = 'he') {
   const g = new THREE.Group(), r = 5.975 / 2;
-  // body: parallel, tapering a little towards the base; the 2-crh ogive struck from the side opposite
-  const pts = [[0, 0], [r - 0.12, 0], [r - 0.06, -0.4], [r, -3.5], [r, -13.2]];
-  const R = 2 * 6, L = 21.03;
-  // ogive: circle of radius R centred (r - R, -13.2) in (radius, z) — from the shoulder to the fuze hole
-  for (let i = 1; i <= 10; i++) {
-    const t = i / 10, zz = -13.2 - t * (L - 13.2 - 0.0);
-    const dz = (zz + 13.2);
-    const rr = (r - R) + Math.sqrt(Math.max(0, R * R - dz * dz));
-    pts.push([Math.max(1.05, rr), zz]);
-  }
-  pts.push([1.0, -L], [0, -L]);
+  // Plate XXXIII (1/3, read at about 85 px to the inch): the body parallel from a rounded base edge; the
+  // 2-calibre head (radius 11.95 in) tangent to it about 15 in up and running straight to the flat at the
+  // fuze hole, 2.45 in across, 21.03 in from the base. (The first model drew the head too short for its
+  // radius and filled the gap with a narrow neck under the fuze: corrected.)
+  const R = 2 * 5.975, L = 21.03, rf = 1.23;
+  const hl = Math.sqrt(R * R - (R - r + rf) ** 2), shoulder = L - hl;
+  const pts = [[0, 0], [r - 0.15, 0], [r - 0.04, -0.15], [r, -0.4], [r, -shoulder]];
+  for (let i = 1; i <= 14; i++) { const dz = hl * i / 14; pts.push([(r - R) + Math.sqrt(R * R - dz * dz), -(shoulder + dz)]); }
+  pts.push([0, -L]);
   const body = mesh(latheZ(pts.map(([a, b]) => [a * IN, b * IN]), 40), m.shellHE, g);
-  mesh(cylZ((r + 0.08) * IN, 1.2 * IN, 40), m.copper, g, [0, 0, -1.7 * IN]);           // driving band
+  mesh(cylZ((r + 0.08) * IN, 1.0 * IN, 40), m.copper, g, [0, 0, -1.87 * IN]);           // driving band (1.4 to 2.4 in up)
   // Markings (Treatise on Ammunition, 1915, pp. 236–7): H.E. yellow, a red band on the head when filled,
   // and a red band round the body for H.E. other than lyddite (amatol, trotyl). The chemical shell
   // (Mk VIII) grey, with a coloured band for its filling: which filling the 6-in fired in 1916 is not known,
   // so the band is the same green as the 4.5-in's gas shell here (ASSUMED).
-  const head = mesh(latheZ([[2.92, -13.6], [2.85, -14.6]].map(([a, b]) => [a * IN, b * IN]), 40), m.redBand, g);   // filled
+  const hr = (z) => (r - R) + Math.sqrt(R * R - (z - shoulder) ** 2) + 0.01;
+  const head = mesh(latheZ([[hr(shoulder + 0.4), -(shoulder + 0.4)], [hr(shoulder + 1.4), -(shoulder + 1.4)]].map(([a, b]) => [a * IN, b * IN]), 40), m.redBand, g);   // filled
   const bodyBand = mesh(cylZ((r + 0.01) * IN, 0.9 * IN, 40), m.redBand, g, [0, 0, -8.5 * IN]);
   const gasBand = mesh(cylZ((r + 0.01) * IN, 1.4 * IN, 40), m.greenBand, g, [0, 0, -8.5 * IN]);
   // fuze: in 1916 the No. 101 percussion fuze (with its gaine below, inside the shell), a short domed
   // brass body on the 2-in fuze-hole gauge; the No. 106 came in in 1917 (research notes)
-  mesh(latheZ([[1.0, -L], [1.22, -L - 0.25], [1.2, -L - 1.0], [0.95, -L - 1.55], [0.5, -L - 1.95], [0, -L - 2.0]].map(([a, b]) => [a * IN, b * IN]), 28), m.brass, g);
+  mesh(latheZ([[1.2, -L], [1.22, -L - 0.25], [1.2, -L - 1.0], [0.95, -L - 1.55], [0.5, -L - 1.95], [0, -L - 2.0]].map(([a, b]) => [a * IN, b * IN]), 28), m.brass, g);
   g.userData.setKind = (k) => {
     g.userData.kind = k;
     body.material = k === 'gas' ? (m.shellGas || m.shellHE) : m.shellHE;

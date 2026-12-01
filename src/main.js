@@ -472,7 +472,7 @@ async function main() {
         crew.fired(p);
         state.rounds++; $('v-rounds').textContent = state.rounds;
         state.blast = { pos: pos.clone(), time: clockT };
-        shake(Math.min(1.2, 9 / (camDist(pos) + 2)));
+        shake(Math.min(1.2, 9 / (camDist(pos) + 2)) * (p.type === 'how45' ? 1.05 : 1));
       },
       onBusy: (p, busy) => { if (p === P) btnFire.classList.toggle('busy', busy); },
       onBreech: (p) => { if (p === P) updateBreechButton(); },
@@ -1255,7 +1255,10 @@ async function main() {
   // ---------------- camera ----------------
   let shakeAmt = 0;
   const shakeOff = new THREE.Vector3();
-  shake = (a) => { shakeAmt = Math.max(shakeAmt, a); };
+  // a: the quick jitter of the blast; low: a heavy gun's slower shudder through the ground, which lasts
+  // longer (the bigger the gun, the more of it)
+  let shakeLow = 0, shakeLowT = 0;
+  shake = (a, low = 0) => { shakeAmt = Math.max(shakeAmt, a); if (low > shakeLow) { shakeLow = low; shakeLowT = 0; } };
 
   // The near plane, moved out as far as the view allows. The depth buffer's precision falls off with the
   // square of the distance and rises with the near plane: with it at 5 cm, two surfaces 10 m apart at
@@ -1928,8 +1931,10 @@ async function main() {
       hooks: {
         onShell: (s) => { if (state.shellCam && state.camMode !== 'shell') { state.lastBurst = null; followShell(s); } },
         onBurst: (bp, s) => { if (s === state.followed) state.lastBurst = bp; infantry.blast(bp, 2.0); },
-        onFire: (pos) => {
-          state.blast = { pos: pos.clone(), time: clockT }; shake(Math.min(1.4, 12 / (camDist(pos) + 2)));
+        onFire: (pos, p) => {
+          // a heavy gun shakes you harder, and further off: the 60-pr most (its 9½ lb of cordite), then the 6-in
+          const S = p.type === 'gun60' ? 1.77 : 1.41, dd = camDist(pos);
+          state.blast = { pos: pos.clone(), time: clockT }; shake(Math.min(2.2, 9 * S / (dd + 2)), Math.min(2.0, 14 * (S - 1) / (dd + 4)));
           state.hRounds = (state.hRounds || 0) + 1; $('hv-rounds').textContent = state.hRounds;
         },
       },
@@ -3331,6 +3336,12 @@ async function main() {
       shakeOff.set((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5)).multiplyScalar(shakeAmt * 0.05);
       shakeAmt *= Math.exp(-rdt * 7);
     } else shakeOff.set(0, 0, 0);
+    if (shakeLow > 0.001) {
+      shakeLowT += rdt;
+      shakeOff.y += Math.sin(shakeLowT * Math.PI * 2 * 6.5) * shakeLow * 0.035;
+      shakeOff.x += Math.sin(shakeLowT * Math.PI * 2 * 4.3 + 1) * shakeLow * 0.02;
+      shakeLow *= Math.exp(-rdt * 3.2);
+    }
     camera.position.add(shakeOff);
     camera.updateMatrixWorld();
 

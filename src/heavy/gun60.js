@@ -53,32 +53,45 @@ export const RECOIL60 = H60.recoil * IN;
 export const SPADE60_Z = H60.spadeZ * IN;
 
 // ---------------- the shell and cartridge ----------------
-// Common lyddite, Mk II/III (H60-1909 Plate XX; Treatise on Ammunition 1915 p. 207): 60 lb, a 2-c.r.h.
-// head, 19.05 in long, 4.97 in across the body and 5.125 over the driving band; the No. 101 percussion fuze
-// of 1916 (ASSUMED as on the 6-in: the 1916 reduced-charge table names the No. 100). Shrapnel Mk I (Plate
-// XXI): 15.28 in long, 2 c.r.h., the T. & P. fuze No. 83 (a time-ring fuze, drawn as the 18-pr's No. 80
-// in shape: ASSUMED). Markings as the 6-in's (yellow H.E. with a red head band; shrapnel the lead grey the
-// demonstration's 18-pr shrapnel has: ASSUMED). Base at z = 0, nose to −Z.
+// From H60-1909 Plates XX and XXI (1/3 scale, read at about 83 px to the inch). Common lyddite, Mk II (the Mk III
+// the same outside): 60 lb, 19.05 in long to the flat top of the head, 4.97 in across the body and 5.125 over the
+// driving band; the head struck with an 11.16-in radius (the plate's figure), tangent to the body 13.47 in up
+// from the base and cut flat at the fuze hole's bush, 2.0 in across. Shrapnel Mk I: 15.28 in long, the head of the
+// same radius from 10.32 in up, cut flat at 2.6 in across for its time fuze. The driving band 0.6 to 2.1 in up
+// from the base on both. The head runs straight to the flat: no neck.
+// The fuzes are not drawn on the plates. In 1916 the lyddite shell took a percussion fuze (the No. 100 is named
+// in the 1916 reduced-charge table; the No. 101 with a gaine also served): drawn as the 6-in's No. 101, a short
+// dome (ASSUMED in its proportions). The shrapnel's time and percussion fuze No. 83: a cone of graduated time
+// rings with a rounded cap, its proportions read from the Royal Laboratory's drawing of the No. 83 Mk II
+// (ASSUMED within about a tenth of an inch: no dimensioned drawing found). Markings as the 6-in's (yellow H.E.
+// with a red head band; shrapnel the lead grey the demonstration's 18-pr shrapnel has: ASSUMED). Base at z = 0,
+// nose to −Z.
 export function buildShell60(m, kind = 'he') {
-  const g = new THREE.Group(), r = 4.97 / 2;
-  const make = (L, shoulder) => {
-    const pts = [[0, 0], [r - 0.1, 0], [r - 0.05, -0.35], [r, -2.6], [r, -shoulder]];
-    const R = 2 * 5;
-    for (let i = 1; i <= 10; i++) {
-      const zz = -shoulder - (i / 10) * (L - shoulder), dz = zz + shoulder;
-      pts.push([Math.max(0.95, (r - R) + Math.sqrt(Math.max(0, R * R - dz * dz))), zz]);
+  const g = new THREE.Group(), r = 4.97 / 2, R = 11.16;
+  // the outline: a rounded base edge, the parallel body, and the head struck with radius R from the tangent
+  // point to the flat at radius rf, so that its length is what the plate draws (L)
+  const make = (L, rf) => {
+    const head = Math.sqrt(R * R - (R - r + rf) ** 2), shoulder = L - head;
+    const pts = [[0, 0], [r - 0.12, 0], [r - 0.03, -0.12], [r, -0.3], [r, -shoulder]];
+    for (let i = 1; i <= 14; i++) {
+      const dz = head * i / 14;
+      pts.push([(r - R) + Math.sqrt(R * R - dz * dz), -(shoulder + dz)]);
     }
-    pts.push([0.9, -L], [0, -L]);
-    return latheZ(pts.map(([a, b]) => [a * IN, b * IN]), 36);
+    pts.push([0, -L]);
+    return { geo: latheZ(pts.map(([a, b]) => [a * IN, b * IN]), 40), shoulder };
   };
   const he = new THREE.Group(), sh = new THREE.Group(); g.add(he, sh);
-  const heBody = mesh(make(19.05, 10.2), m.shellHE, he);
-  mesh(latheZ([[2.45, -11.0], [2.38, -11.9]].map(([a, b]) => [a * IN, b * IN]), 36), m.redBand, he);   // filled
-  mesh(latheZ([[0.9, -19.05], [1.1, -19.3], [1.08, -20.0], [0.85, -20.5], [0.45, -20.85], [0, -20.9]].map(([a, b]) => [a * IN, b * IN]), 24), m.brass, he);
-  mesh(make(15.28, 7.6), m.shellBody, sh);
-  // the time fuze: a cone of brass with its graduated rings
-  mesh(latheZ([[0.9, -15.28], [1.3, -15.45], [1.25, -16.4], [0.95, -17.6], [0.55, -18.5], [0.3, -18.8], [0, -18.85]].map(([a, b]) => [a * IN, b * IN]), 24), m.brass, sh);
-  mesh(cylZ((r + 0.075) * IN, 1.0 * IN, 36), m.copper, g, [0, 0, -1.3 * IN]);          // driving band
+  const H = make(19.05, 1.0);
+  const heBody = mesh(H.geo, m.shellHE, he);
+  // the red band on the head, filled (just above the tangent point)
+  const hb = (z) => (r - R) + Math.sqrt(R * R - (z - H.shoulder) ** 2);
+  mesh(latheZ([[hb(H.shoulder + 0.4) + 0.01, -(H.shoulder + 0.4)], [hb(H.shoulder + 1.3) + 0.01, -(H.shoulder + 1.3)]].map(([a, b]) => [a * IN, b * IN]), 40), m.redBand, he);
+  mesh(latheZ([[0.98, -19.05], [1.0, -19.25], [0.95, -19.9], [0.7, -20.45], [0.38, -20.75], [0, -20.8]].map(([a, b]) => [a * IN, b * IN]), 24), m.brass, he);
+  const S = make(15.28, 1.3);
+  mesh(S.geo, m.shellBody, sh);
+  mesh(latheZ([[1.28, -15.28], [1.3, -15.5], [1.24, -16.6], [1.02, -17.6], [0.68, -18.35], [0.4, -18.7], [0, -18.78]].map(([a, b]) => [a * IN, b * IN]), 28), m.brass, sh);
+  for (const z of [-16.0, -16.9]) mesh(cylZ(1.25 * IN, 0.06 * IN, 28), m.darkSteel, sh, [0, 0, z * IN]);   // the joins of the time rings
+  mesh(cylZ((5.125 / 2) * IN, 1.5 * IN, 40), m.copper, g, [0, 0, -1.35 * IN]);           // driving band
   g.userData.setKind = (k) => { g.userData.kind = k; he.visible = k !== 'shrapnel'; sh.visible = k === 'shrapnel'; heBody.material = k === 'gas' ? (m.shellGas || m.shellHE) : m.shellHE; };
   g.userData.setKind(kind);
   return g;

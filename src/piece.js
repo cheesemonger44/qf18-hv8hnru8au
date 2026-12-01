@@ -474,7 +474,7 @@ export class Piece {
     B.hooks.onShell && B.hooks.onShell(s, this);
 
     B.fx.muzzleBlast(pos, dir);
-    B.audio.gun(pos, this.type);
+    B.audio.gun(pos, this.type, { mv: ch.mv * mvRound, full: S.charges[S.charges.length - 1].mv });
     B.hooks.onFire && B.hooks.onFire(this, pos, dir);
 
     // recoil: the barrel runs back on the cradle in a few hundredths of a second, the buffer stops it,

@@ -449,12 +449,14 @@ export function buildEffects(scene, tex, fog, audio) {
     const g = pos.clone(); g.y = H(g.x, g.z) + 0.1;
     // (in dry country far more of it, browner, and slow to clear: a cloud in front of every gun at every
     // round, which gave the battery's position away to anyone watching)
-    for (let i = 0; i < (DRY ? 120 : 46); i++) {
+    // (a heavy gun's blast throws up more of it, further, all round the gun: k is its size)
+    const kd = Math.max(1, k), kr = Math.sqrt(kd);
+    for (let i = 0; i < Math.round((DRY ? 120 : 46) * kd); i++) {
       const a = Math.random() * Math.PI * 2;
       const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-      out.addScaledVector(dir.clone().setY(0).normalize(), DRY ? 1.6 : 1.2).normalize();
-      smoke.emit({ pos: g.clone().addScaledVector(out, rnd(0.2, 1.5)), vel: out.multiplyScalar(rnd(2, DRY ? 16 : 12)).add(new THREE.Vector3(0, rnd(0.3, DRY ? 3.5 : 2), 0)),
-        life: DRY ? rnd(6, 14) : rnd(2.5, 6), size0: rnd(0.3, 0.6), size1: DRY ? rnd(3, 6.5) : rnd(1.6, 3.6),
+      out.addScaledVector(dir.clone().setY(0).normalize(), (DRY ? 1.6 : 1.2) / kr).normalize();
+      smoke.emit({ pos: g.clone().addScaledVector(out, rnd(0.2, 1.5) * kr), vel: out.multiplyScalar(rnd(2, DRY ? 16 : 12) * kr).add(new THREE.Vector3(0, rnd(0.3, DRY ? 3.5 : 2) * kr, 0)),
+        life: DRY ? rnd(6, 14) : rnd(2.5, 6) * kr, size0: rnd(0.3, 0.6), size1: (DRY ? rnd(3, 6.5) : rnd(1.6, 3.6)) * kr,
         color: DRY ? dustCol(DUST[0], DUST[1], DUST[2], rnd(0.85, 1.1)) : dustCol(0.62, 0.55, 0.43, rnd(0.85, 1.1)),
         alpha: DRY ? rnd(0.3, 0.55) : rnd(0.25, 0.5), drag: 2.4, buoy: 0.05, fadeIn: 0.05, grow: 0.3 });
     }
