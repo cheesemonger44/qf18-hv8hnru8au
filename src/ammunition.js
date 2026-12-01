@@ -83,7 +83,7 @@ export function buildAmmoDisplay(m, type) {
     silk: mat({ color: 0xcdbf98, roughness: 0.95, side: THREE.DoubleSide }),
     lead: mat({ color: 0x7c7f84, metalness: 0.5, roughness: 0.4 }),
   };
-  const S = { steel: m.paint, he: m.shellHE, shrap: type === 'qf18' ? m.shellBody : (m.shellBlack || m.shellBody), gas: m.shellGas || m.shellBody, brass: m.brass, copper: m.copper };
+  const S = { steel: m.paint, he: m.shellHE, shrap: type === 'qf18' ? m.shellBody : (m.shellBlack || m.shellBody), gas: m.shellGas || m.shellBody, brass: m.brass, copper: m.copper, red: m.redBand, green: m.greenBand };
 
   // ---- the table ----
   const tableH = 0.78, W = 1.7, Dp = 0.8;
@@ -117,6 +117,18 @@ export function buildAmmoDisplay(m, type) {
     // the driving band: copper, pressed into a groove near the base
     const by = R * 0.75;
     part(g, [[R * 0.98, by], [R * 1.045, by + 0.002], [R * 1.045, by + R * 0.36], [R * 0.98, by + R * 0.38]], S.copper, F.copper);
+    // the painted marks, as the Treatise on Ammunition (1915) has them (docs/ground-notes.md, Shell colours):
+    // a red ring round the head of every filled shell; a red band round the body of H.E. other than lyddite
+    // (the amatol shown here), a green one on the chemical shell (its filling ASSUMED, as at the howitzer);
+    // shrapnel's nose painted red. Paint on the outside only: the cut face shows the bare steel.
+    {
+      const paint = (pts, pm) => { const pg = new THREE.LatheGeometry(pts.map(([r, y]) => D(r * 1.006, y)), 24, Math.PI / 2, Math.PI); g.add(new THREE.Mesh(pg, pm)); };
+      const red = S.red, bandTop = by + R * 0.38, mid = (bandTop + og - 0.022) / 2;
+      paint([[R, og - 0.022], [R, og - 0.010]], red);
+      if (kind === 'he') paint([[R, mid - 0.007], [R, mid + 0.007]], red);
+      if (kind === 'gas') paint([[R, mid - 0.015], [R, mid + 0.015]], S.green);
+      if (kind === 'shrapnel') { const y0 = og + (L - og) * 0.6; paint([[R * 0.87, y0], [R * 0.72, L]], red); }
+    }
     const ins = inner(R, L, og, t, b);
     const top = L, cav = [[0, b], ...ins.slice().reverse().slice(1).map(([r, y]) => [r, y]), [0, top]];
     if (kind === 'shrapnel') {

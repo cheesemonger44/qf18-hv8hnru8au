@@ -140,7 +140,7 @@ export class Man {
         const sx = (s === 'R' ? 1 : -1) * 0.185, sy = this.cur.hipsY + 0.465;
         const ex = loc.x - sx, ey = loc.y - sy, ez = loc.z, dist = Math.hypot(ex, ey, ez), excess = dist - 0.5;
         if (excess > 0) {
-          const hd = Math.hypot(ex, ez) || 1, k = Math.min(kneelNow ? 0.12 : 0.2, excess * 0.75) / hd;
+          const hd = Math.hypot(ex, ez) || 1, k = Math.min(kneelNow ? 0.17 : 0.2, excess * 0.75) / hd;
           if (Math.abs(ex * k) > Math.abs(shiftX)) shiftX = ex * k;
           if (Math.abs(ez * k) > Math.abs(shiftZ)) shiftZ = ez * k;
           if (ey < 0) lean += Math.min(0.35, excess * 0.9);
@@ -162,6 +162,9 @@ export class Man {
     }
     // walking: a forward lean into the stride
     lean += 0.07 * Math.min(1, this.speed || 0);
+    // (however the reasons to bend add up, a man bends no further than his back allows: a deep bow over
+    // work on the ground, about 85°, and no further; before this cap the reasons could add up to 140°)
+    lean = Math.min(lean, 1.48);
     c.hipsY = spring(this.sp.hips, hipsY, 5, dt); c.lean = spring(this.sp.lean, lean, 5, dt); c.twist = spring(this.sp.twist, twist, 4.5, dt);
     this.sp.hx = this.sp.hx || sp(); this.sp.hz = this.sp.hz || sp();
     const hx = spring(this.sp.hx, shiftX, 5, dt), hz = spring(this.sp.hz, Math.max(-0.2, shiftZ), 5, dt);
@@ -680,7 +683,9 @@ class Detachment {
       if (tgt) {
         // he works along the row to the next round to be fuzed
         const loc = p.site.worldToLocal(tgt.clone());
-        m.root.copy(this.world(THREE.MathUtils.clamp(loc.x, 1.3, 2.4), 0, p.separate ? 2.62 : S.no5.z)); m.root.y = H(m.root.x, m.root.z);   // (behind the cartridges, at the howitzer)
+        // (kneeling close enough behind the row to reach the round without stretching; behind the
+        // cartridges, at the howitzer)
+        m.root.copy(this.world(THREE.MathUtils.clamp(loc.x, 1.3, 2.4), 0, Math.min(p.separate ? 2.62 : S.no5.z, loc.z + 0.5))); m.root.y = H(m.root.x, m.root.z);
         if (lifting) {
           m.hand.R.t.copy(tgt).add(this.world(0.06, 0.06, -0.12).sub(this.world(0, 0, 0)));
           m.hand.L.t.copy(tgt).add(this.world(-0.06, 0.05, 0.12).sub(this.world(0, 0, 0)));

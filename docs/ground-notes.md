@@ -106,8 +106,25 @@ Corrected in this review: the H.E. and lyddite paint was drawn over the gun's ol
 turned the yellow a dark olive-brown wherever a shell was shown (at the guns, in flight); the heavies' new
 ammunition stores used a separate, brassy yellow; the 4.5-in's and 60-pr's shrapnel were drawn in the 18-pr's
 lead colour instead of black; shrapnel had no red ring or red nose; the 18-pr's and 4.5-in's H.E. had no red
-band round the body. The stores' shells are now the guns' own shell models. Still to do: the sectioned shells
-on the ammunition table carry no rings or bands.
+band round the body. The stores' shells are now the guns' own shell models. The sectioned shells on the
+ammunition table now carry the same marks (2 Dec 2026): the red head ring on every filled shell, the red body
+band on H.E., the green band on the chemical shell, the red nose on shrapnel, all painted on the outside only,
+so the cut face shows the bare steel.
 
-Which filling (amatol, T.N.T. or lyddite) each H.E. shell had in 1916 is not established here: the body band
-follows the model's stated filling, and is marked ASSUMED where the filling is.
+**The H.E. fillings in 1916.** What the sources held here say:
+
+- The *Treatise* (1915) lists the 4.5-in howitzer's high-explosive round as "lyddite shell" (its gun stores
+  include a "Box, Ammunition, Q.F., 4·5-inch Howitzer, Lyddite, Mark I"), and the 6-in on siege carriage's as
+  lyddite too (the 26-cwt came into service after this edition).
+- The 4.5-in handbook of 1920 gives the filling as "Amatol, Lyddite, or Trotyl", "of these Amatol is by far
+  the most important", in its 40/60 and 80/20 mixtures; the exploder is trotyl or C.E.
+- Secondary sources (forum discussion and general histories, not primary) agree that the 18-pr's H.E. was at
+  first filled with T.N.T. and later amatol, and the 4.5-in's at first lyddite, later amatol. The Ministry of
+  Munitions was building a factory to fill large-calibre shell with amatol from August 1915 (Chilwell).
+
+So in 1916 each of these shells could have been amatol, T.N.T. or (the howitzers') lyddite, the change-over
+being under way. The marks drawn hold for amatol and T.N.T. alike (the 1915 rule: a red band for H.E. other
+than lyddite); only a lyddite shell would have no body band. The demonstration keeps **amatol (ASSUMED)** for
+the 18-pr, 4.5-in and 6-in H.E., and lyddite for the 60-pr's common shell, as the models state. The year each
+calibre went over to amatol was not found; a primary source (the Ministry of Munitions' filling records, or a
+1916 ammunition handbook) would settle it.

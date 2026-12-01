@@ -40,7 +40,7 @@ import { buildAmmoDisplay, ammunitionSteps, buildBurstDemo } from './ammunition.
 import { nightSteps } from './night.js';
 import { zBritish, zGerman, zSupport, nearTrench, worksMask } from './front.js';
 import { AIR, setAir, weatherAir } from './air.js';
-import { buildFirePlan } from './fireplan.js';
+import { buildFirePlan, COLOURS as FP_COLOURS } from './fireplan.js';
 
 const $ = (id) => document.getElementById(id);
 // Each piece of ordnance supplies its model, ballistics, labels, views and tutorial (src/guns/*.js).
@@ -61,7 +61,7 @@ function setupPage(spec, p) {
   $('hint-aos').textContent = `(${spec.aosHint})`;
   $('sl-trav').min = String(-spec.travMax); $('sl-trav').max = String(spec.travMax);
   document.querySelectorAll('[data-pick]').forEach((b) => b.classList.toggle('on', b.dataset.pick === p.id));
-  $('pick-note').textContent = `${p.id} · ${spec.name}`;
+  $('pick-note').textContent = spec.name;
 }
 const loaderFill = $('loader-fill'), loaderMsg = $('loader-msg');
 const step = async (pct, msg) => {
@@ -712,7 +712,7 @@ async function main() {
     $('sl-aos').value = String(o.aos);
     $('sl-trav').value = String(o.defl);
     const qe = bb.yardsToQE(o.yds, ci, o.ammo);
-    $('v-range').textContent = fmtYds(o.yds);
+    document.querySelectorAll('[data-v=range]').forEach((e) => { e.textContent = fmtYds(o.yds); });
     // The Q.E. and fuze as the gun is actually laid: your own gun's (with its wind allowance) if it is in
     // this battery. The gun elevates only so far in all, angle of sight included; beyond that the Q.E. for
     // the range cannot be given, and the shell (and the fuze set for it) follow the elevation it reaches.
@@ -758,7 +758,7 @@ async function main() {
     $('ammo-gas').hidden = !withHow;
     $('ammo-seg').classList.toggle('with-gas', withHow);
     $('ammo-gas').classList.toggle('on', unitBats().some((b) => typeOf(b) === 'how45' && orders[b].ammo === 'gas'));
-    $('charge-seg').hidden = !withHow;
+    $('charge-seg').hidden = !withHow; $('charge-row').hidden = !withHow;
     document.querySelectorAll('#charge-seg button').forEach((b) => b.classList.toggle('on', withHow && +b.dataset.charge === orders.D.charge));
     // who fires, and what that means
     const bats = unitBats(), nGuns = state.scope === 'gun' ? 1 : bats.length * 4;
@@ -789,6 +789,7 @@ async function main() {
     refreshBigLabels();
     if (HV) syncHeavy();
     syncArm();
+    syncPick();
     refreshStatus();
   };
   // Orders to one battery. Choosing a target lays the battery on it from its own position: the trails
@@ -1971,7 +1972,6 @@ async function main() {
     state.hInterval = 10;
     document.querySelectorAll('[data-siege]').forEach((e) => { e.hidden = false; });
     document.querySelector('.gunmap').classList.add('with-siege');
-    $('gp-label').textContent = 'The sixteen guns, and the heavy artillery';
     if (heavies.batteries.some((b) => b.TY.id === 'gun60')) { document.querySelectorAll('[data-heavy60]').forEach((e) => { e.hidden = false; }); document.querySelector('.gunmap').classList.add('with-heavy60'); }
     const sel = $('sel-heavy-target');
     const groups = {};
@@ -2082,7 +2082,7 @@ async function main() {
   const HUI = {
     how6: {
       t1: 'Ordnance, B.L. 6-in. 26-cwt. Howitzer Mk I', t2: (no) => `on Carriage, Travelling, Mk I · No. ${no} Howitzer, Siege Battery, Royal Garrison Artillery`,
-      doc: (no) => `6-inch Howitzer · Siege battery No. ${no}`, pick: (id) => `${id} · 6-inch howitzer`, bore: 'Down the bore of the 6-inch, from behind the open breech',
+      doc: (no) => `6-inch Howitzer · Siege battery No. ${no}`, pick: () => '6-inch howitzer', bore: 'Down the bore of the 6-inch, from behind the open breech',
       reach: 'the 6-in howitzer', hint: 'The siege battery is laid from its centre, its four howitzers parallel. The corps’ heavy artillery was not under the brigade’s orders; here you direct it as the corps would.',
       ammo: [['he', 'H.E., 100 lb', '100-lb H.E. shell, with the No. 101 percussion fuze (1916)'], [null, 'Shrapnel', 'A 100-lb shrapnel shell for the 6-in howitzer existed (905 bullets), but nothing found shows the 26-cwt firing it in 1916'], ['gas', 'Gas', 'Chemical shell Mk VIII, 100 lb, a small burster; which filling was fired in 1916 is not known']],
       charges: ['1', '2', '3', '4'], chargeTip: 'The 1916 cartridge was made up in four portions: charge 1 is the first portion alone, charge 4 the whole. Laid on a target, the battery takes the smallest charge that reaches, unless you choose one',
@@ -2090,7 +2090,7 @@ async function main() {
     },
     gun60: {
       t1: 'Ordnance, B.L. 60-pr. Mk I', t2: (no) => `on Carriage, Field, Mk I · No. ${no} Gun, Heavy Battery, Royal Garrison Artillery`,
-      doc: (no) => `60-pounder · Heavy battery No. ${no}`, pick: (id) => `${id} · 60-pounder`, bore: 'Down the bore of the 60-pounder, from behind the open breech',
+      doc: (no) => `60-pounder · Heavy battery No. ${no}`, pick: () => '60-pounder', bore: 'Down the bore of the 60-pounder, from behind the open breech',
       reach: 'the 60-pounder', hint: 'The heavy battery is laid from its centre, its four guns parallel. The corps’ heavy artillery was not under the brigade’s orders; here you direct it as the corps would.',
       ammo: [['he', 'Lyddite, 60 lb', 'Common lyddite, 60 lb, 2 c.r.h., percussion fuze (1916)'], ['shrapnel', 'Shrapnel', 'Shrapnel Mk I, 60 lb, about 990 bullets, time and percussion fuze No. 83: set by the range table to burst short of and above the target'], [null, 'Gas', 'The 60-pr chemical shell (Mk Vc, 8 c.r.h.) came with the 1917 shells; not modelled']],
       charges: ['Reduced', 'Full'], chargeTip: 'Full charge 9 lb 7 oz of cordite (2,080 ft/s); reduced charge 4 lb 15 oz (1,550 ft/s). Laid on a target, the battery takes the smaller charge if it reaches, unless you choose one',
@@ -2101,11 +2101,11 @@ async function main() {
   // the ammunition, charge and range controls for the kind of piece you are with
   function heavyControls() {
     const U = hui();
-    const ab = document.querySelectorAll('.seg.with-gas button');
+    const ab = document.querySelectorAll('[data-heavy] .seg.with-gas button');
     U.ammo.forEach(([k, txt, tip], i) => { const b = ab[i]; if (!b) return; b.textContent = txt; b.title = tip; b.disabled = !k; if (k) b.dataset.hammo = k; else delete b.dataset.hammo; });
-    const cb = [...document.querySelectorAll('.seg.charges [data-hcharge]')].filter((b) => b.dataset.hcharge !== 'auto');
+    const cb = [...document.querySelectorAll('[data-heavy] .seg.charges [data-hcharge]')].filter((b) => b.dataset.hcharge !== 'auto');
     cb.forEach((b, i) => { b.hidden = i >= U.charges.length; if (i < U.charges.length) b.textContent = U.charges[i]; });
-    document.querySelector('.seg.charges').title = U.chargeTip;
+    document.querySelector('[data-heavy] .seg.charges').title = U.chargeTip;
     $('sl-hv-range').max = String(U.rangeMax);
     if ($('hv-hint')) $('hv-hint').textContent = U.hint;
   }
@@ -2138,7 +2138,7 @@ async function main() {
     $('sl-hv-defl').value = String(b.defl || 0); $('v-hv-defl').textContent = `${Math.abs(b.defl || 0).toFixed(1)}° ${(b.defl || 0) > 0.05 ? 'right' : (b.defl || 0) < -0.05 ? 'left' : ''}`;
     $('hv-lay-for').textContent = `for the ${TY.unit.toLowerCase()}`;
     $('hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} yds`;
-    $('hv-qe').textContent = `${b.qe.toFixed(1)}° · ${TY.id === 'how6' ? 'ch. ' + cname : cname.toLowerCase()}`;
+    $('hv-qe').innerHTML = `${b.qe.toFixed(1)}°<small>${TY.id === 'how6' ? 'charge ' + cname : cname.toLowerCase() + ' charge'}</small>`;
     $('hv-tof').textContent = b.fuzeT ? `${b.tof.toFixed(1)} s, fuze` : `${b.tof.toFixed(0)} s`;
     $('hv-note').textContent = b.rangeYds > b.maxYds ? `Out of range: ${U.reach} reaches about ${fmt(b.maxYds)} yds with its full charge.`
       : `${t.id ? `Laid on the ${t.name.toLowerCase()}` : 'Laid by range and line'}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} yds inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
@@ -2181,9 +2181,31 @@ async function main() {
     const url = new URL(location.href); url.searchParams.set('gun', hp.id); history.replaceState(null, '', url);
   }
   // the arm: R.F.A. (the field brigade) or R.G.A. (the heavy batteries)
-  const syncArm = () => {
-    if ($('gp-label')) $('gp-label').textContent = heavies ? 'Any gun on the line' : 'Any of the sixteen';
+  const syncArm = () => {};
+  // Your gun's panel: the battery's row of guns, its badge in the battery's colour, and which batteries fire
+  const BTY_NAMES = { A: 'A Battery', B: 'B Battery', C: 'C Battery', D: 'D Battery', S: 'the siege battery', H: 'the heavy battery' };
+  const syncPick = () => {
+    const id = HV ? HV.id : P.id, bty = id[0], how = bty === 'D' || bty === 'S';
+    document.querySelectorAll('.yg-guns .bty').forEach((e) => e.classList.toggle('cur', e.dataset.bty === bty));
+    document.querySelectorAll('[data-pickbty]').forEach((e) => {
+      const k = e.dataset.pickbty;
+      e.classList.toggle('on', k === bty);
+      e.classList.toggle('fires', !!document.querySelector(`[data-pick^="${k}"].fires`));
+      e.style.setProperty('--c', FP_COLOURS[k]);
+    });
+    const badge = $('yg-badge'); badge.textContent = id; badge.style.setProperty('--c', FP_COLOURS[bty]);
+    $('yg-sub').textContent = `No. ${id[1]} ${how ? 'howitzer' : 'gun'}, ${BTY_NAMES[bty]}`;
   };
+  document.querySelectorAll('[data-pickbty]').forEach((b) => b.addEventListener('click', () => {
+    const cur = HV ? HV.id : P.id;
+    if (b.dataset.pickbty !== cur[0]) selectAny(b.dataset.pickbty + cur[1]);
+  }));
+  // the panel's folding sections stay as you left them
+  document.querySelectorAll('details[data-remember]').forEach((d) => {
+    const k = 'qf18.open.' + d.dataset.remember;
+    try { d.open = localStorage.getItem(k) === '1'; } catch (e) { /* (no storage) */ }
+    d.addEventListener('toggle', () => { try { localStorage.setItem(k, d.open ? '1' : '0'); } catch (e) { /* (no storage) */ } });
+  });
   // leave the siege battery for a field gun
   function leaveHeavy() {
     if (!HV) return;
