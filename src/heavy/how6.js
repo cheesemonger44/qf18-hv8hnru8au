@@ -125,8 +125,8 @@ export function buildCartridge6(m) {
 //   · nave flanges about 13 in across (Plate X: the front flange, with its bolts on a 10-in circle), the
 //     dust cap about 6 in across and 5 in long with a rounded end (ASSUMED from the same photograph)
 // (wheel coordinates: x outwards along the axle, the tread's centre plane at x = 0)
-const latheX = (pts, segs = 48) => new THREE.LatheGeometry(pts.map(([r, x]) => new THREE.Vector2(r * IN, x * IN)), segs).rotateZ(-Math.PI / 2);
-function buildWheel6(m) {
+export const latheX = (pts, segs = 48) => new THREE.LatheGeometry(pts.map(([r, x]) => new THREE.Vector2(r * IN, x * IN)), segs).rotateZ(-Math.PI / 2);
+export function buildWheel6(m) {
   const w = new THREE.Group();
   const R = H6.wheelR, TT = 0.875, TW = H6.tyreW, FD = 4.0, FW = 5.5;
   const rT = R - TT, rF = rT - FD;              // the tyre's inside (the felloes' sole) and the felloes' bosom
@@ -206,7 +206,7 @@ function buildWheel6(m) {
 
 // a plate along a polyline in plan: stations { z, x (centre of the plate), yTop, yBot } in inches; t
 // thick (inches), outer side +1 or −1 for which face carries the rivet rows
-function sidePlate(stations, t) {
+export function sidePlate(stations, t) {
   const pos = [], idx = [];
   const n = stations.length;
   const pt = (s, dx, y) => [(s.x + dx) * IN, y * IN, s.z * IN];
@@ -234,10 +234,10 @@ function sidePlate(stations, t) {
   return g;
 }
 // a flat plate through three or more points given in inches (in order round its edge), double-sided
-function plateIn(parent, mat, pts) { return quadPlate(parent, mat, pts.map(([x, y, z]) => v(x, y, z))); }
-const ds = (m, k) => { if (k === 'paint' && m.paintDS) return m.paintDS; const key = k + 'DS'; if (!m[key]) { m[key] = m[k].clone(); m[key].side = THREE.DoubleSide; } return m[key]; };
+export function plateIn(parent, mat, pts) { return quadPlate(parent, mat, pts.map(([x, y, z]) => v(x, y, z))); }
+export const ds = (m, k) => { if (k === 'paint' && m.paintDS) return m.paintDS; const key = k + 'DS'; if (!m[key]) { m[key] = m[k].clone(); m[key].side = THREE.DoubleSide; } return m[key]; };
 // a side profile (z, y in inches) extruded across x (inches, centre and thickness)
-function profileX(pts, x, t) {
+export function profileX(pts, x, t) {
   const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z * IN, y * IN)));
   const g = new THREE.ExtrudeGeometry(s, { depth: t * IN, bevelEnabled: true, bevelThickness: 0.12 * IN, bevelSize: 0.12 * IN, bevelSegments: 1, curveSegments: 10 });
   // shape (z, y) in its xy plane, extruded along +z: turn it so the shape's x is the world z
@@ -911,4 +911,4 @@ export function buildHow6(m) {
   return gun;
 }
 
-function cylY(r, len, segs = 12) { return new THREE.CylinderGeometry(r, r, len, segs); }
+export function cylY(r, len, segs = 12) { return new THREE.CylinderGeometry(r, r, len, segs); }

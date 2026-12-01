@@ -31,6 +31,7 @@ import { buildMaterials } from './textures.js';
 import { buildGun } from './gun.js';
 import { buildHowitzer } from './howitzer.js';
 import { buildHow6 } from './heavy/how6.js';
+import { buildGun60 } from './heavy/gun60.js';
 import { bakeGun } from './bake.js';
 
 const $ = (id) => document.getElementById(id);
@@ -53,6 +54,12 @@ const S = {
   mk18: 'Explanatory List of Service Markings, 1918, Plate II: a cartridge filled 27.10.16 (docs/research-6in-ranges-ammo.md)',
   toa: 'Treatise on Ammunition, 1915, Table 19 (docs/research-6in-ranges-ammo.md §2)',
   oh: 'Official History (Edmonds, 1916 vol. 1), as tabulated by The Long, Long Trail (docs/heavy-artillery-notes.md)',
+  h60: 'Handbook for the 60-pr. B.L. Gun, Mk I, War Office, 1909 (Plates I, III, VII; table p. 14) (docs/research-60pdr.md)',
+  h60b: 'Handbook of the B.L. 60-pr. Marks I to I** Guns on Marks I and III Field Carriages, War Office, 1921 (docs/research-60pdr.md)',
+  gd60: '60-pr. B.L. Gun, Section Gun Drill, 1912, reprinted 1915 (docs/research-60pdr.md)',
+  rt60: '60-pr. range tables 1916–18, AWM2023.9.12 (docs/research-60pdr.md)',
+  fsm60: 'Field Service Manual, Heavy Artillery (B.L. 60-pr.) Battery, 1916 (docs/research-60pdr.md)',
+  fat14: 'Field Artillery Training, 1914 (docs/research-60pdr.md)',
   readme: 'README.md',
   brig: 'README: The brigade (four guns to a battery from May 1916)',
   barr: 'README: The creeping barrage (a typical figure; it varied from one attack to another)',
@@ -180,6 +187,47 @@ const GUNS = [
       rofMax: f('2 rounds a minute', S.w6),
       tasks: f('The corps’ fire plan: trenches, emplacements, strong points and hostile batteries; roads and railways', 'docs/heavy-artillery-notes.md: Tasks on the Somme (Official History via The Long, Long Trail)'),
       somme: f('104', S.oh, 'on 25,000 yds of front'),
+    },
+  },
+  {
+    id: 'gun60', name: '60-pounder gun', short: '60-pr', sub: 'Heavy gun · R.G.A.', colour: '#8fae6a',
+    build: (m) => { const g = buildGun60(m); bakeGun(g, g.keep); return g; },
+    pose: (g, deg) => {
+      Object.assign(g, { travDeg: 0, recoilPos: 0, breechT: 0 });
+      g.setElev(deg);
+    },
+    elevMax: 21.5,
+    mapYdsBehind: null,
+    // the range tables: full charge (2,080 ft/s) and reduced (1,550 ft/s), 2-c.r.h. shell, at the carriage's
+    // 21° 30′; the 8-c.r.h. shell of 1917 reached about 12,280 yds
+    ranges: { max: 10850, charges: [{ n: 'reduced', yds: 8520 }, { n: 'full', yds: 10850 }], alt: '12,280 yds with the 8-c.r.h. shell of 1917' },
+    stats: {
+      designation: 'Ordnance, B.L. 60-pr. Mk I on Carriage, Field, B.L. 60-pr. Mk I',
+      kind: 'Heavy (field) gun',
+      arm: f('Royal Garrison Artillery: a heavy battery of four, under the corps heavy artillery (six from mid-1916 on the Western Front, by one secondary source)', `${S.fsm60}; Wikipedia citing Farndale`),
+      calibre: f('5 in (60-lb shell)', S.h60),
+      barrel: f('168.05 in long; bore 32 calibres; 24 grooves; wire-wound. The gun alone 39 cwt (4,368 lb)', S.h60),
+      breech: f('Single-motion interrupted screw, hinged on the right: one pull opens it; fired by lanyard and friction tube', `${S.h60}; ${S.gd60}`, 'the tube for 1916–17 assumed from the 1915 drill'),
+      weight: f('91 cwt 3 qr 7 lb (10,283 lb; 4,664 kg)', S.h60, 'carriage with gun and two firing shoes; 88 cwt packed in 1921'),
+      length: f('21 ft 7 in on the ground', S.h60, 'trail on the ground, with the gun'),
+      boreH: f('4 ft 4.4 in', S.h60),
+      wheels: f('5 ft, 14 spokes, 6-in tyres', S.h60),
+      track: f('5 ft 2 in', S.h60, 'the plan measures 58.4 in between tyre centres: unresolved'),
+      shield: f('None', S.fat14, '“unprovided with shields”'),
+      shell: f('60 lb (common lyddite, shrapnel; H.E. with 6 lb of explosive, 8 c.r.h., from 1917)', `${S.h60}; ${S.h60b}`),
+      natures: f('Shrapnel and common lyddite in 1914–16; H.E., shrapnel and gas, 8 c.r.h., from 1917', `${S.h60b}; ${S.rt60}`),
+      loading: f('Separate: shell rammed, then the cartridge in a silk bag, no case. Full charge 9 lb 7 oz cordite; reduced 4 lb 15 oz', `${S.h60}; ${S.rt60}`),
+      mv: f('2,080 ft/s full; 1,550 ft/s reduced', S.rt60),
+      range: f('10,850 yds full charge at 21° 30′ (2-c.r.h.); 12,280 yds with the 8-c.r.h. shell', S.rt60, 'the range tables run to 34° 48′, with the trail dug in'),
+      elev: f('−5° to +21° 30′', S.h60),
+      trav: f('4° each side; 3° above 16½°', S.h60),
+      recoil: f('About 55 in, constant at every elevation (60 in at most); hydraulic buffer, two spring running-out presses', `${S.h60}; ${S.h60b}`),
+      detachment: f('Ten: Nos. 1 to 10', S.gd60),
+      laying: f('No. 3 lays (oscillating sight for elevation, dial sight for line); No. 4 works the gears, loads and rams', S.gd60),
+      rofNormal: f(null, null, 'not found in the handbooks or drill'),
+      rofMax: f(null, null, 'not found'),
+      tasks: f('With the other heavies on the Somme: hostile batteries, railways and roads, trenches and strong points', 'docs/heavy-artillery-notes.md: Tasks on the Somme (Official History via The Long, Long Trail)', 'the heavies as a whole; no source found gives the 60-pr’s share'),
+      somme: f('128', S.oh, 'on 25,000 yds of front'),
     },
   },
 ];
