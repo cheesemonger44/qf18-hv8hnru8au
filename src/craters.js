@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { mulberry } from './environment.js';
 import { H, groundNormal } from './ground.js';
 import { holeMaterials, ORDER } from './trenches.js';
+import { MAP } from './maps.js';
 
 // The first OLD instances are the old craters of the shelled ground, placed once and kept (add with
 // { old: true }); the rest are the session's own, the oldest reused once there are more than that.
@@ -44,12 +45,12 @@ function spoilTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d');
   const grd = g.createRadialGradient(128, 128, 30, 128, 128, 128);
-  grd.addColorStop(0, 'rgba(40,30,20,0.85)'); grd.addColorStop(0.45, 'rgba(48,37,25,0.55)'); grd.addColorStop(1, 'rgba(48,37,25,0)');
+  grd.addColorStop(0, 'rgba(78,62,44,0.8)'); grd.addColorStop(0.45, 'rgba(86,70,50,0.5)'); grd.addColorStop(1, 'rgba(86,70,50,0)');   // (turned earth: browner and lighter than the turf in shade)
   g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 900; i++) {
     const a = rand() * Math.PI * 2, d = 40 + Math.pow(rand(), 1.6) * 88;
     const x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
-    g.fillStyle = rand() < 0.15 ? `rgba(170,160,140,${0.2 + rand() * 0.3})` : `rgba(32,24,16,${0.25 + rand() * 0.45 * (1 - d / 140)})`;
+    g.fillStyle = rand() < 0.15 ? `rgba(170,160,140,${0.2 + rand() * 0.3})` : `rgba(${rand() < 0.5 ? '44,34,24' : '96,80,58'},${0.25 + rand() * 0.45 * (1 - d / 140)})`;
     g.beginPath(); g.arc(x, y, 0.8 + rand() * 3.2 * (1 - d / 150), 0, Math.PI * 2); g.fill();
   }
   const t = new THREE.CanvasTexture(c);
@@ -120,14 +121,24 @@ export function buildCraters(scene, ground) {
   {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     for (const im of [caps, clears, bowls, rims, spoil, pools]) for (let i = 0; i < CAP; i++) im.setMatrixAt(i, zero);
+    const white = new THREE.Color(1, 1, 1);
+    for (const im of [bowls, rims, spoil]) for (let i = 0; i < CAP; i++) im.setColorAt(i, white);
   }
+  // Age. A fresh crater is raw: its lip sharp and high, its earth bare and lighter than the turf, its spoil
+  // thrown out round it. Over the months weeds and grass come back over the spoil and down into the bowl,
+  // and rain and frost wear the lip down; an old crater is a softened, green hollow. (In the photographs of
+  // 1916 the old craters of the earlier fighting are grown over between the fresh ones; how fast is ASSUMED.)
+  // (in dry country nothing much grows back: the lip only weathers to the colour of the dust)
+  const GROWN = MAP.dry ? new THREE.Color(0.95, 0.9, 0.8) : MAP.summer ? new THREE.Color(0.62, 0.68, 0.46) : new THREE.Color(0.56, 0.62, 0.46);
+  const tint = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
 
   let n = 0, old = 0, top = 0;   // the session's craters, the old ones, and the highest instance used + 1
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const tilt = new THREE.Quaternion(), nrm = new THREE.Vector3(), up = new THREE.Vector3();
   const craters = { changed: false, list: [], holes: [] };   // (holes: where each is, for what must not stand in one)
   // size: { r, d } radius and depth in metres
-  // opts.old: one of the old craters of the shelled ground (kept for good); opts.water: with a pool in it
+  // opts.old: one of the old craters of the shelled ground (kept for good); opts.water: with a pool in it;
+  // opts.age: 0 fresh (the default) to 1, grown over and worn down
   craters.add = (pos, size, opts = {}) => {
     if (!size) return;
     let i;
@@ -146,12 +157,16 @@ export function buildCraters(scene, ground) {
     caps.setMatrixAt(i, m.compose(p.set(pos.x, g, pos.z).addScaledVector(up, 0.002), q, s.set(r * sq, 1, r)));
     clears.setMatrixAt(i, m);
     bowls.setMatrixAt(i, m.compose(p.set(pos.x, g, pos.z), q, s.set(r * sq, d, r)));
-    rims.setMatrixAt(i, m.compose(p, q, s.set(r * sq, d, r)));
-    spoil.setMatrixAt(i, m.compose(p.set(pos.x, g, pos.z).addScaledVector(up, 0.006), q, s.set(r * sq, 1, r)));
+    const age = Math.min(1, Math.max(0, opts.age || 0));
+    rims.setMatrixAt(i, m.compose(p, q, s.set(r * sq, d * (1 - 0.6 * age), r)));
+    spoil.setMatrixAt(i, m.compose(p.set(pos.x, g, pos.z).addScaledVector(up, 0.006), q, s.set(r * sq * (1 - 0.55 * age), 1, r * (1 - 0.55 * age))));
+    rims.setColorAt(i, tint.copy(WHITE).lerp(GROWN, age * 0.9));
+    spoil.setColorAt(i, tint.copy(WHITE).lerp(GROWN, age));
+    bowls.setColorAt(i, tint.copy(WHITE).lerp(GROWN, age * 0.75));
     // the pool: its surface level (not tilted with the slope), about half-way down; as wide as the bowl is there
     if (opts.water) pools.setMatrixAt(i, m.compose(p.set(pos.x, g - d * 0.55, pos.z), q.identity(), s.set(r * sq * 0.82, 1, r * 0.82)));
     else pools.setMatrixAt(i, m.makeScale(0, 0, 0));
-    for (const im of [caps, clears, bowls, rims, spoil, pools]) { im.count = top; im.instanceMatrix.needsUpdate = true; }
+    for (const im of [caps, clears, bowls, rims, spoil, pools]) { im.count = top; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     craters.changed = true;
   };
   craters.count = () => old + Math.min(n, CAP - OLD);

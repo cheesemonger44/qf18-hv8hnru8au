@@ -41,6 +41,9 @@ import { nightSteps } from './night.js';
 import { zBritish, zGerman, zSupport, nearTrench, worksMask } from './front.js';
 import { AIR, setAir, weatherAir } from './air.js';
 import { buildFirePlan, COLOURS as FP_COLOURS } from './fireplan.js';
+import { buildWear } from './wear.js';
+import { buildBalloons } from './balloons.js';
+import { buildLitter } from './litter.js';
 
 const $ = (id) => document.getElementById(id);
 // Each piece of ordnance supplies its model, ballistics, labels, views and tutorial (src/guns/*.js).
@@ -261,14 +264,24 @@ async function main() {
     let k = 1916;
     const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
     const mx = layout.mid.x;
+    // Sizes run from the field guns' to the heavies' with every size between (charges, fuzes and ground all
+    // differ), most of them small; shells fall where others fell, so many lie in clusters, their lips
+    // running into one another; and they are of every age, from last night's to months old and grown over.
+    const recent = [];
     for (let tries = 0, placed = 0; tries < 12000 && placed < 680; tries++) {
-      const x = mx + (rand() - 0.5) * 3800, zb = zBritish(x), zg = zGerman(x), u = rand();
-      const z = u < 0.6 ? zg + (zb - zg) * rand() : u < 0.85 ? zg - rand() * 330 : zb + rand() * 260;
+      let x, z;
+      if (recent.length && rand() < 0.35) {
+        const o = recent[Math.floor(rand() * recent.length)], a = rand() * Math.PI * 2, d = o.r * (1.3 + rand() * 1.2);
+        x = o.x + Math.cos(a) * d; z = o.z + Math.sin(a) * d;
+      } else {
+        x = mx + (rand() - 0.5) * 3800; const zb = zBritish(x), zg = zGerman(x), u = rand();
+        z = u < 0.6 ? zg + (zb - zg) * rand() : u < 0.85 ? zg - rand() * 330 : zb + rand() * 260;
+      }
       if (nearTrench(x, z, 6) || TARGETS.some((t) => Math.hypot(t.x - x, t.z - z) < 14)) continue;
       if (rand() > worksMask(x, z)) continue;   // (on an open front, only round the works)
-      const b = rand();
-      const size = b < 0.4 ? { r: 1.5, d: 0.7 } : b < 0.75 ? { r: 2.4, d: 1.1 } : b < 0.95 ? { r: 3.4, d: 1.6 } : { r: 5, d: 2.4 };
-      craters.add(new THREE.Vector3(x, H(x, z), z), size, { old: true, water: rand() < 0.3 });
+      const r = 1.2 * Math.exp(Math.pow(rand(), 2.2) * Math.log(4.6)), age = Math.pow(rand(), 0.7);
+      craters.add(new THREE.Vector3(x, H(x, z), z), { r, d: r * (0.42 + 0.1 * rand()) }, { old: true, age, water: rand() < 0.15 + 0.25 * age });
+      recent.push({ x, z, r }); if (recent.length > 40) recent.shift();
       placed++;
     }
   }
@@ -458,6 +471,7 @@ async function main() {
     clearTimeout(captionTimer);
     captionTimer = setTimeout(() => el.classList.remove('show'), secs * 1000);
   };
+  let wear = null;   // the blast marks and footpaths (src/wear.js), once the guns stand
   const brigade = buildBrigade({
     scene, m, tex, specs, layout, sched, ease, fx, shells, audio, camera, fuzeText, craters, cond,
     hooks: {
@@ -481,6 +495,7 @@ async function main() {
       onFire: (p, pos) => {
         if (nightDemo.armed && nightDemo.first === null) nightDemo.first = sched.t;
         crew.fired(p);
+        if (wear) wear.fired(p.id);
         if (fplan) fplan.fired(p.battery);
         state.rounds++; $('v-rounds').textContent = state.rounds;
         state.blast = { pos: pos.clone(), time: clockT };
@@ -509,6 +524,9 @@ async function main() {
   }
   for (const b of BATTERY_IDS) brigade.lay(b, orders[b], true);
   emp.placePosts(brigade.pieces);   // (in line with each gun's dial sight, as it stands on its zero line)
+  wear = buildWear(scene, { brigade, heavies, craters });
+  buildLitter(scene, { heavies, latrines: wear.latrines });   // what men leave lying about a position (src/litter.js)
+  const balloons = buildBalloons(scene);   // kite balloons behind both lines (src/balloons.js)
   // Who fires: your gun alone (a ranging round), your battery, or the brigade (any of its four
   // batteries). Orders from the panel go to the batteries that fire; your gun takes its battery's.
   state.scope = 'battery';
@@ -1321,6 +1339,8 @@ async function main() {
     return t ? `${t.name.toLowerCase()} (${BATTERIES[b].name})` : `where ${BATTERIES[b].name}'s rounds will fall`;
   };
   const VIEWS = {
+    // beside the observers in the basket of the kite balloon behind the brigade
+    balloon: () => balloons.view(),
     // a gun's own views are in its own frame, so they follow it wherever it stands and whichever way it is laid
     ...Object.fromEntries(Object.keys(specs.qf18.views).concat(Object.keys(specs.how45.views)).map((k) => [k, () => {
       const v = (spec.views[k] || spec.views.overview)();
@@ -1882,7 +1902,7 @@ async function main() {
       }
       if (EYES[v]) { lookThrough(v); return; }
       setCamMode('orbit');
-      flyTo(...VIEWS[v](), v === 'target' || v === 'brigade' || v === 'barrage' ? 2.2 : 1.4);
+      flyTo(...VIEWS[v](), v === 'target' || v === 'brigade' || v === 'barrage' || v === 'balloon' ? 2.2 : 1.4);
     });
   });
   // ---------------- the controls ----------------
@@ -1966,6 +1986,7 @@ async function main() {
           state.blast = { pos: pos.clone(), time: clockT }; shake(Math.min(3.0, 10 * S * S / (dd + 3)), Math.min(3.0, 22 * (S - 1) * S / (dd + 8))); feel(S, dd);
           state.hRounds = (state.hRounds || 0) + 1; $('hv-rounds').textContent = state.hRounds;
           if (fplan) fplan.fired(p.TY.prefix);
+          if (wear) wear.fired(p.id);
         },
       },
     };
@@ -3289,6 +3310,7 @@ async function main() {
     shells.update(dt);
     warElsewhere(dt);
     fx.update(dt, camera, WIND, rdt);
+    balloons.update(dt, camera, state.camMode === 'orbit' ? controls : null);
     // (the dust over the targets thickens and settles between rounds: the post's log shows it as it goes)
     if (MAP.dry && state.camMode === 'op' && (dustLogT -= rdt) <= 0) { dustLogT = 2; renderOpLog(); }
     const menMoved = infantry.update(dt);

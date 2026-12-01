@@ -289,7 +289,7 @@ export function buildEmplacements(scene) {
           const x = bat.x - 1.5 * GUN_INTERVAL + (r2() - 0.5) * 110, z = bat.z + (r2() - 0.5) * 120;
           // (not on an emplacement, a dug-out, the duckboards or a command post)
           if (GUN_SPOTS.some((s) => Math.hypot(x - s.x, z - s.z) < 9) || Math.abs(z - bat.z - 9.5) < 3 || Math.hypot(x - bat.x - 26, z - bat.z - 16) < 8) continue;
-          craters.add(new THREE.Vector3(x, H(x, z), z), r2() < 0.7 ? { r: 1.4, d: 0.7 } : { r: 2.6, d: 1.4 });
+          craters.add(new THREE.Vector3(x, H(x, z), z), r2() < 0.7 ? { r: 1.4, d: 0.7 } : { r: 2.6, d: 1.4 }, { age: 0.15 + 0.6 * r2() });   // (from the past week or two)
         }
       }
     },

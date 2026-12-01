@@ -474,6 +474,7 @@ export class Piece {
     B.hooks.onShell && B.hooks.onShell(s, this);
 
     B.fx.muzzleBlast(pos, dir);
+    B.fx.muzzleTrickle && B.fx.muzzleTrickle(gun);
     B.audio.gun(pos, this.type, { mv: ch.mv * mvRound, full: S.charges[S.charges.length - 1].mv });
     B.hooks.onFire && B.hooks.onFire(this, pos, dir);
 

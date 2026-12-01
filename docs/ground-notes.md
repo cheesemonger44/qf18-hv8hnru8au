@@ -24,9 +24,8 @@ changed, and what each part rests on.
 
 - **Trodden ground and footpaths** round each position, and **the wagons' track** running back from it.
   Ammunition came up from the wagon lines by night; tracks to a position were what most often gave it away
-  in air photographs, and hiding them was a large part of camouflage discipline (general; the wording of
-  the period's camouflage instructions has not been checked here). The tracks' course is the
-  demonstration's.
+  in air photographs, and hiding them was a large part of camouflage discipline (Ives, 1920, and the AWM:
+  see "Blast marks and footpaths" below). The tracks' course is the demonstration's.
 - **The battery's ammunition store** (src/batterystore.js), beside the track about 30 m behind the guns:
   - 18-pounder rounds came up in **cane shell baskets**, one round to a basket: a tapering tube, open at
     both ends, woven on a mould to fit the round tight; the round put in at the wide end; most with a leather
@@ -128,3 +127,92 @@ than lyddite); only a lyddite shell would have no body band. The demonstration k
 the 18-pr, 4.5-in and 6-in H.E., and lyddite for the 60-pr's common shell, as the models state. The year each
 calibre went over to amatol was not found; a primary source (the Ministry of Munitions' filling records, or a
 1916 ammunition handbook) would settle it.
+
+## Blast marks and footpaths (src/wear.js)
+
+- **Blast marks.** "Another indication is the blast marks in front of the gun muzzles": H. E. Ives,
+  *Airplane Photography* (1920), on reading the photographs of 1917–18, where blast marks and tracks are the
+  signs that a battery is in use ("Tracks in the snow show which trenches or batteries are in actual use";
+  [bookdome.com](https://bookdome.com/arts/Airplane-Photography/The-Interpretation-Of-Aerial-Photographs-Continued.html)).
+  The Canadian War Museum's Vimy Ridge air photograph of early 1917 notes that snow made the blast marks of
+  active batteries easy to see ([warmuseum.ca](https://www.warmuseum.ca/firstworldwar/objects-and-photos/photographs/battles-and-fighting-photographs/vimy-ridge-from-the-air/)).
+  Each gun's mark is a fan on its battery's line of fire, scorched close in and the grass beaten flat and
+  bleached further out; half made at the start (the guns have been in action some days), darker as the gun
+  fires. Its size (18-pr 15 m, 4.5-in 10 m, 6-in 14 m, 60-pr 24 m), shape, colour and rate of darkening are
+  ASSUMED: no source measures one.
+- **Footpaths.** A position could not be hidden "without the position being given away in the air
+  photograph by tracks and gun pits" (Heming, after the war, quoted by the Australian War Memorial,
+  "What did we do before Google Earth?", 2011, [awm.gov.au](https://www.awm.gov.au/articles/blog/what-did-we-do-before-google-earth)).
+  The paths run where men would walk: pit to dug-out, pit to ammunition store, the dump by the wagons' track
+  to the stores (ammunition carried up by hand at night), the command post to the track, out to the latrine,
+  and beside the duckboards. Where each runs, and how worn, is ASSUMED. The grass is thinned along them and
+  in the blast fans.
+
+## Craters by size and age (src/front.js, src/craters.js, src/main.js)
+
+- The old craters of the shelled ground now run through every size from the field guns' to the heavies' (radius
+  about 1.2 to 5.5 m, most of them small), a third of them placed close to another so that their lips run
+  together, and of every age: a fresh one raw, its lip high and its spoil thrown out round it; an old one
+  grown over and worn down, its spoil faded. The craters painted into the ground's shader have the same: the
+  spoil thrown out unevenly in lobes and broken into patches, rather than an even pale ring round each.
+- In the photographs of the Somme in 1916 old, grassed craters of the earlier fighting lie between fresh ones
+  (general; no particular photograph is cited). How quickly a crater grows over, and the mix of ages, are
+  ASSUMED. In the shelled belt itself the ground is churned too often for much to grow, so the tint of age is
+  slight there.
+
+## Kite balloons (src/balloons.js)
+
+Sources: Western Front Association, "Observation balloons on the Western Front" (2008,
+[link](https://www.westernfrontassociation.com/world-war-i-articles/2008/may/observation-balloons-on-the-western-front/));
+WFA, "Balloonatics during the First World War" (2021,
+[link](https://www.westernfrontassociation.com/world-war-i-articles/balloonatics-during-the-first-world-war-1914-1918/));
+Wikipedia, "Caquot kite balloon" and "Kite balloon".
+
+- **What for.** Artillery observation above all: "the most important activity concerned shell spotting",
+  locating the enemy's guns and telling the artillery so that it could engage them (WFA 2008). A section
+  commander on the Somme spent "14 hours aloft observing for the artillery" near Thiepval (WFA 2021).
+- **Who.** A crew of two in the basket (WFA 2008). The observers were R.F.C. officers (responsibility for
+  kite balloons in France passed from the R.N.A.S. to the R.F.C. in autumn 1915, WFA 2021). After the Somme,
+  on Maj.-Gen. Birch's proposal, an artillery officer was posted to each of the twenty-two balloon units
+  (November 1916; Wikipedia, "Kite balloon"). So an artillery observer in the basket is right from the end of
+  1916, on the spring 1917 and Palestine maps; on the summer 1916 map the two are R.F.C. observers working
+  for the artillery. Their dress (officers' service dress and caps) is ASSUMED.
+- **Equipment.** Telephone handsets (the line down the cable), field glasses, maps and a map board, and a
+  parachute each (WFA 2008: static-line parachutes from 1915, the "Guardian Angel" of 1916). Drawn: the
+  telephone, the map board, field glasses, and a parachute pack hung outside each end of the basket.
+- **Where and how high.** About 3 miles behind the front line (WFA 2008; its text is garbled here, "5.5-km
+  metres (3 miles)"), 3,000–4,000 ft up. Here 2.9–3.3 miles back and 2,900–3,300 ft. Two on each side
+  (WFA 2008 has three or four up at once along a front; the spacing, about 4–5 km here, is ASSUMED).
+- **The winch.** A winch "bolted to the back of a 3-ton lorry and powered by a petrol engine" (WFA 2008).
+  The lorry's form is ASSUMED. The balloon rides downwind of it, nose into the wind; the cable's lean (about
+  20° from the upright) is ASSUMED. They follow the wind's direction slowly.
+- **Types and dates.** The Drachen (Parseval-Sigsfeld) type, flown steeply nose-up with its steering bag
+  round the tail, about 65 × 27 ft; the Caquot, about 92 × 32 ft, nearly level, with three inflated tail
+  fins (WFA 2008). The Caquot was just reaching the British in 1916: 46 built in France for them between
+  July and November 1916 (Wikipedia, "Caquot kite balloon"). So on the summer map (1 July 1916) both sides
+  fly the Drachen type, and on the spring 1917 and Palestine maps the British fly Caquots. The Germans copied
+  the Caquot (the Ae 800) after capturing one in 1917, so theirs stay the Drachen type. Colour: "usually
+  yellow or grey" (WFA 2008); the shades are ASSUMED.
+- **Seen from the guns.** The German balloons are about 7 km from the batteries: a few pixels on the skyline,
+  faint in haze. They are drawn with about half the fog their distance would give, because haze lies thickest
+  near the ground (ASSUMED amount).
+- **The Balloon view** puts the camera beside the basket of the British balloon behind the brigade, over the
+  observers' shoulders. A camera near the basket is carried along as it sways.
+
+## Things lying about a position (src/litter.js)
+
+- By each detachment's dug-out: a two-gallon petrol tin of water (and an empty one), mess tins, a pick or a
+  shovel by the door, and a blanket or a greatcoat spread on the roof to air. A cooking place of bricks and
+  stones with a dixie on cold ashes and two ration boxes; a stack of filled sandbags for repairs; the
+  latrine behind a three-sided screen of sacking, out behind a flank. The heavies have the same by their
+  pieces.
+- What these things are is general knowledge of the period (water carried up in petrol tins, the dixie as
+  the section's cooking pot, kit aired on the dug-out roofs in fine weather); none has been checked against
+  a particular source here. How many, where, and their sizes are ASSUMED.
+- **Cooking smoke.** No order forbidding cooking fires at a position in view of the air has been found
+  (searches of 1 Dec 2026). Concealment orders of the time are strict about anything an aeroplane could see,
+  so here the fire is out by day and gives no smoke (ASSUMED).
+- **Telephone lines** from the observation posts and brigade headquarters to each command post were already
+  drawn (src/ops.js). No lines are drawn from the command post to the guns: here the orders pass by voice,
+  as the detachments' drill does (src/crew.js).
+

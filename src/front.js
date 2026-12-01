@@ -177,11 +177,20 @@ export const SHELLED_GLSL = /* glsl */`
         float r = cell * (0.28 + 0.4 * hash12(c + 11.3));
         vec2 dv = p - ctr;
         float ang = atan(dv.y, dv.x);
-        float rag = 1.0 + 0.05 * sin(ang * 3.0 + h * 40.0) + 0.03 * sin(ang * 7.0 + h * 90.0);   // only a little out of round
+        float rag = 1.0 + 0.09 * sin(ang * 3.0 + h * 40.0) + 0.05 * sin(ang * 7.0 + h * 90.0);
         float d = length(dv) / (r * rag);
-        if (d > 1.5) continue;
-        float pit = 1.0 - smoothstep(0.0, 1.0, d);   // soft: a hollow, not a hole
-        float rim = smoothstep(0.75, 1.0, d) * (1.0 - smoothstep(1.0, 1.5, d));
+        if (d > 2.0) continue;
+        // of every age: last night's raw and pale with spoil, months-old ones softened and grown over
+        float age = hash12(c + 13.7);
+        float pit = (1.0 - smoothstep(0.0, 1.0, d)) * (1.0 - 0.35 * age);   // soft: a hollow, not a hole
+        // the spoil thrown out unevenly, in lobes (more one way than another), thickest at the lip and
+        // broken into clods and patches further out, so that neighbouring craters' spoil runs together
+        // rather than ringing each one
+        float lobe = vnS(normalize(dv) * 1.7 + h * 31.0);
+        float reach = min(1.15 + 0.85 * lobe, 0.85 * cell / r);   // (no further than the next cell: it is not looked at beyond)
+        float rim = smoothstep(0.72, 0.98, d) * (1.0 - smoothstep(1.0, reach, d));
+        float broken = smoothstep(0.3, 0.7, 0.55 * vnS(p / 0.9 + h * 9.0) + 0.6 * lobe);
+        float spoil = rim * broken * (1.0 - 0.8 * age);
         // some hold water: a flat, still pool in the bottom, grey-brown with the sky in it (the gloss is
         // gWater, which takes the roughness off the ground there); the rest a dark, damp hollow
         float wet = ${MAP.dry ? '0.0' : 'step(0.86, hash12(c + 2.2))'};
@@ -189,10 +198,12 @@ export const SHELLED_GLSL = /* glsl */`
         col = mix(col, vec3(0.034, 0.028, 0.022), pit * pit * 0.6 * vis);
         col = mix(col, vec3(0.03, 0.028, 0.022), pool * vis);
         gWater = max(gWater, pool * vis);
-        // spoil round the lip: in chalk country, chalk
-        col = mix(col, ${MAP.dry ? 'vec3(0.15, 0.14, 0.115)' : 'vec3(0.26, 0.25, 0.22)'} * (0.8 + 0.4 * hash12(c + 5.3)), rim * ${MAP.dry ? '0.32' : '0.45'} * vis);
+        // spoil round the lip: in chalk country chalk among the turned earth; an old crater's grown over
+        col = mix(col, mix(${MAP.dry ? 'vec3(0.15, 0.14, 0.115), vec3(0.11, 0.095, 0.07)' : 'vec3(0.26, 0.25, 0.22), vec3(0.085, 0.066, 0.045)'}, vnS(p / 0.6 + h * 5.0)) * (0.8 + 0.4 * hash12(c + 5.3)), spoil * ${MAP.dry ? '0.38' : '0.5'} * vis);
+        ${MAP.dry ? '' : 'col = mix(col, vec3(0.062, 0.066, 0.03), smoothstep(0.0, 1.0, d) * (1.0 - smoothstep(1.0, 1.4, d)) * age * age * 0.5 * vis);'}
         // (a hollow and its lip, a level pool in it; the lip broken up, not a smooth swell)
         float lump = 0.6 + 0.8 * vnS(p / 0.8 + h * 13.0);
+        rim *= 0.4 + 0.6 * broken;
         gBump += (-pit * pit * 0.28 * (1.0 - pool) + rim * 0.14 * lump) * cell * 0.12 * vis;   // (a hollow, its lip, and a level pool in it)
       }
     }

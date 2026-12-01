@@ -309,6 +309,7 @@ export function buildHeavies(scene, m, targets) {
     s.kindLabel = `${TY.label(kind)} · ${TY.short.toLowerCase()} No. ${p.no}`;
     hooks.onShell && hooks.onShell(s, p);
     fx.muzzleBlast(pos, dir, TY.blast);
+    fx.muzzleTrickle && fx.muzzleTrickle(g, TY.blast);
     audio.gun(pos, TY.report, { mv: ch.mv, full: TY.spec.charges[TY.full].mv });
     hooks.onFire && hooks.onFire(pos, p);
     return (async () => {

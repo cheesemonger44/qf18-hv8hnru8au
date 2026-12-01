@@ -6,6 +6,7 @@ import { windUniforms } from './wind.js';
 import { MAP } from './maps.js';
 import { H, buildTerrain } from './ground.js';
 import { onEmplacement, wornAt } from './emplacements.js';
+import { wearAt } from './wear.js';
 import { WEATHER, lightFor, dirFrom, buildNight, buildPrecip } from './sky.js';
 
 // where the sun starts (degrees; azimuth from north, clockwise), until env.setSky places it for the time of day
@@ -484,17 +485,25 @@ function scatterSector(geo, count, cx, cz, rMin, rMax, a0, a1, sites, { width, h
     const a = a0 + Math.random() * (a1 - a0);
     let x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     // grass grows in tufts: most blades are drawn in towards the middle of the tuft they stand in
-    // (one to a 0.9 m cell, its middle placed at random in the cell), the rest left between them
+    // (one to a 0.9 m cell, its middle anywhere in the cell, some cells with none), the rest left between
+    // them. The cells are on a grid turned off the axes, and the tufts placed anywhere in them, so they do
+    // not stand in rows down the line of fire (as they did, like a sown crop, when kept near the cells' middles)
     if (Math.random() < 0.7) {
-      const C = 0.9, gx = Math.floor(x / C), gz = Math.floor(z / C);
-      const hx = Math.sin(gx * 127.1 + gz * 311.7) * 43758.5453, hz = Math.sin(gx * 269.5 + gz * 183.3) * 43758.5453;
-      const tx = (gx + 0.2 + 0.6 * (hx - Math.floor(hx))) * C, tz = (gz + 0.2 + 0.6 * (hz - Math.floor(hz))) * C;
-      const k = 0.45 + Math.random() * 0.4;
-      x += (tx - x) * k; z += (tz - z) * k;
+      const C = 0.9, ca = 0.8253, sa = 0.5646;                        // (the grid turned about 34°)
+      const u = x * ca + z * sa, w = -x * sa + z * ca, gx = Math.floor(u / C), gz = Math.floor(w / C);
+      const fr = (v) => v - Math.floor(v);
+      const hx = fr(Math.sin(gx * 127.1 + gz * 311.7) * 43758.5453), hz = fr(Math.sin(gx * 269.5 + gz * 183.3) * 43758.5453);
+      const hk = fr(Math.sin(gx * 419.2 + gz * 71.9) * 43758.5453);
+      if (hk > 0.22) {                                               // (about one cell in five has no tuft)
+        const tu = (gx + hx) * C, tw = (gz + hz) * C, tx = tu * ca - tw * sa, tz = tu * sa + tw * ca;
+        const k = (0.3 + 0.5 * hk) * (0.7 + Math.random() * 0.4);
+        x += (tx - x) * k; z += (tz - z) * k;
+      }
     }
     if (onEmplacement(x, z)) continue;   // (not on the parapets or the platforms)
-    const worn = wornAt(x, z);
+    const worn = wornAt(x, z), wr = wearAt(x, z);
     if (Math.random() < worn * 0.8) continue;   // (and little left in the pits, trodden away)
+    if (Math.random() < wr.path * 0.9 + wr.blast * 0.3) continue;   // (worn away along the paths, and blown away in front of the muzzles: src/wear.js)
     let trampled = 0, skip = false;
     for (const s of local) {
       const dx = x - s.x, dz = z - s.z;
@@ -506,7 +515,7 @@ function scatterSector(geo, count, cx, cz, rMin, rMax, a0, a1, sites, { width, h
     if (skip) continue;
     const fin = fadeIn > rMin ? THREE.MathUtils.smoothstep(r, rMin, fadeIn) : 1;
     const fout = 1 - THREE.MathUtils.smoothstep(r, fadeOut, rMax);
-    let h = (height[0] + Math.random() * (height[1] - height[0])) * (1 - trampled * 0.7) * (1 - worn * 0.6) * (0.25 + 0.75 * fin) * fout;
+    let h = (height[0] + Math.random() * (height[1] - height[0])) * (1 - trampled * 0.7) * (1 - worn * 0.6) * (1 - wr.path * 0.5) * (1 - wr.blast * 0.6) * (0.25 + 0.75 * fin) * fout;
     if (Math.random() < 0.04) h *= 1.7; // occasional seed heads / tall tufts
     // y carries the field's density here (blades per m²), which the shader uses to thin blades with distance
     offsets[n * 3] = x; offsets[n * 3 + 1] = densAt ? densAt(r) : 1; offsets[n * 3 + 2] = z;

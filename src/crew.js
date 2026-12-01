@@ -856,7 +856,7 @@ function fuzeKey() {
   return grp;
 }
 // a pair of field glasses (two short barrels and a hinge), in the head's frame looking forward (−z)
-function fieldGlasses() {
+export function fieldGlasses() {
   const grp = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x1a1915, roughness: 0.5, metalness: 0.3 });
   for (const sx of [-1, 1]) {
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.022, 0.11, 12).rotateX(Math.PI / 2), mat);

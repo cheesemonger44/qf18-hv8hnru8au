@@ -476,6 +476,45 @@ export function buildEffects(scene, tex, fog, audio) {
         life: rnd(2, 4), size0: 0.06, size1: rnd(0.4, 0.9), color: smokeCol(rnd(0.72, 0.85)), alpha: rnd(0.25, 0.45), drag: 1.5, buoy: 0.25, fadeIn: 0.1, grow: 0.4 });
     }
   };
+  // After the blast: the gas rushes out of the muzzle in a few hundredths of a second (the cloud above), and
+  // leaves the bore full of the cordite's hot gases at about the air's pressure. Hot and light, they rise
+  // out of the raised muzzle as a thin pale wisp for some seconds; when the breech is opened, air comes in
+  // behind and the bore draws like a chimney, the more strongly the steeper it is laid. The wind bends the
+  // wisp over. Cordite is "smokeless", so it is faint and nearly white, not a smoulder; and the next round
+  // blows out whatever is left of it. (The amounts and times are ASSUMED, from films of guns in action; no
+  // source measures them.)
+  // gun: anything with .muzzle and .recoil (Object3Ds) and .breechT (0 shut, 1 open); k as muzzleBlast's.
+  const trickles = [], _tp = new THREE.Vector3(), _td = new THREE.Vector3(), _tq = new THREE.Quaternion();
+  fx.muzzleTrickle = (gun, k = 1) => {
+    for (let i = trickles.length - 1; i >= 0; i--) if (trickles[i].gun === gun) trickles.splice(i, 1);
+    trickles.push({ gun, k, t: 0, acc: 0, dur: 10 * Math.sqrt(k) });
+    if (trickles.length > 48) trickles.shift();
+  };
+  const flowTrickles = (dt) => {
+    for (let i = trickles.length - 1; i >= 0; i--) {
+      const c = trickles[i], g = c.gun;
+      c.t += dt;
+      if (c.t > c.dur || !g.muzzle) { trickles.splice(i, 1); continue; }
+      if (c.t < 0.3) continue;                          // (the blast's own cloud first)
+      g.muzzle.getWorldPosition(_tp);
+      _td.set(0, 0, -1).applyQuaternion(g.recoil.getWorldQuaternion(_tq));
+      const steep = Math.max(0, _td.y);                 // sine of the elevation
+      const open = Math.min(1, (g.breechT || 0) / 0.6);
+      // how much is left (cooling and mixing), and how fast it is drawn out: by its heat alone, rising
+      // faster up a steeper bore, and much faster with the breech open
+      const left = Math.exp(-(c.t - 0.3) / (2.6 * Math.sqrt(c.k)));
+      const flow = 0.35 + 1.1 * steep + 1.6 * open;
+      c.acc += dt * 16 * flow * left * Math.sqrt(c.k);
+      while (c.acc >= 1) {
+        c.acc -= 1;
+        const out = 0.15 + 0.5 * open + 0.3 * steep;
+        smoke.emit({ pos: _hp.copy(_tp).addScaledVector(_td, rnd(-0.02, 0.06)), vel: _hv.copy(_td).multiplyScalar(out * rnd(0.6, 1.3)).add(_tp.set(rnd(-0.05, 0.05), rnd(0.1, 0.3), rnd(-0.05, 0.05))),
+          life: rnd(2.5, 4.5), size0: 0.05 * c.k, size1: rnd(0.4, 0.85) * c.k, color: smokeCol(rnd(0.86, 0.96)),
+          alpha: rnd(0.07, 0.14) * Math.min(1, 0.4 + left), drag: 1.2, buoy: 0.35, fadeIn: 0.15, grow: 0.45, wind: 0.9 });
+        g.muzzle.getWorldPosition(_tp);
+      }
+    }
+  };
   fx.caseWisp = (pos) => {
     smoke.emit({ pos: pos.clone(), vel: new THREE.Vector3(0, 0.25, 0), life: rnd(1.5, 2.5), size0: 0.04, size1: 0.35,
       color: smokeCol(0.8), alpha: 0.25, drag: 1, buoy: 0.2, fadeIn: 0.1, grow: 0.5 });
@@ -771,6 +810,7 @@ export function buildEffects(scene, tex, fog, audio) {
     gasClouds(dt, wind);
     risePlumes(dt);
     burnFlares(dt, wind);
+    flowTrickles(dt);
     smoke.update(dt, camera, wind);
     fire.update(flashDt, camera, wind);
     bodies.update(dt);
