@@ -193,6 +193,13 @@ Wikipedia, "Caquot kite balloon" and "Kite balloon".
   fly the Drachen type, and on the spring 1917 and Palestine maps the British fly Caquots. The Germans copied
   the Caquot (the Ae 800) after capturing one in 1917, so theirs stay the Drachen type. Colour: "usually
   yellow or grey" (WFA 2008); the shades are ASSUMED.
+- **Detail.** The envelopes are made up in gores and panels with taped seams, a few mended patches and
+  uneven weathering; the Caquot has its three tail fins as long bags fattest towards their after ends, braced
+  to the body by lines, and a rigging band along each lower flank. Six suspension lines a side run down to a
+  ring above the basket and four from the ring to its corners; the cable is made fast to a bridle from the
+  forward belly, not to the basket. The Drachen's steering bag has its wind scoop and its tail of cups streams
+  out downwind. The numbers of gores, panels and lines, and the fins' shape, are ASSUMED from the general look
+  of the photographs. The Drachen's small side sails are left off: their shape has not been found.
 - **Seen from the guns.** The German balloons are about 7 km from the batteries: a few pixels on the skyline,
   faint in haze. They are drawn with about half the fog their distance would give, because haze lies thickest
   near the ground (ASSUMED amount).

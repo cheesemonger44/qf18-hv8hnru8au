@@ -70,63 +70,153 @@ const thinFog = (m) => {
 const mat = (color, extra = {}) => thinFog(new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, ...extra }));
 
 // ---- the envelopes (built nose to −z, about the point the rigging hangs from) ----
+// The fabric: rubber-proofed cotton, made up in long gores round the body, each of panels sewn end to end;
+// the seams taped over, a few patches where it has been mended, weathered unevenly (darker and greyer in
+// streaks and blotches, paler where the sun has had it). Drawn on a canvas laid round the body: across it
+// (u) round the circumference, down it (v) along the length. The numbers of gores and panels are ASSUMED.
+function fabric(colour, gores, panels, seed) {
+  const W = 1024, Hh = 512, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+  const g = c.getContext('2d');
+  let k = seed; const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+  const col = new THREE.Color(colour), rgb = (f, a = 1) => `rgba(${Math.min(255, col.r * 255 * f) | 0},${Math.min(255, col.g * 255 * f) | 0},${Math.min(255, col.b * 255 * f) | 0},${a})`;
+  g.fillStyle = rgb(1); g.fillRect(0, 0, W, Hh);
+  // weathering: soft blotches, and streaks running round the body (down its sides as it flies)
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = rgb(0.8 + rand() * 0.4, 0.05 + rand() * 0.08);
+    g.beginPath(); g.ellipse(rand() * W, rand() * Hh, 10 + rand() * 60, 6 + rand() * 30, rand() * 3, 0, 6.3); g.fill();
+  }
+  for (let i = 0; i < 70; i++) {
+    const x = rand() * W, y = rand() * Hh;
+    g.fillStyle = `rgba(40,38,32,${0.04 + rand() * 0.05})`; g.fillRect(x, y, 30 + rand() * 120, 2 + rand() * 4);
+  }
+  // each gore a shade different (cut from different bolts)
+  for (let i = 0; i < gores; i++) { g.fillStyle = rgb(0.92 + rand() * 0.16, 0.25); g.fillRect((i / gores) * W, 0, W / gores, Hh); }
+  // the seams: a dark line with the lighter tape beside it
+  for (let i = 0; i <= gores; i++) {
+    const x = Math.round((i / gores) * W);
+    g.fillStyle = 'rgba(30,28,22,0.35)'; g.fillRect(x - 1, 0, 2, Hh);
+    g.fillStyle = rgb(1.18, 0.5); g.fillRect(x + 1, 0, 3, Hh);
+  }
+  for (let j = 0; j <= panels; j++) {
+    const y = Math.round((j / panels) * Hh);
+    g.fillStyle = 'rgba(30,28,22,0.1)'; g.fillRect(0, y - 1, W, 1);
+  }
+  // patches where it has been mended
+  for (let i = 0; i < 9; i++) {
+    const w = 14 + rand() * 26, h = 10 + rand() * 18, x = rand() * (W - w), y = rand() * (Hh - h);
+    g.fillStyle = rgb(0.85 + rand() * 0.3); g.fillRect(x, y, w, h);
+    g.strokeStyle = 'rgba(30,28,22,0.4)'; g.lineWidth = 1; g.strokeRect(x, y, w, h);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping;
+  return thinFog(new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, metalness: 0 }));
+}
+// a lathe round the z axis (nose to −z), from a profile r(t), t 0 at the nose to 1 at the tail
+const body = (L, R, r, z0, seg = 40, around = 32) => {
+  const pts = [];
+  for (let i = 0; i <= seg; i++) { const t = i / seg; pts.push(new THREE.Vector2(Math.max(0.01, r(t) * R), z0 + t * L)); }
+  return new THREE.LatheGeometry(pts, around).rotateX(Math.PI / 2);
+};
+// a thin strip of rope or tape (static lines on the envelope itself)
+const ropes = (pairs, color = 0x2a2620) => {
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pairs.flat(2), 3));
+  return new THREE.LineSegments(g, fadingLine(color, 60, 400));
+};
+
 function drachen(colour) {
-  // 65 ft × 27 ft: a cylinder with rounded ends; the steering bag a sausage curled round the lower tail;
-  // a tail of small cups on a line, to keep it head to wind
-  const g = new THREE.Group(), m = mat(colour, { roughness: 0.75 });
-  const L = 65 * FT, R = 13.5 * FT;
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(R, L - 2 * R, 10, 20).rotateX(Math.PI / 2), m);
-  g.add(body);
+  // 65 ft × 27 ft: a cylinder with rounded ends; the steering bag, a sausage of its own curled round the
+  // lower tail, filled by the wind through a scoop; and a tail of small cups on a line, to keep it head to
+  // wind. (The type also had small side sails; their shape has not been found, so they are left off.)
+  const g = new THREE.Group(), m = fabric(colour, 18, 16, 51);
+  const L = 65 * FT, R = 13.5 * FT, cap = R / L;
+  const prof = (t) => t < cap ? Math.sqrt(Math.max(0, 1 - ((cap - t) / cap) ** 2)) : t > 1 - cap ? Math.sqrt(Math.max(0, 1 - ((t - 1 + cap) / cap) ** 2)) : 1;
+  g.add(new THREE.Mesh(body(L, R, prof, -L / 2, 48, 36), m));
   const arc = Math.PI * 1.25;
-  const bag = new THREE.Mesh(new THREE.TorusGeometry(R * 1.08, R * 0.36, 10, 24, arc).rotateZ(-Math.PI / 2 - arc / 2), m);
-  bag.position.set(0, -R * 0.15, L * 0.36); g.add(bag);
-  // side flaps (the "kite" wings that kept it steady across the wind)
-  for (const s of [-1, 1]) {
-    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.15, R * 0.7, L * 0.2), m);
-    flap.position.set(s * R * 0.98, -R * 0.35, L * 0.18); flap.rotation.z = s * 0.5; g.add(flap);
+  const bagM = fabric(colour, 10, 24, 52);
+  const bag = new THREE.Mesh(new THREE.TorusGeometry(R * 1.08, R * 0.34, 14, 40, arc).rotateZ(-Math.PI / 2 - arc / 2), bagM);
+  bag.position.set(0, -R * 0.12, L * 0.36); g.add(bag);
+  // the scoop at the bag's mouth, and the bag's lacing to the body
+  const scoop = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.36, R * 0.2, R * 0.5, 14, 1, true).rotateX(-Math.PI / 2), bagM);
+  scoop.position.set(Math.sin(-arc / 2) * R * 1.08 * -1, -R * 0.12 - Math.cos(arc / 2) * R * 1.08, L * 0.36 - R * 0.3); g.add(scoop);
+  // the tail: cups on a line from the bag, streaming out downwind (level, as the body is pitched up 30°)
+  const cups = mat(0x3e3c34, { side: THREE.DoubleSide }), tail = [], pitch = 0.52;
+  let prev = [0, -R * 0.45, L * 0.5 + 1];
+  for (let i = 0; i < 5; i++) {
+    const d = 6 + i * 4.5, droop = 0.25 * i * i;
+    const p = [0, -R * 0.45 + d * Math.sin(pitch) - droop * Math.cos(pitch), L * 0.5 + 1 + d * Math.cos(pitch) + droop * Math.sin(pitch)];
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.75, 12, 1, true).rotateX(-Math.PI / 2 - pitch), cups);
+    c.position.set(...p); g.add(c);
+    tail.push([prev, p]); prev = p;
   }
-  const cups = mat(0x3e3c34, { side: THREE.DoubleSide });
-  for (let i = 0; i < 4; i++) {
-    const c = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.7, 10, 1, true).rotateX(-Math.PI / 2), cups);
-    c.position.set(0, -R * 0.6 - i * 0.9, L * 0.5 + 4 + i * 3.4); g.add(c);
-  }
-  g.userData = { L, R, pitch: 0.52, hang: 26 * FT, belly: -R };   // flown about 30° nose-up
+  g.add(ropes(tail));
+  g.userData = { L, R, pitch: 0.52, hang: 26 * FT, belly: -R, rAt: (z) => R * prof(THREE.MathUtils.clamp((z + L / 2) / L, 0, 1)) };   // flown about 30° nose-up
   return g;
 }
 function caquot(colour) {
   // 92 ft × 32 ft: a streamlined body, fattest a third of the way back, and three inflated fins at the
-  // tail, one below and two above, a third of a turn apart
-  const g = new THREE.Group(), m = mat(colour, { roughness: 0.75 });
-  const L = 92 * FT, R = 16 * FT, pts = [];
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24;
-    const r = t < 0.32 ? Math.sqrt(Math.max(0, 1 - ((0.32 - t) / 0.32) ** 2)) : 1 - 0.72 * Math.pow((t - 0.32) / 0.68, 1.7);
-    pts.push(new THREE.Vector2(Math.max(0.01, r * R), -L * 0.4 + t * L));
-  }
-  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 24).rotateX(Math.PI / 2), m);
-  g.add(body);
+  // tail, one below and two above, a third of a turn apart, each a long bag fattest at its after end,
+  // braced to the body by lines; a rigging band along each lower flank, where the suspension lines hang
+  const g = new THREE.Group(), m = fabric(colour, 24, 22, 61);
+  const L = 92 * FT, R = 16 * FT;
+  const prof = (t) => t < 0.32 ? Math.sqrt(Math.max(0, 1 - ((0.32 - t) / 0.32) ** 2)) : 1 - 0.72 * Math.pow((t - 0.32) / 0.68, 1.7);
+  const z0 = -L * 0.4, rAt = (z) => R * prof(THREE.MathUtils.clamp((z - z0) / L, 0, 1));
+  g.add(new THREE.Mesh(body(L, R, prof, z0, 48, 40), m));
+  // a dark cap on the tail where the body closes
+  const tailCap = new THREE.Mesh(new THREE.SphereGeometry(R * 0.29, 16, 10), mat(0x4a463c)); tailCap.position.z = z0 + L; g.add(tailCap);
+  // the fins
+  const finM = fabric(colour, 8, 10, 62), fl = L * 0.3, fr = R * 0.62;
+  const finProf = (t) => Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.72 + 0.04)), 0.8) * (t > 0.9 ? Math.sqrt(Math.max(0, 1 - ((t - 0.9) / 0.1) ** 2)) : 1);
+  const brace = [];
   for (let k = 0; k < 3; k++) {
     const a = Math.PI + (k * 2 * Math.PI) / 3;          // below, and up either side
-    const fin = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), m);
-    fin.scale.set(R * 0.2, R * 0.75, L * 0.17);
-    const rr = R * 0.55;
-    fin.position.set(Math.sin(a) * rr, Math.cos(a) * rr, L * 0.47);
-    fin.rotation.z = -a;
-    g.add(fin);
+    const zc = z0 + L * 0.68, root = rAt(zc + fl * 0.6);   // (its root sunk into the body all along, where the body narrows to the tail)
+    const fin = new THREE.Mesh(body(fl, fr, finProf, -fl / 2, 24, 18), finM);
+    fin.scale.set(0.42, 1, 1);                           // (flattened: thinner across than deep)
+    const holder = new THREE.Group(); holder.add(fin);
+    fin.position.y = root * 0.55 + fr * 0.8;
+    holder.rotation.z = -a; holder.position.z = zc + fl * 0.5;
+    g.add(holder);
+    // bracing lines from the fin's outer edge forward to the body
+    holder.updateMatrix();
+    for (const [fz, bz] of [[-0.3, -0.75], [0, -0.55], [0.25, -0.3]]) {
+      const pf = new THREE.Vector3(0, root * 0.55 + fr * 1.6, fz * fl).applyMatrix4(holder.matrix);
+      const zb = zc + fl * 0.5 + bz * fl, rb = rAt(zb);
+      const pb = new THREE.Vector3(0, rb * 1.0, zb).applyAxisAngle(new THREE.Vector3(0, 0, 1), -a);
+      brace.push([pf.toArray(), pb.toArray()]);
+    }
   }
-  g.userData = { L, R, pitch: 0.1, hang: 30 * FT, belly: -R };   // flown nearly level, nose a little up
+  g.add(ropes(brace));
+  // the rigging bands: a raised strip along each lower flank
+  for (const sd of [-1, 1]) {
+    const pts = [];
+    for (let i = 0; i <= 20; i++) { const z = -L * 0.3 + (i / 20) * L * 0.52, r = rAt(z) * 1.012, an = sd * 2.2; pts.push(new THREE.Vector3(Math.sin(an) * r, Math.cos(an) * r, z)); }
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.09, 6), mat(0x5a5546)));
+  }
+  g.userData = { L, R, pitch: 0.1, hang: 30 * FT, belly: -R, rAt };   // flown nearly level, nose a little up
   return g;
 }
 
 // the basket: wicker, about 3 ft by 5 ft and 4 ft deep (WFA 2008)
 function basketMesh() {
   const g = new THREE.Group();
-  const c = document.createElement('canvas'); c.width = c.height = 64;
+  // wicker: upright stakes, and the weavers passing in front of and behind them by turns, row by row
+  const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d');
-  x.fillStyle = '#8a7350'; x.fillRect(0, 0, 64, 64);
-  for (let i = 0; i < 64; i += 4) { x.fillStyle = i % 8 ? '#7a6444' : '#9a8460'; x.fillRect(0, i, 64, 2); }
-  for (let i = 0; i < 64; i += 8) { x.fillStyle = 'rgba(40,30,20,0.4)'; x.fillRect(i, 0, 1, 64); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.colorSpace = THREE.SRGBColorSpace;
+  let k = 77; const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+  x.fillStyle = '#5e4a32'; x.fillRect(0, 0, 128, 128);
+  const rows = 32, stakes = 12, rh = 128 / rows, sw = 128 / stakes;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < stakes; i++) {
+    const front = (i + j) % 2 === 0, l = 0.82 + rand() * 0.3;
+    const cx = i * sw, cy = j * rh;
+    const g2 = x.createLinearGradient(0, cy, 0, cy + rh);
+    const base = [138 * l, 112 * l, 72 * l];
+    g2.addColorStop(0, `rgb(${base[0] * 0.85 | 0},${base[1] * 0.85 | 0},${base[2] * 0.85 | 0})`);
+    g2.addColorStop(0.45, `rgb(${base[0] | 0},${base[1] | 0},${base[2] | 0})`);
+    g2.addColorStop(1, `rgb(${base[0] * 0.78 | 0},${base[1] * 0.78 | 0},${base[2] * 0.78 | 0})`);
+    x.fillStyle = g2;
+    // a weaver bulges where it passes in front of a stake and dips behind the next
+    if (front) x.fillRect(cx - 0.5, cy + 0.3, sw + 1, rh - 0.6); else x.fillRect(cx + 1, cy + 0.8, sw - 2, rh - 1.6);
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); t.colorSpace = THREE.SRGBColorSpace;
   const W = 5 * FT, D = 3 * FT, Hh = 4 * FT, wall = 0.04, m = thinFog(new THREE.MeshStandardMaterial({ map: t, roughness: 1 }));
   const side = (w, d, px, pz) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, Hh, d), m); b.position.set(px, Hh / 2, pz); g.add(b); };
   side(W, wall, 0, -D / 2); side(W, wall, 0, D / 2); side(wall, D, -W / 2, 0); side(wall, D, W / 2, 0);
@@ -182,9 +272,11 @@ export function buildBalloons(scene) {
     const env = type === 'drachen' ? drachen(colour) : caquot(colour);
     const rig = new THREE.Group(); rig.add(env); group.add(rig);
     const u = env.userData;
-    // the basket hangs below on its rigging; the rigging lines from its corners to the belly
+    // the basket hangs below on its rigging: the suspension lines from the rigging bands (six a side) to a
+    // ring above the basket (the crow's foot), and four lines from the ring to its corners; the cable is
+    // made fast to a bridle of four lines from the forward belly (ASSUMED counts)
     const basket = basketMesh(); group.add(basket);
-    const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(8 * 6), 3)), fadingLine(0x2a2620, 60, 400));
+    const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(20 * 6), 3)), fadingLine(0x2a2620, 60, 400));
     lines.frustumCulled = false; group.add(lines);
     const cable = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(33 * 3), 3)), fadingLine(0x1e1c18, 80, 500));
     cable.frustumCulled = false; group.add(cable);
@@ -202,7 +294,7 @@ export function buildBalloons(scene) {
   });
 
   const wHat = new THREE.Vector3(), q = new THREE.Quaternion(), qp = new THREE.Quaternion(), e = new THREE.Euler();
-  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), hook = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
+  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), hook = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), ring = new THREE.Vector3(), bridle = new THREE.Vector3();
   let t = 0;
   // the wind's direction as the balloons follow it: slowly (a balloon on 1,000 m of cable does not swing
   // round with every gust)
@@ -224,19 +316,26 @@ export function buildBalloons(scene) {
     const bx = hook.x, bz = hook.z, by = hook.y + u.belly - u.hang;
     b.basket.position.set(bx, by, bz); b.basket.rotation.set(0.02 * Math.sin(t / 5 + b.ph), yaw + Math.PI + 0.15 * Math.sin(t / 31 + b.ph), 0.02 * Math.sin(t / 6.3 + b.ph));
     b.basket.updateMatrixWorld(true); b.rig.updateMatrixWorld(true);
-    // the rigging: from the basket's corners up to points along the belly
+    // the rigging
     const bu = b.basket.userData, P = b.lines.geometry.attributes.position;
-    const corners = [[-bu.W / 2, -bu.D / 2], [bu.W / 2, -bu.D / 2], [bu.W / 2, bu.D / 2], [-bu.W / 2, bu.D / 2]];
-    corners.forEach(([cx, cz], k) => {
-      b.basket.localToWorld(tmp.set(cx, bu.Hh + 0.6, cz));
-      for (const [j, zz] of [[0, -u.L * 0.15], [1, u.L * 0.1]]) {
-        b.rig.localToWorld(tmp2.set(cx * 2.5, u.belly * 0.95, zz));
-        const o = (k * 2 + j) * 6; P.setXYZ(o / 3, tmp.x, tmp.y, tmp.z); P.setXYZ(o / 3 + 1, tmp2.x, tmp2.y, tmp2.z);
-      }
-    });
+    let n = 0;
+    const seg = (p1, p2) => { P.setXYZ(n++, p1.x, p1.y, p1.z); P.setXYZ(n++, p2.x, p2.y, p2.z); };
+    ring.set(bx, by + bu.Hh + 4.5, bz);
+    for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) {
+      const z = -u.L * 0.28 + (i / 5) * u.L * 0.48, r = u.rAt(z);
+      b.rig.localToWorld(tmp.set(Math.sin(sd * 2.2) * r, Math.cos(2.2) * r, z));
+      seg(tmp, ring);
+    }
+    for (const [cx, cz] of [[-bu.W / 2, -bu.D / 2], [bu.W / 2, -bu.D / 2], [bu.W / 2, bu.D / 2], [-bu.W / 2, bu.D / 2]]) {
+      b.basket.localToWorld(tmp.set(cx, bu.Hh, cz)); seg(ring, tmp);
+    }
+    b.rig.localToWorld(bridle.set(0, u.belly - 6, -u.L * 0.2));
+    for (const sd of [-1, 1]) for (const z of [-u.L * 0.33, -u.L * 0.12]) {
+      const r = u.rAt(z); b.rig.localToWorld(tmp.set(Math.sin(sd * 2.6) * r, Math.cos(2.6) * r, z)); seg(tmp, bridle);
+    }
     P.needsUpdate = true;
-    // the cable, sagging a little, from the winch's drum to the rigging
-    const C = b.cable.geometry.attributes.position, a = tmp.copy(b.winch).setY(b.winch.y + 2), top = tmp2.set(bx, by + bu.Hh + 0.6, bz);
+    // the cable, sagging a little, from the winch's drum to the bridle
+    const C = b.cable.geometry.attributes.position, a = tmp.copy(b.winch).setY(b.winch.y + 2), top = tmp2.copy(bridle);
     for (let i = 0; i <= 32; i++) {
       const f = i / 32, sag = Math.sin(f * Math.PI) * s.h * 0.04;
       C.setXYZ(i, a.x + (top.x - a.x) * f - wHat.x * sag, a.y + (top.y - a.y) * Math.pow(f, 1.08) - sag * 0.3, a.z + (top.z - a.z) * f - wHat.z * sag);
@@ -245,9 +344,20 @@ export function buildBalloons(scene) {
   };
   // the observers: one at his field glasses, searching the enemy's ground; the other on the telephone,
   // looking where he is told and writing on the map board
-  const front = new THREE.Vector3();
+  // (a man is carried bodily with his basket, feet and hands and all, however far it has moved since he was
+  // last posed: otherwise he would walk across the sky to catch it up)
+  const carry = (m, d) => {
+    if (m.cur.root) m.cur.root.add(d);
+    if (m.lastRoot) m.lastRoot.add(d);
+    m.sp.x.x += d.x; m.sp.z.x += d.z;
+    for (const f of Object.values(m.feet)) { if (f.at) f.at.add(d); f.from.add(d); f.to.add(d); }
+    for (const h of Object.values(m.hand)) { if (h.cur) h.cur.add(d); h.prevT.add(d); }
+  };
+  const front = new THREE.Vector3(), moved = new THREE.Vector3();
   const pose = (b, dt) => {
     const bu = b.basket.userData, floor = b.basket.position.y + 0.05;
+    if (b.posedAt) { moved.subVectors(b.basket.position, b.posedAt); for (const m of b.men) carry(m, moved); }
+    (b.posedAt = b.posedAt || new THREE.Vector3()).copy(b.basket.position);
     const facing = Math.atan2(-(0 - b.basket.position.x), -((b.s.side === 'B' ? -8000 : 8000) - b.basket.position.z));
     const fq = new THREE.Quaternion().setFromAxisAngle(Y, facing);
     front.set(0, 0, -4000).applyQuaternion(fq).add(b.basket.position); front.y = H(front.x, front.z);
