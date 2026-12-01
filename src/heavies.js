@@ -305,7 +305,7 @@ export function buildHeavies(scene, m, targets) {
       },
       onDone: () => proj.userData.pool.push(proj),
     });
-    s.from = pos.clone(); s.nature = kind; s.heavy = true; s.tofEst = bat.tof; s.graze = graze;
+    s.from = pos.clone(); s.nature = kind; s.heavy = true; s.unit = TY.prefix; s.tofEst = bat.tof; s.graze = graze;
     s.kindLabel = `${TY.label(kind)} · ${TY.short.toLowerCase()} No. ${p.no}`;
     hooks.onShell && hooks.onShell(s, p);
     fx.muzzleBlast(pos, dir, TY.blast);

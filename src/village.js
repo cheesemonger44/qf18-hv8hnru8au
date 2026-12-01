@@ -6,7 +6,8 @@
 //
 // About a mile behind the German front line, it has been shelled: some houses still whole, many with
 // their roofs holed to the rafters, some broken down to jagged walls over heaps of rubble. The church
-// tower has lost its spire. (The damage is fixed; the craters of the rounds you fire are added as they fall.)
+// tower has lost its spire. The houses take more damage as they are shelled (hit, below): a roof holed, then
+// the roof gone and the walls broken, then a heap of rubble. The church stays as it is.
 import * as THREE from 'three';
 import { MAP } from './maps.js';
 import { H } from './ground.js';
@@ -140,7 +141,8 @@ const tri = (a, b, c, uvs, tile) => {
 };
 
 export function buildVillage(scene) {
-  const rand = mulberry(1914);
+  const rand0 = mulberry(1914);
+  let rand = rand0;   // (each house draws from its own, so that one can be built again, worse, alone)
   const tex = { brick: brickTex(3), render: renderTex(4), tile: pantileTex(5), slate: slateTex(6), stone: stoneTex(7), rubble: rubbleTex(8) };
   const mat = (map, color, side = THREE.DoubleSide) => new THREE.MeshStandardMaterial({ map, color, roughness: 0.95, metalness: 0, side });
   const MATS = {
@@ -158,7 +160,8 @@ export function buildVillage(scene) {
   // windows, sills, shutters and the dark loft floors lie a few centimetres off the walls and roofs: drawn
   // a little nearer than they are, so the wall behind never shows through them at a distance
   for (const k of ['wood', 'char', 'dark', 'shutter']) Object.assign(MATS[k], { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  const parts = Object.fromEntries(Object.keys(MATS).map((k) => [k, []]));
+  const emptyParts = () => Object.fromEntries(Object.keys(MATS).map((k) => [k, []]));
+  let parts = emptyParts();
   let frame = new THREE.Matrix4();
   const put = (kind, g) => { g.applyMatrix4(frame); parts[kind].push(g); };
   const SHUT = [new THREE.Color(0.16, 0.22, 0.17), new THREE.Color(0.2, 0.2, 0.22), new THREE.Color(0.22, 0.15, 0.1), new THREE.Color(0.25, 0.25, 0.22)];
@@ -297,6 +300,8 @@ export function buildVillage(scene) {
   // ---------------- the street ----------------
   const V = VILLAGE_C, track = MAP.trackX(V.y);
   const DMG = () => { const k = rand(); return k < 0.35 ? 0 : k < 0.7 ? 1 : k < 0.9 ? 2 : 3; };
+  const houses = [];
+  const addHouse = (x, z, face, w, d, h, o) => houses.push({ a: [x, z, face, w, d, h], o, dmg: o.damage, seed: 7000 + houses.length * 131, cx: x, cz: z - face * d / 2, r: Math.max(w, d) / 2 });
   for (const side of [-1, 1]) {
     // each side of the street: houses close along it, fronts 2–4 m back from the roadway, with walls between
     let x = V.x - 245 + rand() * 6;
@@ -308,7 +313,7 @@ export function buildVillage(scene) {
       const crossing = Math.abs(xc - track) < 10 || Math.abs(xc - V.x) < 6;   // the crossroads
       if (!square && !crossing) {
         const zf = front + side * (rand() * 2.5);
-        house(xc, zf, -side, w, 6 + rand() * 3, 4.8 + rand() * 2.6, { damage: DMG() });
+        addHouse(xc, zf, -side, w, 6 + rand() * 3, 4.8 + rand() * 2.6, { damage: DMG() });
         gardenWall(x + w + 0.2, x + w + gap - 0.2, front + side * 0.5, -side);
       }
       x += w + gap;
@@ -318,7 +323,7 @@ export function buildVillage(scene) {
   for (let i = 0; i < 12; i++) {
     const x = V.x - 200 + i * 36 + (rand() - 0.5) * 10;
     if (Math.abs(x - track) < 14) continue;
-    house(x, V.y - 32 - rand() * 6, 1, 14 + rand() * 6, 7 + rand() * 2, 5 + rand() * 1.5, { wall: rand() < 0.5 ? 'brick' : 'render', roof: 'tile', damage: DMG() });
+    addHouse(x, V.y - 32 - rand() * 6, 1, 14 + rand() * 6, 7 + rand() * 2, 5 + rand() * 1.5, { wall: rand() < 0.5 ? 'brick' : 'render', roof: 'tile', damage: DMG() });
   }
 
   // ---------------- the church (or, in dry country, the mosque) ----------------
@@ -370,18 +375,50 @@ export function buildVillage(scene) {
   }
 
   // ---------------- merge, one mesh per material ----------------
-  const group = new THREE.Group();
-  for (const [k, list] of Object.entries(parts)) {
-    if (!list.length) continue;
-    const geos = list.map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(n.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) n.deleteAttribute(a); if (!n.attributes.uv) n.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n.attributes.position.count * 2), 2)); if (k === 'shutter' && !n.attributes.color) coloured(n, SHUT[0]); if (k !== 'shutter' && n.attributes.color) n.deleteAttribute('color'); return n; });
-    const merged = mergeList(geos);
-    merged.computeVertexNormals();
-    const m = new THREE.Mesh(merged, MATS[k]);
-    m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false;
-    group.add(m);
-  }
-  scene.add(group);
-  return group;
+  const merge = (P) => {
+    const group = new THREE.Group();
+    for (const [k, list] of Object.entries(P)) {
+      if (!list.length) continue;
+      const geos = list.map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(n.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) n.deleteAttribute(a); if (!n.attributes.uv) n.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n.attributes.position.count * 2), 2)); if (k === 'shutter' && !n.attributes.color) coloured(n, SHUT[0]); if (k !== 'shutter' && n.attributes.color) n.deleteAttribute('color'); return n; });
+      const merged = mergeList(geos);
+      merged.computeVertexNormals();
+      const m = new THREE.Mesh(merged, MATS[k]);
+      m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false;
+      group.add(m);
+    }
+    return group;
+  };
+  const root = new THREE.Group();
+  root.add(merge(parts));   // the church, the walls: as they are
+  // the houses, built again (each from its own seed, so the rest stay as they were) when one is hit
+  let built = null;
+  const buildHouses = () => {
+    parts = emptyParts();
+    for (const hs of houses) { rand = mulberry(hs.seed); house(...hs.a, { ...hs.o, damage: hs.dmg }); }
+    if (built) { root.remove(built); built.traverse((o) => o.geometry && o.geometry.dispose()); }
+    built = merge(parts); root.add(built);
+    parts = null;
+  };
+  buildHouses();
+  scene.add(root);
+  // A shell bursting in the village: the houses within reach of it may be knocked down a stage, the more
+  // likely the heavier the shell (power: about 0.3 for an 18-pr H.E. shell up to 1 for the 6-in's 100 lb)
+  // and the nearer. How much one round did to a house is not from a source: chosen to look right.
+  let pending = 0;
+  const hit = (x, z, power) => {
+    const reach = 3 + 7 * power;
+    let n = 0;
+    for (const hs of houses) {
+      if (hs.dmg >= 3) continue;
+      const d = Math.max(0, Math.hypot(x - hs.cx, z - hs.cz) - hs.r);
+      if (d > reach) continue;
+      if (Math.random() < power * (1 - d / reach) * 0.9 + (d < 0.5 ? 0.2 : 0)) { hs.dmg = Math.min(3, hs.dmg + (power > 0.75 && Math.random() < 0.4 ? 2 : 1)); n++; }
+    }
+    if (n && !pending) pending = setTimeout(() => { pending = 0; buildHouses(); }, 250);
+    return n;
+  };
+  const standing = () => houses.filter((h) => h.dmg < 2).length / houses.length;
+  return { group: root, hit, standing, houses };
 }
 function mergeList(geos) {
   const out = new THREE.BufferGeometry();

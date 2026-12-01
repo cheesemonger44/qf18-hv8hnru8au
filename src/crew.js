@@ -107,7 +107,7 @@ export class Man {
     if (go > 0.01) { spring(this.sp.x, this.root.x, go, dt); spring(this.sp.z, this.root.z, go, dt); }
     // no faster than a brisk walk
     const vx = this.sp.x.v, vz = this.sp.z.v, vs = Math.hypot(vx, vz);
-    if (vs > 1.6) { this.sp.x.v *= 1.6 / vs; this.sp.z.v *= 1.6 / vs; }
+    if (vs > 1.5) { this.sp.x.v *= 1.5 / vs; this.sp.z.v *= 1.5 / vs; }
     // and never faster than a man can move, even following something
     { const dx = this.sp.x.x - c.root.x, dz = this.sp.z.x - c.root.z, dd = Math.hypot(dx, dz), mx = 2.0 * dt;
       if (dd > mx && c.root.x !== undefined) { this.sp.x.x = c.root.x + dx * mx / dd; this.sp.z.x = c.root.z + dz * mx / dd; } }
@@ -219,7 +219,10 @@ export class Man {
   }
   // two-bone IK: from the shoulder (or hip) to the target, the elbow (or knee) towards the pole
   solve(upper, lower, l1, l2, A, T, pole, legs) {
-    const d0 = _v.copy(T).sub(A), dist = THREE.MathUtils.clamp(d0.length(), 0.05, (l1 + l2) * 0.998);
+    // (soft at full stretch: as the target nears the limb's full length the reach eases towards it instead
+    // of the limb snapping straight and the joint popping, the usual flaw of plain two-bone IK)
+    const d0 = _v.copy(T).sub(A), raw = d0.length(), Lm = l1 + l2, soft = 0.07 * Lm, ds = Lm - soft;
+    const dist = THREE.MathUtils.clamp(raw > ds ? ds + soft * (1 - Math.exp(-(raw - ds) / soft)) : raw, 0.05, Lm * 0.998);
     const dir = d0.normalize().clone();
     const cosA = THREE.MathUtils.clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
     const pp = pole.clone().sub(A); pp.addScaledVector(dir, -pp.dot(dir));
@@ -326,8 +329,11 @@ export class Man {
         if (ft.t >= 1 && (other.t >= 1 || !other.at || (moving && other.t > 0.55)) && (far > (moving ? 0.09 : 0.2) || (stretched && far > 0.05))) {
           ft.from.copy(ft.at);
           ft.dur = moving ? THREE.MathUtils.clamp(0.42 - this.speed * 0.12, 0.24, 0.36) : 0.3;
-          // step a little past where he will be, in the way he is moving
-          ft.to.copy(want).add(new THREE.Vector3(this.root.x - this.cur.root.x, 0, this.root.z - this.cur.root.z).clampLength(0, 0.26));
+          // step past where he will be when the foot comes down, in the way he is moving (his velocity
+          // over the step, so a walking man's feet keep up with him rather than trailing and sliding)
+          const lead = moving ? new THREE.Vector3(this.sp.x.v, 0, this.sp.z.v).multiplyScalar(ft.dur * 0.85 + 0.06)
+            : new THREE.Vector3(this.root.x - this.cur.root.x, 0, this.root.z - this.cur.root.z);
+          ft.to.copy(want).add(lead.clampLength(0, moving ? 0.42 : 0.26));
           ft.to.y = this.gy(ft.to.x, ft.to.z);
           ft.t = 0;
         }

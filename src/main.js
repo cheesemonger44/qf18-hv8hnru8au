@@ -20,7 +20,7 @@ import { buildHeavies, heavySites } from './heavies.js';
 import { buildHeavyCrews } from './heavy/crew6.js';
 import { heavySteps6 } from './heavy/tutorial6.js';
 import { heavySteps60 } from './heavy/tutorial60.js';
-import { buildVillage } from './village.js';
+import { buildVillage, VILLAGE_C as VILLAGE } from './village.js';
 import { buildEmplacements } from './emplacements.js';
 import { buildCraters } from './craters.js';
 import { buildInfantry } from './infantry.js';
@@ -38,6 +38,7 @@ import { buildAmmoDisplay, ammunitionSteps, buildBurstDemo } from './ammunition.
 import { nightSteps } from './night.js';
 import { zBritish, zGerman, zSupport, nearTrench, worksMask } from './front.js';
 import { AIR, setAir, weatherAir } from './air.js';
+import { buildFirePlan } from './fireplan.js';
 
 const $ = (id) => document.getElementById(id);
 // Each piece of ordnance supplies its model, ballistics, labels, views and tutorial (src/guns/*.js).
@@ -244,7 +245,7 @@ async function main() {
   buildTargets(scene);
   const rear = buildRear(scene);
   const heavies = buildHeavies(scene, m, TARGETS);   // the corps heavy artillery behind the brigade (src/heavies.js)
-  buildVillage(scene);
+  const village = buildVillage(scene);
   const emp = buildEmplacements(scene);
   buildOPs(scene);
   const craters = buildCraters(scene, env.ground);
@@ -432,6 +433,7 @@ async function main() {
   };
   const setTimeScale = () => { state.timeScale = (state.slow ? 0.2 : 1) * state.ff; };
   let barrage = null;
+  let fplan = null;   // the fire plan: every battery's target and rate of fire (src/fireplan.js)
   let clockT = 0;
 
   // ---------------- the brigade ----------------
@@ -466,10 +468,13 @@ async function main() {
         // the infantry: H.E. bursting among them (shrapnel balls are flown through them in effects.js)
         if (s.nature === 'he') infantry.blast(bp, s.piece ? s.piece.spec.heBurst || 1 : 1);
         observe(bp, s);
+        if (fplan && s.piece) fplan.burst(bp, s.nature, s.piece.battery);
+        if (s.nature === 'he' && bp.y - H(bp.x, bp.z) < 2 && Math.hypot(bp.x - VILLAGE.x, bp.z - VILLAGE.y) < 320) village.hit(bp.x, bp.z, s.piece && s.piece.type === 'how45' ? 0.55 : 0.3);
       },
       onFire: (p, pos) => {
         if (nightDemo.armed && nightDemo.first === null) nightDemo.first = sched.t;
         crew.fired(p);
+        if (fplan) fplan.fired(p.battery);
         state.rounds++; $('v-rounds').textContent = state.rounds;
         state.blast = { pos: pos.clone(), time: clockT };
         { const dd = camDist(pos); shake(Math.min(1.2, 9 / (dd + 2)) * (p.type === 'how45' ? 1.05 : 1)); feel(p.type === 'how45' ? 1.06 : 1, dd); }
@@ -753,9 +758,6 @@ async function main() {
     document.querySelectorAll('[data-scope]').forEach((b) => { const on = b.dataset.scope === state.scope; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $('scope-gun').textContent = `${P.id} only`;
     $('scope-bty').textContent = `${P.battery} · 4 guns`;
-    $('scope-bde').textContent = state.scope === 'brigade' && bats.length < 4 ? `${bats.join(' ')} · ${nGuns} guns` : '16 guns';
-    $('bde-pick').hidden = state.scope !== 'brigade';
-    document.querySelectorAll('[data-bde]').forEach((b) => b.classList.toggle('on', !!state.bde[b.dataset.bde]));
     $('scope-note').textContent = state.scope === 'gun'
       ? `One round from your gun, ${P.id}: a ranging shot. It is laid with ${BATTERIES[P.battery].name}'s orders below.`
       : state.scope === 'battery'
@@ -1876,13 +1878,16 @@ async function main() {
     });
   });
   // ---------------- the controls ----------------
-  // The scene has the screen. A dock at the foot opens one panel at a time (or keys 1–6), the fire bar
+  // The scene has the screen. A dock at the foot opens one panel at a time (or keys 1–5), the fire bar
   // stays at hand, and everything frequent has a key (? lists them). H hides all of it.
-  const PANELS = { orders: 'Orders', barrage: 'Creeping barrage', view: 'Views', gun: 'Your gun', sky: 'Time and weather', settings: 'Settings' };
+  const PANELS = { plan: 'Fire plan', gun: 'Your gun', view: 'Views', sky: 'Time and weather', settings: 'Settings' };
   let openPane = null;
   const showPanel = (t) => {
     openPane = t && t !== openPane ? t : null;
     $('panel').hidden = !openPane;
+    $('panel').classList.toggle('wide', openPane === 'plan');
+    document.body.classList.toggle('plan-open', openPane === 'plan');
+    if (openPane === 'plan' && fplan) requestAnimationFrame(() => fplan.draw());
     document.querySelectorAll('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === openPane); b.setAttribute('aria-expanded', String(b.dataset.tab === openPane)); });
     document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== openPane; });
     if (openPane) $('pop-title').textContent = PANELS[openPane];
@@ -1911,7 +1916,12 @@ async function main() {
   // the names over targets, batteries and observation posts can be clicked
   for (const o of targetLabels) {
     o.element.title = 'Click to lay on this target';
-    o.element.addEventListener('click', () => { const sel = $('sel-target'); sel.value = o.userData.target.id; sel.dispatchEvent(new Event('change')); });
+    o.element.addEventListener('click', () => {
+      // with the fire plan open, the battery chosen on it; otherwise your own battery
+      if (openPane === 'plan') { fplan.setTarget(fplan.selected.id, o.userData.target.id); caption(`${fplan.selected.name}: target ${o.userData.target.name.toLowerCase()}`, 2.2); return; }
+      if (HV) { const sel = $('sel-heavy-target'); sel.value = o.userData.target.id; sel.dispatchEvent(new Event('change')); return; }
+      const sel = $('sel-target'); sel.value = o.userData.target.id; sel.dispatchEvent(new Event('change'));
+    });
   }
   for (const o of batteryLabels) {
     o.element.title = 'Click to go to this battery';
@@ -1939,13 +1949,15 @@ async function main() {
       shells, fx, audio, craters, sched, ease, cond,
       hooks: {
         onShell: (s) => { if (state.shellCam && state.camMode !== 'shell') { state.lastBurst = null; followShell(s); } },
-        onBurst: (bp, s) => { if (s === state.followed) state.lastBurst = bp; infantry.blast(bp, 2.0); },
+        onBurst: (bp, s) => { if (s === state.followed) state.lastBurst = bp; infantry.blast(bp, 2.0); if (fplan) fplan.burst(bp, s.nature, s.unit);
+          if (s.nature === 'he' && Math.hypot(bp.x - VILLAGE.x, bp.z - VILLAGE.y) < 320) village.hit(bp.x, bp.z, s.unit === 'S' ? 1 : 0.6); },
         onFire: (pos, p) => {
           // a heavy gun shakes you harder, and further off: the 60-pr most (its 9½ lb of cordite), then the 6-in
           const S = p.type === 'gun60' ? 1.77 : 1.41, dd = camDist(pos);
           // (felt further off than a field gun: the ground carries a heavy gun's shock a long way)
           state.blast = { pos: pos.clone(), time: clockT }; shake(Math.min(3.0, 10 * S * S / (dd + 3)), Math.min(3.0, 22 * (S - 1) * S / (dd + 8))); feel(S, dd);
           state.hRounds = (state.hRounds || 0) + 1; $('hv-rounds').textContent = state.hRounds;
+          if (fplan) fplan.fired(p.TY.prefix);
         },
       },
     };
@@ -2162,15 +2174,8 @@ async function main() {
     const url = new URL(location.href); url.searchParams.set('gun', hp.id); history.replaceState(null, '', url);
   }
   // the arm: R.F.A. (the field brigade) or R.G.A. (the heavy batteries)
-  if (heavies) {
-    $('arm-pick').hidden = false;
-    document.querySelectorAll('[data-arm]').forEach((b) => b.addEventListener('click', () => {
-      if (b.dataset.arm === 'rga') selectAny(state.lastHeavy || 'S1'); else if (HV) selectPiece(P.id);
-    }));
-  }
   const syncArm = () => {
-    document.querySelectorAll('[data-arm]').forEach((b) => { const on = (b.dataset.arm === 'rga') === !!HV; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-    if ($('gp-label')) $('gp-label').textContent = HV ? 'The heavy artillery, R.G.A.' : 'The sixteen guns';
+    if ($('gp-label')) $('gp-label').textContent = heavies ? 'Any gun on the line' : 'Any of the sixteen';
   };
   // leave the siege battery for a field gun
   function leaveHeavy() {
@@ -2198,6 +2203,57 @@ async function main() {
       list[i].wantFire = true;
     }
     while (list.some((p, i) => p.drill.round === before[i] || !p.drill.ready)) await sched.wait(0.5);
+  }
+  // ---------------- the fire plan (src/fireplan.js): every battery, its own target and rate ----------------
+  {
+    const NAT = { qf18: [['shrapnel', 'Shrapnel'], ['he', 'H.E.']], how45: [['shrapnel', 'Shrapnel'], ['he', 'H.E.'], ['gas', 'Gas']] };
+    const field = BATTERY_IDS.map((b) => ({
+      id: b, short: b, name: BATTERIES[b].name.replace(' (Howitzer)', ''), sub: BATTERIES[b].sub, kind: typeOf(b) === 'how45' ? 'how45' : 'field',
+      pieces: brigade.of(b), centre: layout.centres[b], natures: NAT[typeOf(b)],
+      target: () => orders[b].target, setTarget: (id) => applyTo(b, { target: id }),
+      ammo: () => orders[b].ammo, setAmmo: (k) => applyTo(b, { ammo: k }),
+      inRange: () => !orders[b].target || !orders[b].mapYds || orders[b].mapYds <= reach(b),
+      reachYds: () => reach(b), yds: () => orders[b].mapYds || orders[b].yds,
+      busy: (p) => p.busy, fire: (p) => p.cycle(), laying: () => brigade.of(b).some((p) => p.laying),
+      weight: typeOf(b) === 'how45' ? 0.55 : 0.3,
+      correct: (add, line) => applyTo(b, { yds: orders[b].yds + add, defl: orders[b].defl + line }),
+      barrage: () => !!(barrage && barrage.has(b)),
+      announce: (text) => { const cp = crew.cpOf(b); if (cp) cp.say('off', text, 1.8); },
+    }));
+    const heavy = heavies ? heavies.batteries.map((bat) => ({
+      id: bat.TY.prefix, short: bat.TY.prefix, name: bat.TY.unit, sub: bat.sub.split(' · ')[0], kind: 'heavy',
+      pieces: bat.pieces, centre: bat.centre, natures: HUI[bat.TY.id].ammo.filter((a) => a[0]).map(([k, l]) => [k, l]),
+      target: () => bat.target.id, setTarget: (id) => { const t = TARGETS.find((x) => x.id === id); if (t) heavies.lay(bat, t); },
+      ammo: () => bat.ammo || 'he', setAmmo: (k) => { bat.ammo = k; heavies.lay(bat, bat.target); },
+      inRange: () => bat.rangeYds <= bat.maxYds, reachYds: () => bat.maxYds, yds: () => bat.rangeYds,
+      busy: (p) => p.wantFire || p.drill.order !== null || (!p.drill.ready && !p.drill.waiting),
+      fire: (p) => { p.wantFire = true; }, laying: () => false, barrage: () => false, announce: () => {},
+      weight: bat.TY.id === 'how6' ? 1.2 : 0.8,
+      // (the target kept, the point laid on moved along the line by the correction)
+      correct: (add, line) => { const t = bat.target, c = bat.centre, dx = t.x - c.x, dz = t.z - c.z, L = Math.hypot(dx, dz) || 1, k = (L + add * 0.9144) / L; heavies.lay(bat, { ...t, x: c.x + dx * k, z: c.z + dz * k }); heavies.setDefl(bat, (bat.defl || 0) + line); },
+    })) : [];
+    fplan = buildFirePlan({
+      units: [...field, ...heavy], targets: TARGETS, sched, caption,
+      onChange: () => syncPanel(),
+      onGo: (u) => selectAny(u.pieces[0].id),
+      startBarrage: () => { if (!barrage.on) $('btn-barrage').click(); },
+      isBarrage: () => (barrage && barrage.on ? { x0: barrage.x0, x1: barrage.x1, lineZ: barrage.lineZ } : null),
+      extra: { village: () => village.standing(), infantry: () => ({ hit: infantry.casualties, n: infantry.total }) },
+      fieldType: env.fields ? env.fields.typeAt : null, houses: village.houses, hq: BRIGADE_HQ,
+      // watch a battery's target, from a little short of it and to one side, as an observer would
+      onWatch: (u, t) => {
+        showPanel(null); setCamMode('orbit');
+        if (u.barrage() || !t) { flyTo(...VIEWS.barrage(), 2.2); return; }
+        const look = t.look || 70, TP = new THREE.Vector3(t.x, H(t.x, t.z), t.z);
+        const back = new THREE.Vector3(u.centre.x - t.x, 0, u.centre.z - t.z).normalize(), side = new THREE.Vector3(-back.z, 0, back.x);
+        const eye = TP.clone().addScaledVector(back, look * 3.0).addScaledVector(side, look * 1.3);
+        eye.y = Math.max(TP.y, H(eye.x, eye.z)) + look * 0.85;
+        flyTo(eye, TP.clone().setY(TP.y + 2), 2.2);
+      },
+    });
+    $('fp-host').replaceWith(fplan.el);
+    // the creeping barrage's own settings, folded away under the batteries
+    { const d = document.createElement('details'); d.className = 'fp-barrage'; d.innerHTML = '<summary>Creeping barrage: lifts and timetable</summary>'; d.appendChild($('barrage-sec')); fplan.el.side.insertBefore(d, fplan.el.side.querySelector('.fp-cease')); }
   }
   if (hqLabel) {
     hqLabel.element.title = 'Click to go to brigade headquarters';
@@ -2931,12 +2987,12 @@ async function main() {
     else if ((k === 'mission' || k === 'ammo' || k === 'night') && HV) { selectPiece(P.id, { fly: false }); openTutorial(k); }
     else if (k === 'lay' || k === 'mission' || k === 'ammo' || k === 'night') openTutorial(k);
     else if (k === 'barrage') {
-      showPanel('barrage');
+      showPanel('plan');
       flyTo(...VIEWS.barrage(), 2.4);
       if (!barrage.on) $('btn-barrage').click();
     } else {
       flyTo(...VIEWS.overview(), 2.0);
-      caption('Press F to fire · 1–6 open the panels · ? for all the keys', 5);
+      caption('Press F to fire · 1–5 open the panels · ? for all the keys', 5);
     }
   });
   $('btn-mission').addEventListener('click', () => openTutorial('mission'));
@@ -3024,7 +3080,8 @@ async function main() {
     else if (k === 'm') { setSound(!state.sound); caption(state.sound ? 'Sound on' : 'Sound off', 1.2); }
     else if (k === 'h') setClean(!document.body.classList.contains('clean'));
     else if (k === '?' || k === '/') showHelp($('helpbox').hidden);
-    else if (k >= '1' && k <= '6' && !e.shiftKey) showPanel(Object.keys(PANELS)[+k - 1]);
+    else if (k >= '1' && k <= '5' && !e.shiftKey) showPanel(Object.keys(PANELS)[+k - 1]);
+    else if (k === 'z' && state.camMode !== 'free') fplan.cease();
     else if (k === 'v' && state.camMode !== 'free') {
       const seq = ['overview', 'battery', 'brigade', 'target', 'barrage'];
       state.viewI = ((state.viewI ?? 0) + (e.shiftKey ? seq.length - 1 : 1)) % seq.length;
@@ -3171,6 +3228,7 @@ async function main() {
     }
     // the barrage's timetable, and the infantry following it
     barrage.update(dt);
+    if (fplan) fplan.update();
     barStatusT -= rdt;
     if (barStatusT <= 0 && barrage.started) { barStatusT = 0.5; syncBarrage(); if (state.camMode === 'op') renderOpLog(); }
     // the weather moves on; a new report every two and a half minutes, and the guns are re-laid to it
@@ -3450,14 +3508,14 @@ async function main() {
   {
     const skip = (() => { try { return localStorage.getItem('qf.start') === 'off'; } catch (e) { return false; } })();
     if (!skip && !new URL(location.href).searchParams.has('nostart')) showStart(true);
-    else setTimeout(() => caption('Press F to fire · 1–6 open the panels · ? for all the keys', 5), 900);
+    else setTimeout(() => caption('Press F to fire · 1–5 open the panels · ? for all the keys', 5), 900);
   }
 
   // expose for debugging in the console
   window.__qf = {
     get P() { return P; }, get gun() { return gun; }, get spec() { return spec; },
     specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, heavyCrew, tut, gate, cond, wind, renderer, composer, bloom, env, audio, perf,
-    brigade, layout, orders, applyOrders, applyTo, fireOrder, selectPiece, VIEWS, TARGETS, H, MAP,
+    brigade, layout, orders, applyOrders, applyTo, fireOrder, selectPiece, VIEWS, TARGETS, H, MAP, get fplan() { return fplan; }, village,
     barrage, OPS, applySky, crew, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
     setRange, setAOS, setDefl, setCharge, trajectory, table, rangeMax, setArc, arc, setCamMode, flyTo,
     tutStep: (i, kind = 'lay') => { if (!tut.open) openTutorial(kind); showStep(i); },
