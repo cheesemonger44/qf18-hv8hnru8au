@@ -18,7 +18,7 @@ import { MAP } from './maps.js';
 
 // The first OLD instances are the old craters of the shelled ground, placed once and kept (add with
 // { old: true }); the rest are the session's own, the oldest reused once there are more than that.
-const OLD = 700, CAP = OLD + 900;
+const OLD = 2000, CAP = OLD + 900;   // (old: the shelled belt's, the roads', and the ground behind our line)
 
 function earthTexture(seed, repeat) {
   const rand = mulberry(seed);

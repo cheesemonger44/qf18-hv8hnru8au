@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry } from './environment.js';
-import { inWorks, SHELLED_GLSL, HOSTILE, CAMP, RAILHEAD, ruinAt, nearTrench, zBritish, zGerman } from './front.js';
+import { inWorks, SHELLED_GLSL, HOSTILE, CAMP, RAILHEAD, ruinAt, nearTrench, zBritish, zGerman, shelledBehind } from './front.js';
 import { MAP } from './maps.js';
 import { nearRoad } from './roadplan.js';
 import { H as GH, groundNormal } from './ground.js';
@@ -549,7 +549,10 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   // poplar avenue along the road
   for (let x = -1500; MAP.poplars && x <= 1500; x += 13 + rand() * 4) {
     if (Math.abs(x - trackX(roadZ(x))) < 8 || inVillageSight(x, roadZ(x) - 6.5)) continue;
-    trees.push({ x, z: roadZ(x) - 6.5, s: 0.85 + rand() * 0.3, kind: 1 });
+    // (near the line the poplars are shattered: stripped trunks and stumps, a few still in leaf)
+    const w = Math.min(1, shelledBehind(x, roadZ(x)) * 1.4 + 0.15), sz = 0.85 + rand() * 0.3;
+    if (rand() < 0.8 * w) snags.push({ x, z: roadZ(x) - 6.5, s: sz, stump: rand() < 0.45 });
+    else trees.push({ x, z: roadZ(x) - 6.5, s: sz, kind: 1 });
   }
   // orchards round the village: fruit trees in rows in the gardens and closes behind the houses
   for (const side of [-1, 1]) for (let x = VILLAGE.x - 230; x <= VILLAGE.x + 240; x += 8 + rand() * 3) for (let r = 0; r < 3; r++) {
@@ -869,29 +872,70 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
       B.add(stackGeo, new THREE.Vector3(FARM.x + 30 + i * 6, GH(FARM.x + 30 + i * 6, FARM.y + 18), FARM.y + 18), 0, col(0.55, 0.45, 0.25), new THREE.Vector3(1.2, 1.2, 1.2));
     }
   }
-  // telegraph poles along the road, with wires
-  const wirePts = [];
-  for (let x = -3000; x <= 3000; x += 55) {
-    const z = roadZ(x) + 6, g = GH(x, z);
-    B.add(new THREE.CylinderGeometry(0.11, 0.14, 7.5, 6), new THREE.Vector3(x, g + 3.75, z), 0, col(0.20, 0.16, 0.12));
-    B.add(new THREE.BoxGeometry(0.12, 0.12, 1.6), new THREE.Vector3(x, g + 7.0, z), 0, col(0.20, 0.16, 0.12));
-    wirePts.push(new THREE.Vector3(x, g + 7.05, z - 0.65), new THREE.Vector3(x, g + 7.05, z + 0.65));
+  // The telegraph line along the road: the civil line of before the war, a few hundred yards behind the
+  // British front line, wrecked by two years of shelling and machine-gun fire (the army's own lines were
+  // buried or run on its own poles, and kept clear of roads: NIOTW p. 55). Each pole standing, leaning, snapped
+  // with its top lying by it, or a splintered stump; the wires sagging between poles still standing, and
+  // where one is down, trailing to the ground and lying in loops along the verge. How many of each, by how
+  // near the front the stretch is (src/front.js, shelledBehind), is ASSUMED.
+  const wire = [];
+  {
+    const r = mulberry(1914), POLE = col(0.07, 0.055, 0.04), SPLINT = col(0.15, 0.12, 0.085);
+    const poles = [];
+    for (let x = -3000; x <= 3000; x += 55) {
+      const z = roadZ(x) + 6, g = GH(x, z), w = Math.min(1, shelledBehind(x, z) * 1.4 + 0.15), u = r();
+      const state = u < 0.12 * (1 - w) + 0.04 ? 'up' : u < 0.12 * (1 - w) + 0.04 + 0.22 ? 'lean' : u < 0.7 ? 'snapped' : 'stump';
+      const lean = state === 'lean' ? 0.18 + r() * 0.45 : (r() - 0.5) * 0.05, dir = r() * Math.PI * 2;
+      const h = state === 'snapped' ? 1.2 + r() * 2.6 : state === 'stump' ? 0.3 + r() * 0.7 : 7.5;
+      const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(dir) * lean, 0, Math.cos(dir) * lean));
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(tilt);
+      // the pole (a splintered top where it has broken)
+      const pg = new THREE.CylinderGeometry(state === 'up' || state === 'lean' ? 0.11 : 0.12, 0.14, h, 6).translate(0, h / 2, 0).applyQuaternion(tilt);
+      B.add(pg, new THREE.Vector3(x, g, z), 0, POLE);
+      if (state === 'snapped' || state === 'stump') {
+        for (let k = 0; k < 3; k++) B.add(new THREE.ConeGeometry(0.05, 0.25 + r() * 0.3, 4).translate(0, h + 0.1, 0).applyQuaternion(tilt), new THREE.Vector3(x + (r() - 0.5) * 0.12, g, z + (r() - 0.5) * 0.12), r() * 3, SPLINT);
+      }
+      if (state === 'snapped') {
+        // the top, lying on the ground beside it, its crossarm still on
+        const L = 7.5 - h, a = r() * Math.PI * 2, cx = x + Math.cos(a) * (L / 2 + 0.5), cz = z + Math.sin(a) * (L / 2 + 0.5);
+        B.add(new THREE.CylinderGeometry(0.11, 0.12, L, 6).rotateZ(Math.PI / 2).rotateY(-a), new THREE.Vector3(cx, GH(cx, cz) + 0.12, cz), 0, POLE);
+        const ex = x + Math.cos(a) * (L + 0.3), ez = z + Math.sin(a) * (L + 0.3);
+        B.add(new THREE.BoxGeometry(0.12, 0.12, 1.6).rotateY(-a + Math.PI / 2 + (r() - 0.5) * 0.6), new THREE.Vector3(ex, GH(ex, ez) + 0.2, ez), 0, POLE);
+      }
+      const top = new THREE.Vector3(x, g, z).addScaledVector(up, h);
+      if (state === 'up' || state === 'lean') B.add(new THREE.BoxGeometry(0.12, 0.12, 1.6).applyQuaternion(tilt), top.clone().addScaledVector(up, -0.5), 0, POLE);
+      poles.push({ x, z, g, state, top: top.clone().addScaledVector(up, -0.45) });
+    }
+    // the wires: two on each side of the crossarm
+    const seg = (a, b) => wire.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    const lying = (a, b, wob) => {   // a wire lying along the ground from a to b, in loose loops
+      let prev = a;
+      for (let k = 1; k <= 12; k++) {
+        const t = k / 12, x = a.x + (b.x - a.x) * t + Math.sin(t * 9 + wob) * 0.6, z2 = a.z + (b.z - a.z) * t + Math.cos(t * 7 + wob) * 0.8;
+        const p = new THREE.Vector3(x, Math.max(GH(x, z2) + 0.04, (k === 12 ? b.y : -1e9)), z2);
+        if (k < 3 && a.y > GH(a.x, a.z) + 0.5) p.y = a.y + (p.y - a.y) * (k / 3);   // (falling from a pole's top)
+        seg(prev, p); prev = p;
+      }
+    };
+    for (let i = 0; i + 1 < poles.length; i++) {
+      const A = poles[i], Bp = poles[i + 1];
+      for (const [dz, k] of [[-0.65, 0], [-0.35, 1], [0.35, 2], [0.65, 3]]) {
+        const aUp = A.state === 'up' || A.state === 'lean', bUp = Bp.state === 'up' || Bp.state === 'lean';
+        const a = aUp ? A.top.clone().add(new THREE.Vector3(0, 0, dz)) : new THREE.Vector3(A.x, GH(A.x, A.z + dz) + 0.05, A.z + dz);
+        const b = bUp ? Bp.top.clone().add(new THREE.Vector3(0, 0, dz)) : new THREE.Vector3(Bp.x, GH(Bp.x, Bp.z + dz) + 0.05, Bp.z + dz);
+        if (aUp && bUp && r() < 0.6) {
+          // still strung: sagging between the poles
+          for (let s2 = 0; s2 < 6; s2++) {
+            const t0 = s2 / 6, t1 = (s2 + 1) / 6, sag = (t) => -0.45 * 4 * t * (1 - t);
+            seg(new THREE.Vector3(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0 + sag(t0), a.z + (b.z - a.z) * t0), new THREE.Vector3(a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1 + sag(t1), a.z + (b.z - a.z) * t1));
+          }
+        } else if (r() < 0.55) lying(a, b, i * 4 + k);   // (down: some has gone altogether, cut or taken for other uses)
+      }
+    }
   }
   const buildings = B.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
   buildings.receiveShadow = false;
   scene.add(buildings);
-  // sagging wires between poles
-  const wire = [];
-  for (const side of [0, 1]) {
-    for (let i = side; i + 2 < wirePts.length; i += 2) {
-      const a = wirePts[i], b = wirePts[i + 2];
-      for (let k = 0; k < 6; k++) {
-        const t0 = k / 6, t1 = (k + 1) / 6;
-        const sag = (t) => -0.45 * 4 * t * (1 - t);
-        wire.push(a.x + (b.x - a.x) * t0, a.y + sag(t0), a.z + (b.z - a.z) * t0, a.x + (b.x - a.x) * t1, a.y + sag(t1), a.z + (b.z - a.z) * t1);
-      }
-    }
-  }
   const wireGeo = new THREE.BufferGeometry();
   wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
   scene.add(new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0x2a2a2a, transparent: true, opacity: 0.55 })));

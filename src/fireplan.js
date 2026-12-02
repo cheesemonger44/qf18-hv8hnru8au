@@ -15,7 +15,7 @@
 // as it can be loaded and laid, without waiting for the others. The intervals offered for each kind of
 // battery are choices for the demonstration, not figures from a source. Notes: docs/fire-plan.md.
 import { H } from './ground.js';
-import { zBritish, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, worksMask, ruinAt } from './front.js';
+import { zBritishReserve, commEndZ, zBritish, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, worksMask, ruinAt } from './front.js';
 import { VILLAGE, roadZ, trackX, FIELD } from './landscape.js';
 import { roadPlan } from './roadplan.js';
 import { MAP } from './maps.js';
@@ -443,9 +443,10 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     const RED = '#b3261e', BLUE = '#2456a6';
     trench(zGerman, FRONT_X0, FRONT_X1, -1, RED); trench(zSupport, FRONT_X0, FRONT_X1, -1, RED); trench(zSecond, SECOND_X0, SECOND_X1, -1, RED);
     trench(zBritish, FRONT_X0, FRONT_X1, 1, BLUE); trench((x) => zBritish(x) + 160, FRONT_X0, FRONT_X1, 1, BLUE);
+    if (!MAP.open) trench(zBritishReserve, FRONT_X0, FRONT_X1, 1, BLUE);   // (the reserve line)
     if (view.s > 0.06) {
       for (const x of MAP.commTrenchesG || []) zig(x, zGerman(x) - 3, x + 40, zSupport(x + 40) + 3, RED);
-      for (const x of MAP.commTrenchesB || []) zig(x, zBritish(x) + 3, x - 30, zBritish(x - 30) + 260, BLUE);
+      for (const x of MAP.commTrenchesB || []) zig(x, zBritish(x) + 3, x - 30, commEndZ(x - 30), BLUE);
       for (const x of [-1300, -500, 300, 1100]) zig(x, zSecond(x) - 3, x - 20, zSecond(x - 20) - 140, RED);
     }
     wire((x) => zGerman(x) + 26, FRONT_X0, FRONT_X1, RED); wire((x) => zSecond(x) + 28, SECOND_X0, SECOND_X1, RED);

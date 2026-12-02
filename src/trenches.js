@@ -106,7 +106,7 @@ function revetTexture() {
   });
 }
 // the wire: strands looping and crossing, with barbs, on a clear ground; one tile is 4 m along the belt
-function wireTexture() {
+export function wireTexture() {
   const rand = mulberry(97);
   return canvasTex(1024, 256, (g, W, Hh) => {
     g.clearRect(0, 0, W, Hh);

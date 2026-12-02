@@ -23,7 +23,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './maps.js';
 import { H } from './ground.js';
-import { zBritish, zGerman, zSupport, zBritishSupport, OPEN, inWorks } from './front.js';
+import { zBritish, zGerman, zSupport, zBritishSupport, zBritishReserve, OPEN, inWorks, shelledBehind } from './front.js';
 import { roadPlan, COUNTRY, JUNCTION, HALF, laneZ, rearRoadZ, nearRoad, roadsAt } from './roadplan.js';
 
 const rng = (seed) => { let k = seed; return () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; }; };
@@ -134,10 +134,36 @@ export function buildRoads(scene) {
   const parts = new Map();   // 'material|tile' → [geometry]
   const putPart = (m, x, z, g) => { const k = m + '|' + tileKey(x, z); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(g); };
   const craterSpots = [];
+  // Shell holes in the roads near the line: the lateral road, the old road, the main road forward of the
+  // lane. (On the lateral road one every 15 m or so.) The enemy shelled the roads he knew by day and night, and the nearer the line the worse (SHOE-2023;
+  // IWM Q 1086, the shelled road to Bapaume through Pozières, Sept 1916). Where a hole is, the road is cut
+  // through to the crater beneath; round it the spoil lies on what is left of the road. How many: up to
+  // one every 25 m by the front line (ASSUMED), fewer further back.
+  const holes = new Map();   // road id → [{ x, z, r }]
+  {
+    const hr = rng(1916);
+    for (const road of plan) {
+      if (!['route', 'main', 'old', 'lane'].includes(road.kind)) continue;
+      const s = resample(road.pts, 8), list = [];
+      for (const p of s) {
+        if (road.id === 'main' && p.z > laneZ(p.x) - 20) continue;
+        // (the lateral road, a road the enemy knew and could see, shelled hardest of all: ASSUMED)
+        const sb = shelledBehind(p.x, p.z), w = (road.kind === 'route' ? Math.max(0.8, sb) * (OPEN ? 0.4 : 1) : sb) + (Math.hypot(p.x - JUNCTION.x, p.z - JUNCTION.z) < 90 ? 0.5 : 0);
+        if (hr() > 0.85 * w) continue;
+        const off = (hr() - 0.5) * 2 * CARRIAGE[road.kind], x = p.x - p.tz * off, z = p.z + p.tx * off;
+        const r = 1.2 + Math.pow(hr(), 1.6) * 2.4;   // (field guns' to 5.9-in. howitzers')
+        list.push({ x, z, r });
+        craterSpots.push({ x, z, r: r * 1.05, age: hr() * 0.45 });
+      }
+      holes.set(road.id, list);
+    }
+  }
   const j = JUNCTION;
   // on the downs, the main road's last stretch is a plank road (below), not the paved road
   const plankFrom = COUNTRY === 'wet' ? -600 : null;
 
+  // (close round a hole in any road: earth over the surface)
+  const hs2 = (x, z) => { for (const hs of holes.values()) for (const h of hs) if (Math.abs(x - h.x) < h.r * 2 && Math.abs(z - h.z) < h.r * 2 && Math.hypot(x - h.x, z - h.z) < h.r * 1.9) return true; return false; };
   // ---- each road's ribbon: one strip per material, sharing their edges ----
   for (const road of plan) {
     let samples = resample(road.pts, road.kind === 'track' || road.kind === 'old' ? 2 : road.kind === 'made' ? 2.5 : 3.5);
@@ -149,7 +175,7 @@ export function buildRoads(scene) {
       if (OPEN) return inWorks(p.x, p.z);
       const zb = zBritish(p.x), zg = zGerman(p.x);
       if (p.z < zb + 10 && p.z > zg - 10) return true;   // (no man's land: grown over, shelled to nothing)
-      return [zb, zBritishSupport(p.x), zg, zSupport(p.x)].some((t) => Math.abs(p.z - t) < 7);
+      return [zb, zBritishSupport(p.x), zBritishReserve(p.x), zg, zSupport(p.x)].some((t) => Math.abs(p.z - t) < 7);
     };
     // runs of samples not skipped
     const runs = []; let cur = [];
@@ -193,12 +219,28 @@ export function buildRoads(scene) {
             const c = PAL[{ P: 'pave', M: road.kind === 'made' ? 'made' : 'metal', R: 'made', E: road.kind === 'track' || road.kind === 'old' ? 'earth' : 'earth', V: 'verge', D: 'ditch' }[part]];
             // ruts darker, the crown a little lighter, the whole mottled along its length
             const rut = rutK[k] ? 0.78 : 1;
-            const k2 = rut * (0.88 + 0.24 * rand()) * (0.92 + 0.08 * Math.sin(p.s / 23 + road.id.length));
-            cl.push(c.r * k2, c.g * k2, c.b * k2);
+            let k2 = rut * (0.88 + 0.24 * rand()) * (0.92 + 0.08 * Math.sin(p.s / 23 + road.id.length));
+            // near the line: mud and earth thrown over the road, in patches (more the nearer the line)
+            let cc = c;
+            if (holes.get(road.id) && holes.get(road.id).length) {
+              const sb = road.kind === 'route' ? Math.max(0.8, shelledBehind(x, z)) * (OPEN ? 0.4 : 1) : shelledBehind(x, z);
+              const patch = Math.max(0, Math.sin(p.s / 7.3 + off * 0.9 + road.id.length) * Math.sin(p.s / 3.1 - off * 1.7) - 0.15) * 1.6;
+              const m = Math.min(1, patch * sb * 1.5 + sb * 0.25 + (hs2(x, z) ? 0.9 : 0));
+              cc = c.clone().lerp(PAL.earth, m * 0.9); k2 *= 1 - m * 0.3;
+            }
+            cl.push(cc.r * k2, cc.g * k2, cc.b * k2);
           }
           if (i < run.length - 1) {
-            const r0 = i * nP, r1 = (i + 1) * nP;
-            for (let k = 0; k < nP - 1; k++) idx.push(r0 + k, r0 + k + 1, r1 + k, r0 + k + 1, r1 + k + 1, r1 + k);
+            const r0 = i * nP, r1 = (i + 1) * nP, hs = holes.get(road.id);
+            for (let k = 0; k < nP - 1; k++) {
+              // (not where a shell hole has blown the road away)
+              if (hs && hs.length) {
+                const o = (prof[sp.a + k][0] + prof[sp.a + k + 1][0]) / 2, q = run[i], q2 = run[i + 1];
+                const cx = (q.x + q2.x) / 2 - q.tz * o, cz = (q.z + q2.z) / 2 + q.tx * o;
+                if (hs.some((h) => Math.hypot(cx - h.x, cz - h.z) < h.r * 0.92)) continue;
+              }
+              idx.push(r0 + k, r0 + k + 1, r1 + k, r0 + k + 1, r1 + k + 1, r1 + k);
+            }
           }
         }
         const g = new THREE.BufferGeometry();
@@ -297,6 +339,22 @@ export function buildRoads(scene) {
     }
   }
 
+  // ---- round each hole in a road: earth and broken road thrown out over the surface ----
+  for (const [id, hs] of holes) for (const h of hs) {
+    const rr = rng(Math.floor(h.x * 13 + h.z * 7));
+    // the spoil: low heaps of earth and broken road round the lip, thrown furthest one way
+    for (let k = 0; k < 5; k++) {
+      const a = rr() * Math.PI * 2, d = h.r * (1.05 + rr() * 0.4), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d, rs = h.r * (0.45 + rr() * 0.35);
+      const mound = new THREE.SphereGeometry(rs, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.5, 0.38, 1);
+      add(mound, PAL.earth.clone().multiplyScalar(0.3 + rr() * 0.15), x, H(x, z) + 0.1, z, a);
+    }
+    for (let k = 0; k < 14; k++) {
+      const a = rr() * Math.PI * 2, d = h.r * (1.0 + rr() * 0.9), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d;
+      const top = (roadsAt(x, z).find((o) => o.id === id) || { d: 99 }).d < CARRIAGE[plan.find((r) => r.id === id).kind] ? 0.3 : 0.15;
+      add(stoneLump, rr() < 0.5 ? STONE.clone().multiplyScalar(0.8) : PAL.earth.clone().multiplyScalar(0.6), x, H(x, z) + top, z, rr() * 3, rr() * 3, 0, [1 + rr() * 1.5, 0.5 + rr() * 0.5, 1 + rr() * 1.5]);
+    }
+  }
+
   // ---- the plank road (the downs): planks across longitudinal sleepers, half-round edging ----
   let planks = null;
   if (plankFrom !== null) {
@@ -359,30 +417,7 @@ export function buildRoads(scene) {
     }
   }
 
-  // ---- duckboard tracks (the downs): from the lateral road to the back of each communication trench ----
-  let duck = null;
-  if (COUNTRY === 'wet' && !OPEN) {
-    const slats = [];
-    for (const cx of MAP.commTrenchesB || []) {
-      const x0 = cx - 30, zEnd = zBritish(x0) + 262, zRoad = MAP.roadZ(x0) - HALF.route;
-      if (zRoad - zEnd < 4) continue;
-      // boards 6 ft long, laid end to end, a little out of line with each other (ASSUMED layout)
-      const n = Math.floor((zRoad - zEnd) / 1.83);
-      let x = x0;
-      for (let b = 0; b < n; b++) {
-        const z0 = zEnd + b * 1.83, yaw = (rand() - 0.5) * 0.06; x += (rand() - 0.5) * 0.25;
-        slats.push({ kind: 'runner', x, z: z0 + 0.915, yaw });
-        for (let k = 0; k < 12; k++) slats.push({ kind: 'slat', x, z: z0 + 0.08 + k * 0.152, yaw });
-      }
-    }
-    const slatGeo = new THREE.BoxGeometry(0.62, 0.025, 0.1), runGeo = new THREE.BoxGeometry(0.07, 0.07, 1.83);
-    const sl = slats.filter((s2) => s2.kind === 'slat'), rn = slats.filter((s2) => s2.kind === 'runner');
-    duck = new THREE.InstancedMesh(slatGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }), sl.length);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-    sl.forEach((s2, n) => { duck.setMatrixAt(n, m4.compose(v.set(s2.x, H(s2.x, s2.z) + 0.1 + lift, s2.z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s2.yaw), one)); const c = 0.05 + rand() * 0.04; duck.setColorAt(n, new THREE.Color(c * 1.3, c, c * 0.68)); });
-    duck.receiveShadow = duck.castShadow = true; group.add(duck);
-    for (const s2 of rn) for (const o of [-0.22, 0.22]) add(runGeo, TIMBER, s2.x + o, H(s2.x, s2.z) + 0.05 + lift, s2.z, s2.yaw);
-  }
+  // (no duckboard tracks: the communication trenches now run back to the lateral road itself, src/front.js)
 
   // ---- screens of hessian on poles, where a road the traffic uses is in the enemy's view ----
   const screens = buildScreens(plan, rand, add, geos, HESSIAN, WOOD);

@@ -83,8 +83,8 @@ Solid, not painted: each a cambered carriageway with its own cross-section, on t
     is a **plank road** over the broken old road: planks 10 ft long, 9–12 in wide, 2–2½ in thick, laid
     close across five sleepers, with half-round edging along each side (BEAN-1917), some missing or
     sprung, many muddy, and water standing in the holes beside them. Plank roads were built at Vimy in
-    April 1917 (SHOE-2023); which stretch is planked here is ASSUMED. **Duckboard tracks** run from the
-    lateral road to the back of each communication trench (layout ASSUMED).
+    April 1917 (SHOE-2023); which stretch is planked here is ASSUMED. (The duckboard tracks from the lateral road to the communication trenches were removed on 2 Dec 2026: the
+    trenches now run back to the road themselves; docs/wire-and-ruin-notes.md.)
   - **Dry hills, Palestine 1917**: made tracks of beaten earth with the stones thrown to the sides; no
     ditches, metalling or plank roads. Wire-netting roads (1914-1918-MURRAY) were laid on sand; this ground
     is stony, so none is shown.

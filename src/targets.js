@@ -2,10 +2,11 @@
 // support line, a company of infantry in the open (src/infantry.js), a hostile field battery at the edge of a wood, and the village (built with the landscape).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { zBritish, zBritishSupport, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, HOSTILE, COLUMN, CAMP, RAILHEAD, RAIL_HALF, OPEN, REDOUBTS, OUTPOSTS } from './front.js';
+import { zBritishReserve, commEndZ, zBritish, zBritishSupport, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, HOSTILE, COLUMN, CAMP, RAILHEAD, RAIL_HALF, OPEN, REDOUBTS, OUTPOSTS } from './front.js';
 import { VILLAGE, prism } from './landscape.js';
 import { mulberry } from './environment.js';
-import { buildTrenches, buildWireTangle, buildPillbox, buildSangar } from './trenches.js';
+import { buildTrenches, buildPillbox, buildSangar } from './trenches.js';
+import { buildWire } from './wire.js';
 import { MAP, ENEMY } from './maps.js';
 import { H } from './ground.js';
 
@@ -102,8 +103,10 @@ export function buildTargets(scene) {
   } else {
     trench(zGerman, 1); trench(zSupport, 1);
     trench(zBritish, -1);
-    // the British support trench, behind their front line, with its own belt of wire (below)
+    // the British support trench, behind their front line, with its own belt of wire (below), and the
+    // reserve line behind that
     trench(zBritishSupport, -1);
+    trench(zBritishReserve, -1);
   }
   // their second position, with short communication trenches back to its dug-outs
   trench(zSecond, 1, SECOND_X0, SECOND_X1);
@@ -113,8 +116,10 @@ export function buildTargets(scene) {
   for (const x of OPEN ? [] : MAP.commTrenchesG) {
     commLines.push({ pts: zigzag(x, zGerman(x) - 3, x + 40, zSupport(x + 40) + 3) });
   }
+  // ours: from the front line back past the support and reserve lines to the lateral road, where the
+  // infantry go in (src/front.js, commEndZ)
   for (const x of OPEN ? [] : MAP.commTrenchesB) {
-    commLines.push({ pts: zigzag(x, zBritish(x) + 3, x - 30, zBritish(x - 30) + 260) });
+    commLines.push({ pts: zigzag(x, zBritish(x) + 3, x - 30, commEndZ(x - 30)) });
   }
 
   // Machine-gun post: a concrete emplacement in the German front line; in Palestine a stone sangar (src/trenches.js)
@@ -208,49 +213,33 @@ export function buildTargets(scene) {
 
   buildTrenches(scene, { fire: fireLines, comm: commLines });
 
-  // Barbed wire: belts of iron pickets with wire strung between them in diagonals, and the tangle over them.
-  const posts = [], wire = [], belts = [];
-  const belt = (zf, off, depth, rows, every, x0 = FRONT_X0, x1 = FRONT_X1) => {
-    belts.push({ zf, off, depth: depth + 2, x0, x1, height: rows > 2 ? 1.15 : 0.95 });
-    for (let x = x0; x < x1; x += every) {
-      for (let r = 0; r < rows; r++) {
-        const px = x + (r % 2) * every * 0.5 + (rand() - 0.5) * 0.8;
-        const pz = zf(px) + off + (r / (rows - 1) - 0.5) * depth + (rand() - 0.5) * 0.6;
-        posts.push([px, pz, 0.9 + rand() * 0.35, (rand() - 0.5) * 0.15, H(px, pz)]);
-      }
-    }
-    const P = posts.slice(posts.length - Math.ceil((x1 - x0) / every) * rows);
-    for (let i = 0; i + rows < P.length; i++) {
-      const a = P[i], b = P[i + rows], c = P[i + rows + (i % rows < rows - 1 ? 1 : -1)] || b;
-      for (const h of [0.25, 0.6, 0.95]) wire.push(a[0], a[4] + h * a[2], a[1], b[0], b[4] + h * b[2], b[1]);
-      wire.push(a[0], a[4] + 0.85 * a[2], a[1], c[0], c[4] + 0.2 * c[2], c[1], a[0], a[4] + 0.2 * a[2], a[1], c[0], c[4] + 0.85 * c[2], c[1]);
-    }
-  };
+  // Barbed wire, strand by strand on its pickets (src/wire.js; sources in docs/wire-and-ruin-notes.md).
+  // British belts face −z (side 1), the enemy's +z (side −1). state: the share of each belt cut by shellfire
+  // and patched since; gaps: patrol lanes through our own front belt, every 200–300 yds (ASSUMED).
+  const specs = [];
+  const belt = (zf, off, depth, style, side, o = {}) => specs.push({ zf, off, depth, style, side, x0: FRONT_X0, x1: FRONT_X1, seed: specs.length + 1, ...o });
   if (OPEN) {
-    // an open front: a thin belt, a couple of rows of pickets, in front of each redoubt; a little in
-    // front of each outpost; the ground between open, covered by fire
-    for (const r of REDOUBTS) belt(r.zf, 20, 6, 2, 4.4, r.x0 - 25, r.x1 + 25);
-    for (const ox of OUTPOSTS) belt(zBritish, -14, 4, 2, 4.4, ox - 30, ox + 30);
-    belt(zSecond, 24, 6, 2, 4.4, SECOND_X0, SECOND_X1);
+    // an open front: a thin belt, a couple of rows of pickets, in front of each redoubt; a little in front
+    // of each outpost; the ground between open, covered by fire
+    for (const r of REDOUBTS) belt(r.zf, 20, 6, 'thin', -1, { x0: r.x0 - 25, x1: r.x1 + 25, height: 0.8, state: { cut: 0.2, patched: 0.05 } });
+    for (const ox of OUTPOSTS) belt(zBritish, -14, 4, 'thin', 1, { x0: ox - 30, x1: ox + 30, height: 0.75, state: { cut: 0.05, patched: 0.1 } });
+    belt(zSecond, 24, 6, 'thin', -1, { x0: SECOND_X0, x1: SECOND_X1, state: { cut: 0.05, patched: 0.02 } });
   } else {
-    belt(zGerman, 26, 12, 3, 3.2);
-    belt(zBritish, -20, 7, 2, 3.6);
-    belt(zBritishSupport, -16, 5, 2, 4.2);
-    belt(zSecond, 28, 10, 3, 3.4, SECOND_X0, SECOND_X1);
+    // theirs: two belts, each about 30 yds deep and 15 yds apart, 3–5 ft high (Wynne): the nearer starting
+    // 10 m out (ASSUMED); much of it cut by our fire, some of it patched
+    belt(zGerman, 23.5, 27, 'german', -1, { height: 1.2, state: { cut: 0.35, patched: 0.12 } });
+    belt(zGerman, 64.5, 27, 'german', -1, { height: 1.2, state: { cut: 0.25, patched: 0.1 } });
+    belt(zSupport, 18, 10, 'german', -1, { height: 1.1, state: { cut: 0.2, patched: 0.08 } });
+    belt(zSecond, 28, 10, 'german', -1, { x0: SECOND_X0, x1: SECOND_X1, height: 1.1, state: { cut: 0.06, patched: 0.03 } });
+    // ours: the near edge about 20 yds from the trench, about 10 yds broad, 2 ft 6 in to 3 ft high (NIOTW
+    // p. 32), with lanes for the patrols; here and there a second belt, its outer edge 45 yds out
+    const gaps = []; for (let x = FRONT_X0 + 120; x < FRONT_X1; x += 190 + rand() * 90) gaps.push(x);
+    belt(zBritish, -22.5, 9, 'british', 1, { height: 0.85, gaps, state: { cut: 0.22, patched: 0.2 } });
+    for (let x = FRONT_X0; x < FRONT_X1; x += 700) if (rand() < 0.6) belt(zBritish, -38, 6, 'british', 1, { x0: x, x1: x + 300 + rand() * 300, height: 0.8, state: { cut: 0.25, patched: 0.1 } });
+    belt(zBritishSupport, -16, 5.5, 'british', 1, { height: 0.8, state: { cut: 0.1, patched: 0.1 } });
+    belt(zBritishReserve, -14, 4, 'thin', 1, { height: 0.75, state: { cut: 0.06, patched: 0.05 } });
   }
-  buildWireTangle(scene, belts);
-  const postGeo = new THREE.BoxGeometry(0.05, 1, 0.05).translate(0, 0.5, 0);
-  const postMesh = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({ color: 0x2c2620, roughness: 0.9, metalness: 0.3 }), posts.length);
-  const m4 = new THREE.Matrix4();
-  posts.forEach(([x, z, h, lean, g], i) => postMesh.setMatrixAt(i, m4.compose(new THREE.Vector3(x, g, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, 0, lean * 0.7)), new THREE.Vector3(1, h, 1))));
-  postMesh.computeBoundingSphere();
-  postMesh.matrixAutoUpdate = false;
-  scene.add(postMesh);
-  const wg = new THREE.BufferGeometry();
-  wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
-  const wireLines = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x302b26, transparent: true, opacity: 0.6 }));
-  wireLines.matrixAutoUpdate = false;
-  scene.add(wireLines);
+  const wire = buildWire(scene, specs);
 
-  return { targets: TARGETS, works };
+  return { targets: TARGETS, works, wire };
 }

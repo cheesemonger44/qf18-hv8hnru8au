@@ -111,6 +111,7 @@ const downs = {
   farm: { x: -560, z: -1230 },
   rear: REAR,
   roadZ: wave(-1150, [[30, 450, 0]]),
+  reserveBack: 250,   // (short of the lateral road, 300 m behind the front line here: src/front.js)
   trackX: wave(300, [[70, 380, 2950 / 380]]),
   poplars: false,
   commTrenchesG: [-2300, -1500, -620, 140, 860, 1700, 2450],

@@ -17,6 +17,7 @@ import { brigadeLayout, buildBrigade, BATTERIES, BATTERY_IDS } from './brigade.j
 import { buildTargets, TARGETS } from './targets.js';
 import { buildRear } from './rear.js';
 import { buildRoads } from './roads.js';
+import { buildForward } from './forward.js';
 import { buildHeavies, heavySites } from './heavies.js';
 import { buildHeavyCrews } from './heavy/crew6.js';
 import { heavySteps6 } from './heavy/tutorial6.js';
@@ -40,7 +41,8 @@ import { fireMissionSteps } from './firemission.js';
 import { buildAmmoDisplay, ammunitionSteps, buildBurstDemo } from './ammunition.js';
 import { nightSteps } from './night.js';
 import { buildSupplyRoute, supplySteps } from './supply.js';
-import { zBritish, zGerman, zSupport, nearTrench, worksMask } from './front.js';
+import { zBritish, zGerman, zSupport, nearTrench, worksMask, shelledBehind } from './front.js';
+import { nearRoad } from './roadplan.js';
 import { AIR, setAir, weatherAir } from './air.js';
 import { buildFirePlan, COLOURS as FP_COLOURS } from './fireplan.js';
 import { buildWear } from './wear.js';
@@ -249,9 +251,10 @@ async function main() {
   const env = buildEnvironment(renderer, scene, tex, {
     sites: [...layout.sites, ...heavySites()], corridors, detail: TARGETS.map((t) => ({ x: t.x, z: t.z, r: 450 })),
   });
-  buildTargets(scene);
+  const targetWorks = buildTargets(scene);   // (its wire is built near the camera as it comes: src/wire.js)
   const rear = buildRear(scene);
   const roads = buildRoads(scene);   // the roads behind the line, and the old one across it (src/roads.js)
+  buildForward(scene);   // between the guns and the front line: trench boards, headquarters, a dump, old trenches (src/forward.js)
   const supplyRoute = buildSupplyRoute(scene);   // the way a shell comes up to the guns, for the supply tour (src/supply.js)
   const heavies = buildHeavies(scene, m, TARGETS);   // the corps heavy artillery behind the brigade (src/heavies.js)
   buildHeavyStores(scene, heavies, m);   // and their ammunition, by their wagons' tracks (src/batterystore.js)
@@ -287,6 +290,28 @@ async function main() {
       const r = 1.2 * Math.exp(Math.pow(rand(), 2.2) * Math.log(4.6)), age = Math.pow(rand(), 0.7);
       craters.add(new THREE.Vector3(x, H(x, z), z), { r, d: r * (0.42 + 0.1 * rand()) }, { old: true, age, water: rand() < 0.15 + 0.25 * age });
       recent.push({ x, z, r }); if (recent.length > 40) recent.shift();
+      placed++;
+    }
+  }
+
+  // Behind our line: the enemy's shelling of the ground between the front line and the guns, thickest by the
+  // line and thinning out towards the guns (src/front.js, shelledBehind), in clusters where shells fell
+  // together; off the trenches, the roads (their holes are src/roads.js's) and the battery positions.
+  {
+    let k = 1918;
+    const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+    const mx = layout.mid.x, recent = [];
+    for (let tries = 0, placed = 0; tries < 24000 && placed < 1150; tries++) {
+      let x, z;
+      if (recent.length && rand() < 0.3) {
+        const o = recent[Math.floor(rand() * recent.length)], a = rand() * Math.PI * 2, d = o.r * (1.4 + rand() * 1.4);
+        x = o.x + Math.cos(a) * d; z = o.z + Math.sin(a) * d;
+      } else { x = mx + (rand() - 0.5) * 5600; z = zBritish(x) + 30 + Math.pow(rand(), 1.3) * 1050; }
+      if (rand() > shelledBehind(x, z)) continue;
+      if (nearTrench(x, z, 6) || nearRoad(x, z) < 1 || layout.sites.some((s) => Math.hypot(s.x - x, s.z - z) < s.r)) continue;
+      const r = 1.1 * Math.exp(Math.pow(rand(), 2.4) * Math.log(4.2)), age = Math.pow(rand(), 0.6);
+      craters.add(new THREE.Vector3(x, H(x, z), z), { r, d: r * (0.4 + 0.1 * rand()) }, { old: true, age, water: rand() < 0.08 + 0.2 * age });
+      recent.push({ x, z, r }); if (recent.length > 30) recent.shift();
       placed++;
     }
   }
@@ -3341,6 +3366,7 @@ async function main() {
     warElsewhere(dt);
     fx.update(dt, camera, WIND, rdt);
     balloons.update(dt, camera, state.camMode === 'orbit' ? controls : null, wind, camTween);
+    targetWorks.wire.update(camera.position);
     // beside the balloon's basket: its height, the cable's lean and the wind up there
     {
       const st = balloons.status(camera.position), show = state.camMode === 'orbit' && st.near < 60;
@@ -3626,7 +3652,7 @@ async function main() {
     get P() { return P; }, get gun() { return gun; }, get spec() { return spec; },
     specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, heavyCrew, tut, gate, cond, wind, renderer, composer, bloom, env, audio, perf,
     brigade, layout, orders, applyOrders, applyTo, fireOrder, selectPiece, VIEWS, TARGETS, H, MAP, get fplan() { return fplan; }, village,
-    barrage, OPS, applySky, crew, roads, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
+    barrage, OPS, applySky, crew, roads, wire: targetWorks.wire, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
     setRange, setAOS, setDefl, setCharge, trajectory, table, rangeMax, setArc, arc, setCamMode, flyTo,
     tutStep: (i, kind = 'lay') => { if (!tut.open) openTutorial(kind); showStep(i); },
     tut, gate,

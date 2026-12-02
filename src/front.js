@@ -25,6 +25,14 @@ export const COLUMN = { x: MAP.trackX(MAP.columnZ), z: MAP.columnZ };
 export const REAR = MAP.rear;
 // the British support trench, about 175 yds behind their front line
 export const zBritishSupport = (x) => zBritish(x) + 160;
+// the British reserve line, "from 400 to 600 yards in rear of the front line" (Notes for Infantry Officers
+// on Trench Warfare, 1916, p. 20): 500 yds on the farmland; on the downs, where the lateral road runs only
+// 330 yds behind the front line, short of the road, 270 yds back (ASSUMED)
+export const RESERVE_BACK = MAP.reserveBack || 460;
+export const zBritishReserve = (x) => zBritish(x) + RESERVE_BACK;
+// the British communication trenches run back to the lateral road: "made to the front system from points
+// on roads which can be reached without too much exposure to view" (the same, p. 21)
+export const commEndZ = (x) => MAP.roadZ(x) - 7;
 
 // ---------- an open front (the Palestine map, after Beersheba in 1917) ----------
 // No continuous lines. The Ottoman defences are redoubts, each a closed work dug round a low rise, its
@@ -88,14 +96,23 @@ function inRear(x, z) {
 // to rank grass and weeds, old shell holes everywhere, the hedges broken and the trees stripped. It fades
 // out over RUIN_BACK metres behind the belt on the enemy's side and RUIN_NEAR on ours (short of the guns).
 // ruinAt: 1 in the belt, falling to 0 at the edge of that zone.
-export const RUIN_BACK = 700, RUIN_NEAR = 520;
+export const RUIN_BACK = 700, RUIN_NEAR = OPEN ? 520 : 1150;
+// How heavily the ground behind the British line has been shelled, 1 at the front line falling to nothing
+// about 1,000 yds back, short of the guns (the shape ASSUMED: the enemy's field guns reached all of it, but
+// fired most at what was nearest and best seen; on an open front far less)
+export function shelledBehind(x, z) {
+  const back = z - zBritish(x);
+  if (back < 0) return 1;
+  const k = smooth(0, 1, 1 - back / 950);
+  return (OPEN ? 0.35 : 1) * Math.pow(k, 1.3);
+}
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function ruinAt(x, z) {
   const along = smooth(SHELLED_Z0 - RUIN_BACK, SHELLED_Z0 - 40, z) * (1 - smooth(SHELLED_Z1 + 40, SHELLED_Z1 + RUIN_NEAR, z));
   return along * smooth(FRONT_X0 - 60, FRONT_X0, x) * (1 - smooth(FRONT_X1, FRONT_X1 + 60, x)) * worksMask(x, z);
 }
 // near a trench line (the front lines and supports on both sides): keep craters and stumps off them
-export const nearTrench = (x, z, m = 7) => [zBritish(x), zBritish(x) + 160, zGerman(x), zSupport(x)].some((t) => Math.abs(z - t) < m);
+export const nearTrench = (x, z, m = 7) => [zBritish(x), zBritish(x) + 160, zGerman(x), zSupport(x), ...(OPEN ? [] : [zBritishReserve(x)])].some((t) => Math.abs(z - t) < m);
 
 // no hedges or trees: the shelled belt, the hostile battery's position and round the infantry column
 export function inWorks(x, z) {
@@ -132,6 +149,12 @@ export const SHELLED_GLSL = /* glsl */`
     float w1 = hash12(floor(p / 5.0)), w2 = hash12(floor(p / 1.7) + 9.0);
     vec3 rank = ${MAP.dry ? 'mix(vec3(0.10, 0.085, 0.05), vec3(0.15, 0.125, 0.075), w1 * 0.7 + w2 * 0.3)' : 'mix(vec3(0.060, 0.064, 0.028), vec3(0.098, 0.084, 0.046), w1 * 0.7 + w2 * 0.3)'};
     col = mix(col, rank, outer * 0.82);
+    // patches of earth turned up by shells and not yet grown over, more of them towards the line
+    {
+      float tp = smoothstep(0.6, 0.85, 0.6 * vnS(p / 7.0 + 4.3) + 0.4 * vnS(p / 2.3 + 1.1));
+      vec3 turned = ${MAP.dry ? 'vec3(0.15, 0.125, 0.085)' : 'vec3(0.085, 0.066, 0.044)'} * (0.85 + 0.3 * vnS(p / 0.8));
+      col = mix(col, turned, tp * outer * outer * 0.8);
+    }
     float band = smoothstep(${(SHELLED_Z0 - 40).toFixed(1)}, ${SHELLED_Z0.toFixed(1)}, p.y) * (1.0 - smoothstep(${SHELLED_Z1.toFixed(1)}, ${(SHELLED_Z1 + 40).toFixed(1)}, p.y));
     band *= xin;
     gChurn = max(band, outer * 0.6);
@@ -141,7 +164,7 @@ export const SHELLED_GLSL = /* glsl */`
     float zb = ${zBritish.glsl('p.x')};
     float zg = ${zGerman.glsl('p.x')};
     float nml = smoothstep(zg - 30.0, zg + 10.0, p.y) * (1.0 - smoothstep(zb - 10.0, zb + 30.0, p.y));
-    float density = max(mix(0.3, 0.75, nml) * band, 0.09 * outer);
+    float density = max(mix(0.3, 0.75, nml) * band, 0.2 * outer);
     // churned earth: blotchy, with chalk showing through in places
     float n1 = hash12(floor(p / 3.0)), n2 = hash12(floor(p / 1.3) + 5.0);
     vec3 mud = ${MAP.dry ? 'mix(vec3(0.12, 0.10, 0.07), vec3(0.17, 0.145, 0.10), n1 * 0.7 + n2 * 0.3)' : 'mix(vec3(0.074, 0.054, 0.034), vec3(0.112, 0.088, 0.058), n1 * 0.7 + n2 * 0.3)'};
