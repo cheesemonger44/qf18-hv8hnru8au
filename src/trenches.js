@@ -105,6 +105,36 @@ function revetTexture() {
     }
   });
 }
+// hurdles: withies woven between stakes, as the manual prefers for revetting (NIOTW p. 28)
+function hurdleTexture() {
+  const rand = mulberry(47);
+  return canvasTex(512, 256, (g, W, Hh) => {
+    g.fillStyle = '#2a2116'; g.fillRect(0, 0, W, Hh);
+    for (let y = 4, row = 0; y < Hh; y += 9, row++) {
+      for (let x = 0; x < W; x += 2) {
+        const over = Math.sin((x / 64 + row * 0.5) * Math.PI) > 0, v = (over ? 96 : 66) + rand() * 26;
+        g.fillStyle = `rgb(${v | 0},${(v * 0.82) | 0},${(v * 0.58) | 0})`;
+        g.fillRect(x, y + Math.sin(x / 64 * Math.PI) * 2, 2, 7);
+      }
+    }
+    for (let x = 0; x < W; x += 64) { g.fillStyle = '#1c150e'; g.fillRect(x - 4, 0, 8, Hh); }
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(40,30,20,${rand() * 0.4})`; g.fillRect(rand() * W, rand() * Hh, 20 + rand() * 60, 4 + rand() * 10); }
+  });
+}
+// boards: planks laid edge to edge behind uprights, as the German trenches were often revetted (ASSUMED)
+function boardsTexture() {
+  const rand = mulberry(53);
+  return canvasTex(512, 256, (g, W, Hh) => {
+    g.fillStyle = '#1e1710'; g.fillRect(0, 0, W, Hh);
+    for (let y = 0; y < Hh; y += 32) {
+      const v = 80 + rand() * 30;
+      g.fillStyle = `rgb(${v | 0},${(v * 0.8) | 0},${(v * 0.6) | 0})`; g.fillRect(0, y + 2, W, 28);
+      for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(30,22,14,${0.2 + rand() * 0.3})`; g.fillRect(0, y + 4 + rand() * 24, W, 1); }
+    }
+    for (let x = 40; x < W; x += 128) { g.fillStyle = '#18120c'; g.fillRect(x, 0, 14, Hh); }
+    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(60,40,25,${rand() * 0.35})`; g.beginPath(); g.ellipse(rand() * W, rand() * Hh, 10 + rand() * 40, 5 + rand() * 20, 0, 0, 7); g.fill(); }
+  });
+}
 // the wire: strands looping and crossing, with barbs, on a clear ground; one tile is 4 m along the belt
 export function wireTexture() {
   const rand = mulberry(97);
@@ -228,7 +258,7 @@ export const merge = (list) => {
 // as the step back, so a shell bursting in one bay, or a man firing along the trench from its end, cannot
 // sweep the next. (Period manuals: bays of 6–10 yds, traverses of 3–4 yds.)
 const BAY = 8, STEP = 1, ROUND = 4.5, BACK = 5;
-function fireLayout(zf, s, x0, x1) {
+function fireLayout(zf, s, x0, x1, gaps = []) {
   const back = -s * BACK, path = [], bays = [], detours = [], traverses = [];
   for (let x = x0; x < x1; x += BAY + 2 * STEP + ROUND) {
     const xb = x + BAY, xc = xb + STEP, xd = xc + ROUND, xe = xd + STEP;
@@ -236,6 +266,13 @@ function fireLayout(zf, s, x0, x1) {
     for (let t = x; t < xb - 0.01; t += 2) bay.push([t, zf(t)]);
     bay.push([xb, zf(xb)]);
     path.push(...bay);
+    // (where a communication trench joins or a road is bridged over, no traverse: the bay runs straight on)
+    if (gaps.some((g) => { const w = g.kind === 'bridge' ? 2.6 : 1.3; return g.x + w + 2 > xb && g.x - w - 2 < xe; })) {
+      const run = []; for (let t = xb + 1; t < xe; t += 1) run.push([t, zf(t)]);
+      path.push(...run); bays.push([[xb, zf(xb)], ...run, [xe, zf(xe)]]);
+      if (xe >= x1) path.push([xe, zf(xe)]);
+      continue;
+    }
     const det = [[xc, zf(xc) + back], [(xc + xd) / 2, zf((xc + xd) / 2) + back], [xd, zf(xd) + back]];
     path.push(...det);
     bays.push(bay); detours.push(det);
@@ -267,16 +304,17 @@ export function buildTrenches(scene, lines) {
   const rand = mulberry(1915);
   const chalk = true;   // (both maps are chalk country: the spoil is pale)
   const T = {
-    bags: sandbagTexture(11), spoil: spoilTexture(12, chalk), earth: spoilTexture(13, false), duck: duckboardTexture(), revet: revetTexture(),
+    bags: sandbagTexture(11), spoil: spoilTexture(12, chalk), earth: spoilTexture(13, false), duck: duckboardTexture(), revet: revetTexture(), hurdle: hurdleTexture(), boards: boardsTexture(),
   };
   const lit = (map, color = 0xffffff, extra = {}) => new THREE.MeshStandardMaterial({ map, color, roughness: 1, metalness: 0, vertexColors: true, ...extra });
   // above ground: the parapet's sandbags, its spoil, and the lower parados behind
   // (their feet lie on the ground: drawn a little nearer than they are, so the ground never shows through)
   const off = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
-  const above = [lit(T.bags, 0xd8d0c0, off), lit(T.spoil, 0xb8b2a4, off), lit(T.spoil, 0x9a9282, off)];
+  // (and, for the older, less shelled lines, spoil grassed over)
+  const above = [lit(T.bags, 0xd8d0c0, off), lit(T.spoil, 0xb8b2a4, off), lit(T.spoil, 0x9a9282, off), lit(T.spoil, 0x6f7a4a, off)];
   // inside (drawn only through the opening): the revetted front wall, the fire step, the duckboards, the back wall
   const inside = (map, color) => lit(map, color, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
-  const insideMats = [inside(T.bags, 0xc8c0b0), inside(T.earth, 0x9a8a72), inside(T.duck, 0xffffff), inside(T.revet, 0xd0c8b8)];
+  const insideMats = [inside(T.bags, 0xc8c0b0), inside(T.earth, 0x9a8a72), inside(T.duck, 0xffffff), inside(T.revet, 0xd0c8b8), inside(T.hurdle, 0xd8ccb8), inside(T.boards, 0xd0c4b0)];
   const { mark, clear } = holeMaterials();
 
   const aboveG = [], insideG = [], openG = [];
@@ -295,32 +333,161 @@ export function buildTrenches(scene, lines) {
     const c = new Float32Array(p.count * 3).fill(1); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
     return geo;
   };
-  for (const { zf, s, x0, x1 } of lines.fire) {
+  const info = [], debris = [];
+  for (const { zf, s, x0, x1, gaps = [], kind = 'front', id } of lines.fire) {
     const S = (p) => p.map(([o, h]) => [o * s, h]);
-    const { path, bays, detours, traverses } = fireLayout(zf, s, x0, x1);
-    // the inside: front wall (sandbags) → fire step → its riser → duckboards → back wall (revetted)
-    const inP = S([[1.0, 0], [0.92, -1.25], [0.55, -1.3], [0.5, -1.95], [-0.45, -1.95], [-1.0, 0]]);
-    const g = strip(path, inP, { mats: [0, 1, 1, 2, 3], shade: dark, uLen: 1.8 });
-    insideG.push(faceWay(g, inP.length, 3, new THREE.Vector3(0, 1, 0)));
-    insideG.push(endWall(path, inP, true, dark), endWall(path, inP, false, dark));
+    const C = CHAR[kind] || CHAR.front;
+    const { path, bays, detours, traverses } = fireLayout(zf, s, x0, x1, gaps);
+    // each bay: blown in by shellfire, repaired, or whole (not where a trench joins or a road crosses)
+    const rb = mulberry(Math.floor(Math.abs(x0) * 7 + (id || kind).length * 131 + s * 17));
+    const bayInfo = bays.map((b) => {
+      const bx0 = b[0][0], bx1 = b[b.length - 1][0], clear = !gaps.some((q) => q.x > bx0 - 4 && q.x < bx1 + 4);
+      const u = rb(), v = rb();
+      return { x0: bx0, x1: bx1, blown: clear && u < C.damage, repaired: clear && v < C.repair };
+    });
+    const blownAt = (x) => bayInfo.find((b) => b.blown && x > b.x0 - 0.5 && x < b.x1 + 0.5);
+    const travList = [];
+    info.push({ kind, id, zf, s, x0, x1, bays: bayInfo, gaps, traverses: travList });
+    // the inside: front wall (sandbags) → fire step → its riser → duckboards → back wall (revetted).
+    // Where a communication trench joins, the wall on its side is left out, so the one opens into the other:
+    // 'comm-back' (it leaves from behind), 'comm-front' (it comes in from in front) or 'comm-through'.
+    const PROF = {
+      n: [S([[1.0, 0], [0.92, -1.25], [0.55, -1.3], [0.5, -1.95], [-0.45, -1.95], [-1.0, 0]]), [C.wallF, 1, 1, 2, C.wallB], 3],
+      'comm-back': [S([[1.0, 0], [0.92, -1.25], [0.55, -1.3], [0.5, -1.95], [-0.45, -1.95]]), [C.wallF, 1, 1, 2], 3],
+      'comm-front': [S([[0.5, -1.95], [-0.45, -1.95], [-1.0, 0]]), [2, C.wallB], 0],
+      'comm-through': [S([[0.5, -1.95], [-0.45, -1.95]]), [2], 0],
+    };
+    const joins = gaps.filter((q) => q.kind !== 'bridge');
+    {
+      // the path with each junction's edges added as points (the path runs straight there, and its x only
+      // ever increases), then cut into runs of segments of one kind, each run sharing its ends with the next
+      const P = path.slice();
+      for (const q of joins) for (const ex of [q.x - 0.8, q.x + 0.8]) {
+        const i = P.findIndex(([x]) => x > ex);
+        if (i > 0) P.splice(i, 0, [ex, zf(ex)]);
+      }
+      const kindOf = (a, b) => { const mx = (a[0] + b[0]) / 2, q = joins.find((g) => Math.abs(mx - g.x) < 0.8); return q ? q.kind : 'n'; };
+      const runs = [];
+      for (let i = 0; i + 1 < P.length; i++) {
+        const k = kindOf(P[i], P[i + 1]), last = runs[runs.length - 1];
+        if (last && last.k === k) last.pts.push(P[i + 1]); else runs.push({ k, pts: [P[i], P[i + 1]] });
+      }
+      for (const r of runs) {
+        const [prof, mats, fj] = PROF[r.k];
+        const g = strip(r.pts, prof, { mats, shade: dark, uLen: 1.8 });
+        insideG.push(faceWay(g, prof.length, fj, new THREE.Vector3(0, 1, 0)));
+      }
+      const [inP] = PROF.n;
+      insideG.push(endWall(path, inP, true, dark), endWall(path, inP, false, dark));
+      // the cut ends: where a fire trench's wall is opened for a communication trench, the earth either side
+      // of the opening is faced off square: the end of the fire step and front wall, or of the back wall,
+      // filled in the plane of the opening's edge (both faces)
+      const CAP = { front: [[0.5, 0], [1.0, 0], [0.92, -1.25], [0.55, -1.3], [0.5, -1.95]], back: [[-0.45, 0], [-0.45, -1.95], [-1.0, 0]] };
+      for (const q of joins) for (const sd of [-1, 1]) for (const wall of q.kind === 'comm-through' ? ['back', 'front'] : [q.kind === 'comm-back' ? 'back' : 'front']) {
+        const x = q.x + sd * 0.8, z0 = zf(x);
+        const V = CAP[wall].map(([o, h]) => { const z = z0 + s * o; return [x, H(x, z) + h, z]; });
+        const pos = [];
+        for (let k = 1; k + 1 < V.length; k++) pos.push(...V[0], ...V[k], ...V[k + 1], ...V[0], ...V[k + 1], ...V[k]);
+        const cg = new THREE.BufferGeometry();
+        cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        const n = pos.length / 3;
+        cg.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: n * 2 }, (_, k) => (k % 2 ? pos[Math.floor(k / 2) * 3 + 1] : pos[Math.floor(k / 2) * 3 + 2]) * 0.6), 2));
+        cg.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, k) => { const v = Math.floor(k / 3); return dark(pos[v * 3 + 1] - H(pos[v * 3], pos[v * 3 + 2])); }), 3));
+        cg.computeVertexNormals();
+        insideG.push(cg);
+      }
+    }
+    // (the gaps in the parapet and parados: wider for a road than for a trench)
+    const inParGap = (x) => gaps.some((q) => Math.abs(x - q.x) < (q.kind === 'bridge' ? 2.6 : 1.3));
+    const runsOf = (pts) => { const out = []; let cur = []; for (const p of pts) { if (inParGap(p[0])) { if (cur.length > 1) out.push(cur); cur = []; } else cur.push(p); } if (cur.length > 1) out.push(cur); return out; };
     // the opening, marked flat on the ground (several points across, so it follows the ground exactly)
     openG.push(strip(path, S([[1.0, 0], [0.5, 0], [0, 0], [-0.5, 0], [-1.0, 0]])));
     // the parapet, along the front of the bays and the traverses: its sandbagged inner face and top, then
     // the spoil sloping away towards the enemy
-    const front = []; for (let x = x0; x <= x1; x += 4) front.push([x, zf(x)]);
-    const par = strip(front, S([[1.0, 0], [1.08, 0.5], [1.3, 0.72], [1.75, 0.8], [2.4, 0.66], [3.4, 0.28], [4.5, 0]]), { mats: [0, 0, 0, 1, 1, 1], lift, jitter: 0.25, rand, uLen: 1.8 });
-    aboveG.push(faceWay(par, 7, 2, new THREE.Vector3(0, 1, 0)));
+    const front = []; for (let x = x0; x <= x1; x += 2) front.push([x, zf(x)]);
+    const k = C.parK, face = C.parFace === 'bags' ? [0, 0, 0, 1, 1, 1] : C.parFace === 'grass' ? [3, 3, 3, 3, 3, 3] : [1, 1, 1, 1, 1, 1];
+    for (const run of runsOf(front)) {
+      // (the top irregular, as the manual wants it, NIOTW p. 29; knocked down where the bay is blown in)
+      const par = strip(run, S([[1.0, 0], [1.08, 0.5 * k], [1.3, 0.72 * k], [1.75, 0.8 * k], [2.4, 0.66 * k], [3.4, 0.28 * k], [4.5, 0]]), { mats: face, lift, jitter: C.jitter, rand, uLen: 1.8, hScale: (i) => (blownAt(run[i][0]) ? 0.3 : 1) });
+      aboveG.push(faceWay(par, 7, 2, new THREE.Vector3(0, 1, 0)));
+    }
     // the parados: behind each bay, and behind each step back round a traverse
-    for (const piece of [...bays.map((b) => b.slice(1, -1)), ...detours]) {
+    for (const whole of [...bays.map((b) => b.slice(1, -1)), ...detours]) for (const piece of runsOf(whole)) {
       if (piece.length < 2) continue;
-      const pdo = strip(piece, S([[-1.0, 0], [-1.25, 0.32], [-1.9, 0.45], [-2.9, 0.2], [-3.8, 0]]), { mats: [2, 2, 2, 2], lift, jitter: 0.3, rand, uLen: 2.4 });
+      const kp = C.pdoK, pm = C.parFace === 'grass' ? 3 : 2;
+      const pdo = strip(piece, S([[-1.0, 0], [-1.25, 0.32 * kp], [-1.9, 0.45 * kp], [-2.9, 0.2 * kp], [-3.8, 0]]), { mats: [pm, pm, pm, pm], lift, jitter: C.jitter + 0.05, rand, uLen: 2.4, hScale: (i) => (blownAt(piece[i][0]) ? 0.6 : 1) });
       aboveG.push(faceWay(pdo, 5, 1, new THREE.Vector3(0, 1, 0)));
     }
+    // each end of a gap in the parapet and parados faced with sandbags, so the earth does not run into it
+    for (const q of gaps) {
+      const hw = q.kind === 'bridge' ? 2.6 : 1.3;
+      for (const sd of [-1, 1]) {
+        const x = q.x + sd * (hw + 0.2), gy = H(x, zf(x));
+        for (const [o0, o1, h] of [[1.0, 2.6, 0.75], [-1.0, -2.4, 0.45]]) {
+          const c0 = zf(x) + s * (o0 + o1) / 2, box = new THREE.BoxGeometry(0.45, h, Math.abs(o1 - o0));
+          box.translate(x, gy + h / 2 - 0.05, c0);
+          box.groups.forEach((gr, gi) => { gr.materialIndex = gi === 2 ? 1 : 0; });
+          aboveG.push(textureUV(box, gy - 0.05));
+        }
+      }
+    }
+    // a bay blown in: the parapet knocked down into the trench, earth heaped in it nearly to the top, the
+    // revetment broken and hanging, sandbags scattered; a bay repaired: a course or two of new sandbags along
+    // the parapet, paler than the old (the filled sandbags kept behind the parados for "building up a gap
+    // formed by artillery fire": NIOTW p. 29). How many of each, by line: ASSUMED.
+    const SPOIL = MAP.dry ? new THREE.Color(0.2, 0.17, 0.12) : new THREE.Color(0.13, 0.115, 0.09), OLD = new THREE.Color(0.075, 0.066, 0.05), NEW = new THREE.Color(0.2, 0.18, 0.13), TIM = new THREE.Color(0.06, 0.045, 0.03);
+    const at = (x, o) => { const z = zf(x) + s * o; return [x, H(x, z), z]; };
+    // (fallen earth: warm and dark, or the sky's light turns it grey-blue)
+    const FALLEN = MAP.dry ? new THREE.Color(0.11, 0.08, 0.05) : MAP.summer ? new THREE.Color(0.07, 0.048, 0.028) : new THREE.Color(0.055, 0.04, 0.026);
+    for (const b of bayInfo) {
+      const mx = (b.x0 + b.x1) / 2;
+      if (b.blown) {
+        // the earth fallen in: lumpy heaps along the bay, spilling down from the broken parapet (highest on the
+        // front side, sloping away to the back), not a smooth mound
+        for (let k = 0; k < 6; k++) {
+          const x = mx + (k / 5 - 0.5) * (b.x1 - b.x0) * 0.8 + (rb() - 0.5) * 0.8, o = 0.15 + rb() * 0.5, [cx, gy, cz] = at(x, o);
+          const rad = 0.8 + rb() * 0.6, lump = new THREE.IcosahedronGeometry(rad, 2);
+          const P = lump.attributes.position;
+          // (each corner pushed in or out by where it is, so faces that share it stay joined)
+          const seed = rb() * 100;
+          for (let v = 0; v < P.count; v++) {
+            const X = P.getX(v), Y = P.getY(v), Z = P.getZ(v), f = 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(X * 5.1 + seed) * Math.cos(Z * 4.3 - seed * 0.7 + Y * 3.7));
+            P.setXYZ(v, X * f, Math.max(-0.2, Y) * f * 0.7, Z * f);
+          }
+          lump.computeVertexNormals();
+          const top = gy - 0.35 - (1 - o) * 0.45 - rb() * 0.35;   // (its top a little below the ground: the trench nearly filled)
+          debris.push(dcol(lump.translate(cx, top - rad * 0.55, cz), FALLEN.clone().multiplyScalar(0.8 + rb() * 0.4)));
+        }
+        // clods and lumps over it (chalk on the downs)
+        for (let k = 0; k < 14; k++) { const [px, py, pz] = at(mx + (rb() - 0.5) * (b.x1 - b.x0) * 0.8, (rb() - 0.5) * 1.4); debris.push(dcol(new THREE.DodecahedronGeometry(0.1 + rb() * 0.12, 0).translate(px, py - 0.45 - rb() * 0.3, pz), !MAP.summer && !MAP.dry && rb() < 0.4 ? new THREE.Color(0.25, 0.24, 0.21) : SPOIL.clone().multiplyScalar(0.5))); }
+        for (let i = 0; i < 3; i++) { const [px, py, pz] = at(mx + (rb() - 0.5) * 6, -0.9 * (rb() < 0.5 ? 1 : -1)); debris.push(dcol(new THREE.BoxGeometry(1.2, 0.9, 0.04).rotateX((rb() - 0.5) * 1.2).rotateZ((rb() - 0.5) * 0.8).translate(px, py - 1.0, pz), C.wallB === 3 ? new THREE.Color(0.11, 0.085, 0.06) : TIM)); }
+        for (let i = 0; i < 9; i++) { const [px, py, pz] = at(mx + (rb() - 0.5) * 7, 1.2 + rb() * 2); debris.push(dcol(new THREE.BoxGeometry(0.5, 0.15, 0.28).rotateY(rb() * 3).rotateX((rb() - 0.5) * 0.6).translate(px, py + 0.1, pz), OLD)); }
+      }
+      if (b.repaired && !b.blown && C.parFace === 'bags') {
+        for (let row = 0; row < 2; row++) for (let x = b.x0 + 0.3; x < b.x1 - 0.3; x += 0.52) {
+          const [px, py, pz] = at(x + (row % 2) * 0.26, 1.2 + row * 0.08);
+          debris.push(dcol(new THREE.BoxGeometry(0.5, 0.15, 0.28).rotateY((rb() - 0.5) * 0.1).translate(px, py + 0.5 * k + 0.08 + row * 0.15, pz), NEW.clone().multiplyScalar(0.9 + rb() * 0.2)));
+        }
+      } else if (b.repaired && b.blown) {
+        // (half built up again: new bags laid across the gap)
+        for (let x = b.x0 + 0.5; x < b.x1 - 0.5; x += 0.52) { const [px, py, pz] = at(x, 1.15); debris.push(dcol(new THREE.BoxGeometry(0.5, 0.15, 0.28).translate(px, py + 0.12, pz), NEW)); }
+      }
+    }
     // the traverses: blocks of earth faced with sandbags, between the bays, as high as the parapet
+    const travInfo = travList;
     for (const t of traverses) {
       const cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, gy = Math.min(H(t.x0, t.z0), H(t.x1, t.z1), H(cx, cz));
-      const hgt = 1.05 + 0.15 * rand();
-      const box = new THREE.BoxGeometry(t.x1 - t.x0, hgt, Math.abs(t.z1 - t.z0));
+      const hgt = 1.05 + 0.15 * rand(), w = t.x1 - t.x0, d = Math.abs(t.z1 - t.z0);
+      // (not a block: its sides battered back as they rise, its top rounded and uneven, earth thrown up on it)
+      const box = new THREE.BoxGeometry(w, hgt, d, 6, 3, 6), P = box.attributes.position, ph = rand() * 10;
+      for (let v = 0; v < P.count; v++) {
+        const X = P.getX(v), Y = P.getY(v), Z = P.getZ(v), up = (Y + hgt / 2) / hgt;
+        const k = 1 - 0.12 * up, ex = Math.abs(X) / (w / 2), ez = Math.abs(Z) / (d / 2);
+        const crown = up > 0.99 ? 0.16 * (1 - ex * ex) * (1 - ez * ez) + 0.06 * Math.sin(X * 3.1 + ph) * Math.cos(Z * 2.3 + ph) - 0.08 * Math.max(ex, ez) : 0;
+        P.setXYZ(v, X * k, Y + crown, Z * (1 - 0.06 * up));
+      }
+      box.computeVertexNormals();
+      travInfo.push({ x0: t.x0, x1: t.x1, z0: Math.min(t.z0, t.z1), z1: Math.max(t.z0, t.z1), cx, cz, gy: gy - 0.3, h: hgt });
       box.translate(cx, gy - 0.3 + hgt / 2, cz);   // (its top a little above the parapet's, its foot sunk in)
       // (the box's groups: +x −x +y −y +z −z; the top is spoil, the sides sandbags)
       box.groups.forEach((gr, gi) => { gr.materialIndex = gi === 2 ? 1 : 0; });
@@ -328,14 +495,25 @@ export function buildTrenches(scene, lines) {
     }
   }
   // the communication trenches: narrower, no fire step, low banks of spoil either side
-  for (const { pts } of lines.comm) {
-    const inP = [[0.8, 0], [0.45, -1.8], [-0.45, -1.8], [-0.8, 0]];
+  // (walls: an end wall at each end, or not where it opens into a fire trench; trim: metres of its banks left
+  // off at each end, clear of a fire trench's parapet and parados or of a road's bank)
+  for (const { pts: raw, walls = [true, true], trim = [0, 0] } of lines.comm) {
+    // (every metre or so, so that the banks can be trimmed to the metre)
+    const pts = [];
+    for (let i = 0; i + 1 < raw.length; i++) { const [ax, az] = raw[i], [bx, bz] = raw[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az))); for (let k = 0; k < n; k++) pts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+    pts.push(raw[raw.length - 1]);
+    // (its floor as deep as the fire trenches', so the two meet flush where they join)
+    const inP = [[0.8, 0], [0.45, -1.95], [-0.45, -1.95], [-0.8, 0]];
     const g = strip(pts, inP, { mats: [1, 2, 3], shade: dark, uLen: 1.8 });
     insideG.push(faceWay(g, 4, 1, new THREE.Vector3(0, 1, 0)));
-    insideG.push(endWall(pts, inP, true, dark), endWall(pts, inP, false, dark));
+    if (walls[0]) insideG.push(endWall(pts, inP, true, dark));
+    if (walls[1]) insideG.push(endWall(pts, inP, false, dark));
     openG.push(strip(pts, [[0.8, 0], [0, 0], [-0.8, 0]]));
+    const along = [0]; for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = along[along.length - 1], bankPts = pts.filter((_, i) => along[i] >= trim[0] && along[i] <= L - trim[1]);
+    if (bankPts.length < 2) continue;
     for (const sd of [1, -1]) {
-      const bank = strip(pts, [[0.8 * sd, 0], [1.2 * sd, 0.35], [1.9 * sd, 0.3], [2.8 * sd, 0]].sort((a, b) => a[0] - b[0]), { mats: [2, 2, 2], lift, jitter: 0.3, rand, uLen: 2.4 });
+      const bank = strip(bankPts, [[0.8 * sd, 0], [1.2 * sd, 0.35], [1.9 * sd, 0.3], [2.8 * sd, 0]].sort((a, b) => a[0] - b[0]), { mats: [2, 2, 2], lift, jitter: 0.3, rand, uLen: 2.4 });
       aboveG.push(faceWay(bank, 4, 1, new THREE.Vector3(0, 1, 0)));
     }
   }
@@ -349,6 +527,11 @@ export function buildTrenches(scene, lines) {
     }
   };
   add(merge(aboveG), above, 0, true, true);
+  if (debris.length) {
+    const dm = new THREE.Mesh(mergeAll(debris), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
+    dm.castShadow = dm.receiveShadow = true; dm.matrixAutoUpdate = false; dm.name = 'trench damage and repairs';
+    group.add(dm);
+  }
   // (the end walls have no groups: earth)
   add(merge(insideG), insideMats, ORDER.inside, true, true);
   const openGeo = mergeAll(openG.map((g) => g.toNonIndexed()));
@@ -357,9 +540,37 @@ export function buildTrenches(scene, lines) {
     m.renderOrder = order; m.matrixAutoUpdate = false;
     group.add(m);
   }
+  group.userData.lines = info;
   scene.add(group);
   return group;
 }
+// a geometry coloured all over (for mergeAll: position, normal, uv, colour)
+function dcol(g, c) {
+  const n = (g.index ? (g = g.toNonIndexed()) : g).attributes.position.count;
+  if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+  const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}
+// What each line was like (indices into the inside materials: 0 sandbags, 1 earth, 3 corrugated iron, 4 hurdles,
+// 5 boards). parK, pdoK: the parapet's and parados's height; damage, repair: the share of bays blown in, and
+// repaired (ASSUMED shares). Sources and what is ASSUMED: docs/trench-notes.md.
+//   front: our front line, sandbagged, its parados as high as its parapet and both tops irregular (NIOTW p. 29)
+//   support: hurdle-revetted (the manual's best revetment, NIOTW p. 28), lower, less sandbagged
+//   reserve: older and less shelled, hurdled, its spoil grassed over
+//   gfront, gsupport, gsecond: the enemy's, timber-revetted (ASSUMED); the front line knocked about by our
+//     bombardment, the second position hardly touched
+//   redoubt, outpost: the open front's works, lighter
+export const CHAR = {
+  front: { wallF: 0, wallB: 3, parFace: 'bags', parK: 1.0, pdoK: 1.8, jitter: 0.35, damage: 0.12, repair: 0.3 },
+  support: { wallF: 4, wallB: 4, parFace: 'spoil', parK: 0.8, pdoK: 1.2, jitter: 0.25, damage: 0.07, repair: 0.12 },
+  reserve: { wallF: 4, wallB: 1, parFace: 'grass', parK: 0.6, pdoK: 0.9, jitter: 0.2, damage: 0.03, repair: 0.04 },
+  gfront: { wallF: 5, wallB: 5, parFace: 'bags', parK: 1.0, pdoK: 1.1, jitter: 0.3, damage: 0.32, repair: 0.1 },
+  gsupport: { wallF: 5, wallB: 4, parFace: 'spoil', parK: 0.9, pdoK: 1.0, jitter: 0.25, damage: 0.16, repair: 0.06 },
+  gsecond: { wallF: 5, wallB: 5, parFace: 'spoil', parK: 0.95, pdoK: 1.0, jitter: 0.15, damage: 0.03, repair: 0.02 },
+  redoubt: { wallF: 0, wallB: 1, parFace: 'bags', parK: 0.8, pdoK: 0.8, jitter: 0.25, damage: 0.1, repair: 0.05 },
+  outpost: { wallF: 0, wallB: 1, parFace: 'bags', parK: 0.85, pdoK: 1.0, jitter: 0.3, damage: 0.05, repair: 0.2 },
+};
 export function mergeAll(list) {
   const geos = list.map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) n.deleteAttribute(k); return n; });
   const out = new THREE.BufferGeometry();

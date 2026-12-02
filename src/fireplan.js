@@ -15,7 +15,7 @@
 // as it can be loaded and laid, without waiting for the others. The intervals offered for each kind of
 // battery are choices for the demonstration, not figures from a source. Notes: docs/fire-plan.md.
 import { H } from './ground.js';
-import { zBritishReserve, commEndZ, zBritish, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, worksMask, ruinAt } from './front.js';
+import { zBritishReserve, commEndZ, GERMAN_MG, zGermanWire, zBritish, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, worksMask, ruinAt } from './front.js';
 import { VILLAGE, roadZ, trackX, FIELD } from './landscape.js';
 import { roadPlan } from './roadplan.js';
 import { MAP } from './maps.js';
@@ -449,7 +449,11 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       for (const x of MAP.commTrenchesB || []) zig(x, zBritish(x) + 3, x - 30, commEndZ(x - 30), BLUE);
       for (const x of [-1300, -500, 300, 1100]) zig(x, zSecond(x) - 3, x - 20, zSecond(x - 20) - 140, RED);
     }
-    wire((x) => zGerman(x) + 26, FRONT_X0, FRONT_X1, RED); wire((x) => zSecond(x) + 28, SECOND_X0, SECOND_X1, RED);
+    // (their two belts in a saw-tooth, with the lanes opposite the machine guns: src/front.js)
+    for (const off of [23.5, 64.5]) {
+      let x0 = FRONT_X0;
+      for (const g of [...GERMAN_MG, FRONT_X1 + 100]) { if (g - 6.5 > x0) wire((x) => zGermanWire(x) + off, x0, Math.min(FRONT_X1, g - 6.5), RED); x0 = g + 6.5; }
+    } wire((x) => zSecond(x) + 28, SECOND_X0, SECOND_X1, RED);
     wire((x) => zBritish(x) - 22, FRONT_X0, FRONT_X1, BLUE);
     // the village: each house (in outline once it is a ruin), the church
     for (const hs of houses) {

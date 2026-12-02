@@ -23,7 +23,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './maps.js';
 import { H } from './ground.js';
-import { zBritish, zGerman, zSupport, zBritishSupport, zBritishReserve, OPEN, inWorks, shelledBehind } from './front.js';
+import { zBritish, zGerman, zSupport, zBritishSupport, zBritishReserve, OPEN, inWorks, shelledBehind, oldRoadCrossings, nearTrench } from './front.js';
 import { roadPlan, COUNTRY, JUNCTION, HALF, laneZ, rearRoadZ, nearRoad, roadsAt } from './roadplan.js';
 
 const rng = (seed) => { let k = seed; return () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; }; };
@@ -134,6 +134,7 @@ export function buildRoads(scene) {
   const parts = new Map();   // 'material|tile' → [geometry]
   const putPart = (m, x, z, g) => { const k = m + '|' + tileKey(x, z); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(g); };
   const craterSpots = [];
+  const bridges = oldRoadCrossings();
   // Shell holes in the roads near the line: the lateral road, the old road, the main road forward of the
   // lane. (On the lateral road one every 15 m or so.) The enemy shelled the roads he knew by day and night, and the nearer the line the worse (SHOE-2023;
   // IWM Q 1086, the shelled road to Bapaume through Pozières, Sept 1916). Where a hole is, the road is cut
@@ -148,7 +149,9 @@ export function buildRoads(scene) {
       for (const p of s) {
         if (road.id === 'main' && p.z > laneZ(p.x) - 20) continue;
         // (the lateral road, a road the enemy knew and could see, shelled hardest of all: ASSUMED)
-        const sb = shelledBehind(p.x, p.z), w = (road.kind === 'route' ? Math.max(0.8, sb) * (OPEN ? 0.4 : 1) : sb) + (Math.hypot(p.x - JUNCTION.x, p.z - JUNCTION.z) < 90 ? 0.5 : 0);
+        // (the old road, unused for two years, no more than the ground round it; none where a trench crosses)
+        if (road.kind === 'old' && (nearTrench(p.x, p.z, 10) || bridges.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < 12))) continue;
+        const sb = shelledBehind(p.x, p.z), w = (road.kind === 'route' ? Math.max(0.8, sb) * (OPEN ? 0.4 : 1) : road.kind === 'old' ? sb * 0.3 : sb) + (Math.hypot(p.x - JUNCTION.x, p.z - JUNCTION.z) < 90 ? 0.5 : 0);
         if (hr() > 0.85 * w) continue;
         const off = (hr() - 0.5) * 2 * CARRIAGE[road.kind], x = p.x - p.tz * off, z = p.z + p.tx * off;
         const r = 1.2 + Math.pow(hr(), 1.6) * 2.4;   // (field guns' to 5.9-in. howitzers')
@@ -175,7 +178,10 @@ export function buildRoads(scene) {
       if (OPEN) return inWorks(p.x, p.z);
       const zb = zBritish(p.x), zg = zGerman(p.x);
       if (p.z < zb + 10 && p.z > zg - 10) return true;   // (no man's land: grown over, shelled to nothing)
-      return [zb, zBritishSupport(p.x), zBritishReserve(p.x), zg, zSupport(p.x)].some((t) => Math.abs(p.z - t) < 7);
+      // (the front lines cut it, their parapets across it; our support and reserve lines are bridged, so it
+      // stops only at the trench's edge, under the bridge's ends)
+      if ([zb, zg, zSupport(p.x)].some((t) => Math.abs(p.z - t) < 7)) return true;
+      return bridges.some((c) => Math.abs(p.z - c.zf(p.x)) < 1.7) || (!bridges.some((c) => c.id === 'support') && Math.abs(p.z - zBritishSupport(p.x)) < 7) || (!bridges.some((c) => c.id === 'reserve') && Math.abs(p.z - zBritishReserve(p.x)) < 7);
     };
     // runs of samples not skipped
     const runs = []; let cur = [];
@@ -352,6 +358,29 @@ export function buildRoads(scene) {
       const a = rr() * Math.PI * 2, d = h.r * (1.0 + rr() * 0.9), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d;
       const top = (roadsAt(x, z).find((o) => o.id === id) || { d: 99 }).d < CARRIAGE[plan.find((r) => r.id === id).kind] ? 0.3 : 0.15;
       add(stoneLump, rr() < 0.5 ? STONE.clone().multiplyScalar(0.8) : PAL.earth.clone().multiplyScalar(0.6), x, H(x, z) + top, z, rr() * 3, rr() * 3, 0, [1 + rr() * 1.5, 0.5 + rr() * 0.5, 1 + rr() * 1.5]);
+    }
+  }
+
+  // ---- the old road's bridges over our support and reserve trenches (src/front.js, oldRoadCrossings) ----
+  // A trench bridge for the guns going forward: two sills bedded either side of the trench, three baulks
+  // spanning it, planks laid across them, a wheel guard along each side, the ends banked up with sandbags.
+  // Its make is ASSUMED, after the plank roads of the time (BEAN-1917) and the trench bridges of the
+  // engineers' manuals; that there were such bridges, NIOTW p. 67.
+  for (const c of bridges) {
+    const x = c.x, z = c.z, dzdx = (c.zf(x + 1) - c.zf(x - 1)) / 2, along = Math.atan2(dzdx, 1);   // (the trench's line)
+    const ca = Math.cos(along), sa = Math.sin(along);
+    // the road's way over: across the trench (u across the road, v along it, towards the enemy −v)
+    const P = (u, v) => [x + u * ca - v * sa, z + u * sa + v * ca];
+    const gy = Math.max(H(...P(0, -2.2)), H(...P(0, 2.2)), H(x, z)), top = gy + 0.32;
+    const TIM = col(0.075, 0.058, 0.04), PLK = col(0.085, 0.068, 0.048);
+    for (const v of [-1.75, 1.75]) { const [px, pz] = P(0, v); add(new THREE.BoxGeometry(3.6, 0.25, 0.3), TIM, px, gy + 0.08, pz, -along); }
+    for (const u of [-1.0, 0, 1.0]) { const [px, pz] = P(u, 0); add(new THREE.BoxGeometry(0.25, 0.25, 4.0), TIM, px, top - 0.17, pz, -along); }
+    for (let v = -1.9; v <= 1.9; v += 0.27) { const [px, pz] = P((rand() - 0.5) * 0.06, v); add(new THREE.BoxGeometry(3.05, 0.05, 0.25), PLK, px, top - 0.02, pz, -along + (rand() - 0.5) * 0.02); }
+    for (const u of [-1.4, 1.4]) { const [px, pz] = P(u, 0); add(new THREE.BoxGeometry(0.15, 0.15, 4.0), TIM, px, top + 0.06, pz, -along); }
+    // the ends banked up to it with sandbags and earth, so the wheels can climb on
+    for (const sd of [-1, 1]) {
+      const [px, pz] = P(0, sd * 2.6);
+      add(new THREE.BoxGeometry(3.0, 0.3, 1.2), PAL.earth.clone().multiplyScalar(0.45), px, H(px, pz) + 0.12, pz, -along, sd * 0.12);
     }
   }
 

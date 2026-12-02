@@ -2,7 +2,7 @@
 // support line, a company of infantry in the open (src/infantry.js), a hostile field battery at the edge of a wood, and the village (built with the landscape).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { zBritishReserve, commEndZ, zBritish, zBritishSupport, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, HOSTILE, COLUMN, CAMP, RAILHEAD, RAIL_HALF, OPEN, REDOUBTS, OUTPOSTS } from './front.js';
+import { zBritishReserve, commEndZ, oldRoadCrossings, GERMAN_MG, zGermanWire, zBritish, zBritishSupport, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, HOSTILE, COLUMN, CAMP, RAILHEAD, RAIL_HALF, OPEN, REDOUBTS, OUTPOSTS } from './front.js';
 import { VILLAGE, prism } from './landscape.js';
 import { mulberry } from './environment.js';
 import { buildTrenches, buildPillbox, buildSangar } from './trenches.js';
@@ -82,7 +82,9 @@ export function buildTargets(scene) {
 
   // Each trench is dug into the ground (src/trenches.js): collected here, built below.
   const fireLines = [], commLines = [];
-  const trench = (zf, facing, x0 = FRONT_X0, x1 = FRONT_X1) => fireLines.push({ zf, s: facing, x0, x1 });   // facing: +1 if the enemy is on the +z side of the line
+  // (each line's character, src/trenches.js CHAR: ours and theirs, front, support and behind)
+  const KIND = { zBritish: 'front', zBritishSupport: 'support', zBritishReserve: 'reserve', zGerman: 'gfront', zSupport: 'gsupport', zSecond: 'gsecond' };
+  const trench = (zf, facing, x0 = FRONT_X0, x1 = FRONT_X1, id = null) => fireLines.push({ zf, s: facing, x0, x1, id, kind: KIND[id] || (OPEN ? (facing < 0 ? 'outpost' : 'redoubt') : 'front') });   // facing: +1 if the enemy is on the +z side of the line
   // German lines face +z (the British), the British line −z; offsets in profileStrip are towards +z.
   if (OPEN) {
     // An open front (front.js): each Ottoman redoubt a closed work round its low rise, the front face
@@ -101,29 +103,67 @@ export function buildTargets(scene) {
       commLines.push({ pts: zigzag(ox + 2, zBritish(ox + 2) + 3, ox - 12, zBritish(ox - 12) + 110, 3, 12) });
     }
   } else {
-    trench(zGerman, 1); trench(zSupport, 1);
-    trench(zBritish, -1);
+    trench(zGerman, 1, FRONT_X0, FRONT_X1, 'zGerman'); trench(zSupport, 1, FRONT_X0, FRONT_X1, 'zSupport');
+    trench(zBritish, -1, FRONT_X0, FRONT_X1, 'zBritish');
     // the British support trench, behind their front line, with its own belt of wire (below), and the
     // reserve line behind that
-    trench(zBritishSupport, -1);
-    trench(zBritishReserve, -1);
+    trench(zBritishSupport, -1, FRONT_X0, FRONT_X1, 'zBritishSupport');
+    trench(zBritishReserve, -1, FRONT_X0, FRONT_X1, 'zBritishReserve');
   }
   // their second position, with short communication trenches back to its dug-outs
-  trench(zSecond, 1, SECOND_X0, SECOND_X1);
+  trench(zSecond, 1, SECOND_X0, SECOND_X1, 'zSecond');
   for (const x of [-1300, -500, 300, 1100]) {
     commLines.push({ pts: zigzag(x, zSecond(x) - 3, x - 20, zSecond(x - 20) - 140) });
   }
-  for (const x of OPEN ? [] : MAP.commTrenchesG) {
-    commLines.push({ pts: zigzag(x, zGerman(x) - 3, x + 40, zSupport(x + 40) + 3) });
-  }
+  // A communication trench through the lines: zig-zagging between them, and running straight for its last
+  // few yards into each fire trench so that it meets it square; it opens into each (src/trenches.js, the
+  // fire trench's wall left out on its side) and stops at none. lines: the fire trenches it passes, in
+  // order, as [zf, fire line]; dir: +1 if it runs towards +z; end: [x, z] where it ends, if beyond the last line.
+  const gapsOf = new Map();   // fire line → its junctions and bridges
+  const addGap = (line, g) => { if (!gapsOf.has(line)) gapsOf.set(line, []); gapsOf.get(line).push(g); };
+  const commThrough = (lines, x0, x1, dir, end) => {
+    const z0 = lines[0][0](x0), zEnd = end ? end[1] : lines[lines.length - 1][0](x1);
+    const xOf = (z) => x0 + (x1 - x0) * (z - z0) / (zEnd - z0);
+    const meet = (zf) => { let x = x0; for (let k = 0; k < 6; k++) x = xOf(zf(x)); return x; };
+    const leg = (a, b, walls, trim) => {
+      // straight 6 m out of a, zig-zag, straight 6 m into b
+      const a2 = [a[0], a[1] + dir * 6], b2 = [b[0], b[1] - dir * 6], d = Math.abs(b2[1] - a2[1]);
+      const mid = d > 16 ? zigzag(a2[0], a2[1], b2[0], b2[1]) : [a2, b2];
+      mid[0] = a2; mid[mid.length - 1] = b2;
+      commLines.push({ pts: [a, ...mid, b], walls, trim });
+    };
+    addGap(lines[0][1], { x: x0, kind: 'comm-back' });
+    let a = [x0, z0 + dir * 0.45];   // (from the edge of the fire trench's floor: its back wall is opened there)
+    lines.slice(1).forEach(([zf, line], i) => {
+      const x = meet(zf), last = i === lines.length - 2 && !end;
+      leg(a, [x, zf(x) - dir * 0.5], [false, false], [5, 5]);
+      addGap(line, { x, kind: last ? 'comm-front' : 'comm-through' });
+      a = [x, zf(x) + dir * 0.45];
+    });
+    if (end) leg(a, end, [false, true], [5, 3]);
+  };
+  for (const x of OPEN ? [] : MAP.commTrenchesG) commThrough([[zGerman, 'zGerman'], [zSupport, 'zSupport']], x, x + 40, -1);
   // ours: from the front line back past the support and reserve lines to the lateral road, where the
   // infantry go in (src/front.js, commEndZ)
-  for (const x of OPEN ? [] : MAP.commTrenchesB) {
-    commLines.push({ pts: zigzag(x, zBritish(x) + 3, x - 30, commEndZ(x - 30)) });
-  }
+  for (const x of OPEN ? [] : MAP.commTrenchesB) commThrough([[zBritish, 'zBritish'], [zBritishSupport, 'zBritishSupport'], [zBritishReserve, 'zBritishReserve']], x, x - 30, 1, [x - 30, commEndZ(x - 30)]);
+  // the old road's bridges over our support and reserve lines (src/front.js; built in src/roads.js)
+  for (const c of oldRoadCrossings()) addGap(c.id === 'support' ? 'zBritishSupport' : 'zBritishReserve', { x: c.x, kind: 'bridge' });
+  // (each fire line gets its junctions and bridges)
+  for (const f of fireLines) f.gaps = gapsOf.get(f.id) || [];
 
   // Machine-gun post: a concrete emplacement in the German front line; in Palestine a stone sangar (src/trenches.js)
   (MAP.dry ? buildSangar : buildPillbox)(scene, TARGETS.find((q) => q.id === 'mg'), 1);
+  // the other machine guns along their line, at the other re-entrants of the wire (src/front.js, GERMAN_MG):
+  // sandbagged emplacements in the parapet, timber and earth over them, a loophole looking out down the
+  // lane through the wire (their make ASSUMED)
+  for (const x of GERMAN_MG) {
+    if (Math.abs(x - MAP.mgX) < 1) continue;
+    const z = zGerman(x) + 2.7, g = H(x, z);
+    geos.push(coloured(new THREE.BoxGeometry(3.4, 1.0, 2.2), bags, M(x, g + 0.4, z)));
+    geos.push(coloured(new THREE.BoxGeometry(3.9, 0.22, 2.8), col(0.13, 0.10, 0.07), M(x, g + 0.98, z)));
+    geos.push(coloured(new THREE.BoxGeometry(3.6, 0.35, 2.6), earth, M(x, g + 1.25, z - 0.1)));
+    geos.push(coloured(new THREE.BoxGeometry(1.3, 0.2, 0.06), floor, M(x, g + 0.62, z + 1.12)));
+  }
 
   // Hostile battery: four 7.7 cm field guns in pits under camouflage nets, 20 yds apart.
   const grey = col(0.20, 0.21, 0.18), wood = col(0.13, 0.10, 0.07), net = col(0.045, 0.06, 0.03);
@@ -211,7 +251,7 @@ export function buildTargets(scene) {
   works.matrixAutoUpdate = false;
   scene.add(works);
 
-  buildTrenches(scene, { fire: fireLines, comm: commLines });
+  const trenchWorks = buildTrenches(scene, { fire: fireLines, comm: commLines });
 
   // Barbed wire, strand by strand on its pickets (src/wire.js; sources in docs/wire-and-ruin-notes.md).
   // British belts face −z (side 1), the enemy's +z (side −1). state: the share of each belt cut by shellfire
@@ -226,9 +266,13 @@ export function buildTargets(scene) {
     belt(zSecond, 24, 6, 'thin', -1, { x0: SECOND_X0, x1: SECOND_X1, state: { cut: 0.05, patched: 0.02 } });
   } else {
     // theirs: two belts, each about 30 yds deep and 15 yds apart, 3–5 ft high (Wynne): the nearer starting
-    // 10 m out (ASSUMED); much of it cut by our fire, some of it patched
-    belt(zGerman, 23.5, 27, 'german', -1, { height: 1.2, state: { cut: 0.35, patched: 0.12 } });
-    belt(zGerman, 64.5, 27, 'german', -1, { height: 1.2, state: { cut: 0.25, patched: 0.1 } });
+    // 10 m out (ASSUMED); much of it cut by our fire, some of it patched. Not parallel to the trench: laid in a
+    // saw-tooth, its re-entrants opposite the machine guns, with a lane left through the wire in each, so that
+    // an attack is funnelled into the lanes and the guns sweep them and, obliquely, the faces of the wire
+    // either side (src/front.js, GERMAN_MG; docs/trench-notes.md)
+    const lanes = GERMAN_MG.map((x) => ({ x, w: 13 }));
+    belt(zGermanWire, 23.5, 27, 'german', -1, { height: 1.2, lanes, state: { cut: 0.35, patched: 0.12 } });
+    belt(zGermanWire, 64.5, 27, 'german', -1, { height: 1.2, lanes, state: { cut: 0.25, patched: 0.1 } });
     belt(zSupport, 18, 10, 'german', -1, { height: 1.1, state: { cut: 0.2, patched: 0.08 } });
     belt(zSecond, 28, 10, 'german', -1, { x0: SECOND_X0, x1: SECOND_X1, height: 1.1, state: { cut: 0.06, patched: 0.03 } });
     // ours: the near edge about 20 yds from the trench, about 10 yds broad, 2 ft 6 in to 3 ft high (NIOTW
@@ -241,5 +285,5 @@ export function buildTargets(scene) {
   }
   const wire = buildWire(scene, specs);
 
-  return { targets: TARGETS, works, wire };
+  return { targets: TARGETS, works, wire, trenchLines: trenchWorks.userData.lines };
 }

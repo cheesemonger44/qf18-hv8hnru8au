@@ -37,14 +37,27 @@ export function buildForward(scene) {
     g.setAttribute('color', new THREE.BufferAttribute(a, 3));
     parts.push(g);
   };
-  const WOOD = col(0.06, 0.045, 0.03), BAGS = MAP.summer ? col(0.16, 0.14, 0.1) : col(0.11, 0.095, 0.07), IRON = col(0.02, 0.015, 0.012);
+  const WOOD = col(0.06, 0.045, 0.03), BAGS = MAP.summer ? col(0.075, 0.066, 0.048) : col(0.06, 0.052, 0.04), IRON = col(0.02, 0.015, 0.012);
   const BOX = col(0.09, 0.075, 0.05), TIN = col(0.05, 0.06, 0.045), SPOIL = MAP.summer ? col(0.1, 0.1, 0.06) : col(0.085, 0.08, 0.06);
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
   // ---- signboards at the communication trenches' entrances ----
   const entrances = MAP.commTrenchesB.map((cx, i) => { const x = cx - 30, z = commEndZ(x); return { x, z, name: NAMES[i % NAMES.length] }; });
   for (const e of entrances) {
-    const x = e.x + 2.2, z = e.z + 2.5, g = H(x, z);
+    // the trench's mouth at the road's edge (it comes in square, along −z: src/targets.js): its sides
+    // built up with sandbags, timber steps down to the floor, 6 ft below (steps' make ASSUMED)
+    const g0 = H(e.x, e.z);
+    // (in courses of single bags, headers and stretchers, a little out of true)
+    const bag = new THREE.BoxGeometry(0.5, 0.15, 0.27);
+    for (const sd of [-1, 1]) for (let c = 0; c < 4; c++) for (let k = 0; k < 4; k++) {
+      const z = e.z - 0.3 - k * 0.52 - (c % 2) * 0.26, x = e.x + sd * (1.0 + (c % 2) * 0.04);
+      add(bag, BAGS, x, H(x, z) - 0.02 + c * 0.15 + 0.075, z, Math.PI / 2 + (rand() - 0.5) * 0.12, (rand() - 0.5) * 0.08);
+    }
+    for (let k = 0; k < 4; k++) {
+      const z = e.z - 0.35 - k * 0.55, topY = g0 - 0.4 - k * 0.38, floor = g0 - 1.95;
+      add(box(0.95, topY - floor, 0.55), WOOD, e.x, (topY + floor) / 2, z);
+    }
+    const x = e.x + 1.9, z = e.z - 2.6, g = H(x, z);
     add(box(0.09, 1.9, 0.09), WOOD, x, g + 0.95, z, 0, (rand() - 0.5) * 0.08);
     group.add(board(e.name, x, g + 1.65, z + 0.06, 0.95));
   }

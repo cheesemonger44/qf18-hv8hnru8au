@@ -10,7 +10,7 @@
 //     inspected every night, a permanent wiring party in each company for its repair (p. 33).
 //   · German: from 1915 two belts about 30 yds wide and 15 yds apart, 3–5 ft high, double and triple
 //     thickness wire (Wynne, 1976, via Wikipedia, Capture of Contalmaison).
-// The strands are drawn by distance: within about 25 m as wire with its barbs; out to 350 m as lines on
+// The strands are drawn by distance: within about 50 m as wire with its barbs; out to 800 m as lines on
 // real pickets; beyond that as the grey haze a belt is from far off (the old texture), so that strands
 // far thinner than a pixel do not shimmer. Each belt is built in 300 m chunks as the camera comes near, its
 // close-up wire in 30 m tiles.
@@ -20,7 +20,7 @@ import { H } from './ground.js';
 import { strip, wireTexture } from './trenches.js';
 
 const IN = 0.0254, FT = 0.3048;
-const TILE = 30, NEAR = 26, MID = 350, DROP = 420;
+const TILE = 30, NEAR = 50, MID = 800, DROP = 900;
 // a hash of integers to [0, 1)
 const hash = (a, b = 0, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647 + 1013904223) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return ((h >>> 0) % 1000003) / 1000003; };
 
@@ -87,6 +87,8 @@ export function buildWire(scene, specs) {
     // the state of each stretch along the belt: 'ok', 'cut' (by shellfire), 'patched', and the patrol gaps
     const P = b.state || { cut: 0.3, patched: 0.15 };
     const stretchAt = (x) => {
+      // (a lane left right through the belt, opposite a machine gun: lanes [{ x, w }])
+      for (const l of b.lanes || []) if (Math.abs(x - l.x) < l.w / 2) return 'lane';
       for (const g of b.gaps || []) if (Math.abs(x - g) < 9) return 'gap';
       const k = Math.floor((x - b.x0) / 22), r = hash(seed, k, 7);
       return r < P.cut ? 'cut' : r < P.cut + P.patched ? 'patched' : 'ok';
@@ -98,7 +100,8 @@ export function buildWire(scene, specs) {
       const z = b.zf(x) + b.off + rows[r] * (b.side || 1) + (hash(seed, i, r * 3 + 2) - 0.5) * 0.5;
       const st = stretchAt(x), h = hash(seed, i, r * 3 + 3);
       let cond = 'ok';
-      if (st === 'cut') cond = h < 0.16 ? 'gone' : h < 0.38 ? 'down' : h < 0.66 ? 'lean' : 'ok';
+      if (st === 'lane') cond = 'gone';
+      else if (st === 'cut') cond = h < 0.16 ? 'gone' : h < 0.38 ? 'down' : h < 0.66 ? 'lean' : 'ok';
       else if (st === 'gap') {
         // a lane through the wire for patrols, slanting so it cannot be seen straight through (NIOTW fig. 33)
         const lane = (b.gaps || []).find((g) => Math.abs(x - g) < 9);
@@ -183,7 +186,7 @@ export function buildWire(scene, specs) {
         if (p.x < t.x0 || p.x >= t.x1) continue;
         // the picket
         if (p.cond !== 'gone') solids.push(picket(p));
-        else if (R() < 0.4) solids.push(stump(p));
+        else if (p.st !== 'lane' && R() < 0.4) solids.push(stump(p));
         // its wires to the next picket along the row, and across to the next row
         const q = post(i + 1, r);
         if (B.style === 'british') {
@@ -381,7 +384,7 @@ export function buildWire(scene, specs) {
     let budget = 5;   // (tiles built in one frame at most, so that walking along a belt never stalls)
     // a chunk is near when the camera is within MID of any part of it
     for (const ch of chunks) { const d = ch.c.distanceTo(cam); ch.near = d - ch.half < MID; ch.far = d - ch.half > DROP; }
-    let chunkBudget = 1;
+    let chunkBudget = 2;
     for (const ch of chunks.filter((c) => c.near && !c.obj).sort((a, b2) => a.c.distanceTo(cam) - b2.c.distanceTo(cam))) {
       if (chunkBudget-- <= 0) break;
       ch.obj = buildMid(ch); group.add(ch.obj); built++;

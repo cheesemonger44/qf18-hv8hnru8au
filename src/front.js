@@ -32,7 +32,23 @@ export const RESERVE_BACK = MAP.reserveBack || 460;
 export const zBritishReserve = (x) => zBritish(x) + RESERVE_BACK;
 // the British communication trenches run back to the lateral road: "made to the front system from points
 // on roads which can be reached without too much exposure to view" (the same, p. 21)
-export const commEndZ = (x) => MAP.roadZ(x) - 7;
+export const commEndZ = (x) => MAP.roadZ(x) - 5.3;
+  // (the road's edge: src/roadplan.js, HALF.route)
+// Where the old road to the village crosses our support and reserve lines: bridged, so that the guns could
+// go forward over them ("Bridges will have to be made over our trenches at certain points to provide for
+// the advance of the artillery": NIOTW p. 67). The front lines on both sides simply cut it, their parapets
+// across it a barricade ("barricading a road": NIOTW p. 28).
+export function oldRoadCrossings() {
+  if (OPEN || !MAP.trackX) return [];
+  const out = [];
+  for (const [id, zf] of [['support', zBritishSupport], ['reserve', zBritishReserve]]) {
+    let z = zf(MAP.trackX(zf(0)));
+    for (let k = 0; k < 8; k++) z = zf(MAP.trackX(z));
+    const x = MAP.trackX(z);
+    if (z < MAP.roadZ(x) - 8) out.push({ id, x, z, zf });   // (only where the old road runs: forward of the lateral road)
+  }
+  return out;
+}
 
 // ---------- an open front (the Palestine map, after Beersheba in 1917) ----------
 // No continuous lines. The Ottoman defences are redoubts, each a closed work dug round a low rise, its
@@ -234,3 +250,16 @@ export const SHELLED_GLSL = /* glsl */`
     return col;
   }
 `;
+
+// The German machine guns along their front line, one about every 280 yds (ASSUMED), the concrete post among
+// them (MAP.mgX); and their wire's saw-tooth: the belts' line runs out from the trench by 1 in 8 either side
+// of each gun, to salients half-way between, so that the wire never parallels the trench (the "front of
+// the entanglement swept by the fire from the machine guns", "flanquement": Wire Entanglements, Addenda
+// no. 1; NIOTW p. 19: machine guns to sweep the front of the line, "from a flank across the front covered").
+// The pitch and the slope are ASSUMED.
+export const MG_PITCH = 260;
+export const GERMAN_MG = (() => { if (OPEN || MAP.mgX === undefined) return []; const out = []; for (let x = MAP.mgX - Math.floor((MAP.mgX - FRONT_X0) / MG_PITCH) * MG_PITCH; x < FRONT_X1; x += MG_PITCH) if (x > FRONT_X0 + 30) out.push(x); return out; })();
+export const zGermanWire = (x) => {
+  let d = Infinity; for (const g of GERMAN_MG) d = Math.min(d, Math.abs(x - g));
+  return zGerman(x) + (d === Infinity ? 0 : Math.min(d, MG_PITCH / 2) * 0.125);
+}; 

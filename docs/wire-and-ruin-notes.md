@@ -44,7 +44,7 @@ Built strand by strand on its pickets, no longer a texture.
 - **Patrol lanes** through our front belt every 200–300 yds (ASSUMED spacing), slanting so they cannot be
   seen straight through, with a knife-rest lying ready to close each (NIOTW fig. 33).
 - **On the open front (Palestine)**, thin belts of two rows in front of the redoubts and the outposts.
-- **How it is drawn:** within about 25 m each strand is a twisted wire with its barbs every 5 in (drawn about
+- **How it is drawn:** within about 50 m each strand is a twisted wire with its barbs every 5 in (drawn about
   9 mm across, thicker than real, so that it can be seen at all: ASSUMED); out to 350 m it is drawn as fine
   lines on real pickets; beyond that, as the grey haze a belt is from far off. Each belt is built in 300 m
   chunks as the camera comes near (one mesh of pickets and one of lines each), its close-up wire in 30 m
@@ -87,3 +87,30 @@ Built strand by strand on its pickets, no longer a texture.
   (ASSUMED).
 - **A plough and a harrow** left in the fields (ASSUMED).
 - **The downs' duckboard tracks are gone**: the communication trenches now reach the road themselves.
+
+### Where roads and trenches meet, and trenches meet each other (2 Dec 2026, later)
+
+The user found these crossings "need some work": the old road ran into the trenches and stopped short, the
+communication trenches ended in a field short of the road, and where one trench crossed another the two
+simply overlapped, parapet over trench.
+
+- **The old road over our support and reserve lines is bridged**: the parapet and parados opened, their ends
+  faced with sandbags, and a timber trench bridge carrying the road over: sills either side, three baulks
+  across the trench, planks across them, a wheel guard along each side, the ends banked up. "Bridges will
+  have to be made over our trenches at certain points to provide for the advance of the artillery" (NIOTW
+  p. 67); this is the eve of an attack. The bridge's make is ASSUMED (after the plank roads, BEAN-1917).
+- **The front lines on both sides cut the old road**: their parapets run on across it, a barricade
+  ("barricading a road" with sandbags: NIOTW p. 28). No road holes within 10 m of a trench, or 12 m of a
+  bridge; the old road, unused for two years, has far fewer holes than the lateral road.
+- **Communication trenches join the fire trenches**: each runs straight for its last 6 m into a fire trench
+  so as to meet it square, and opens into it, the fire trench's wall left out on its side (behind, for ours
+  from the front line; through, at the support and reserve lines; in front, for theirs at their support
+  line), the cut ends of the walls and fire step faced off, the parapet and parados opened with sandbag
+  ends; no traverse where a trench joins (the bay runs straight on). Their floors are as deep as the fire
+  trenches', so the two meet flush. Before, each communication trench was one zig-zag laid over the fire
+  trenches it crossed.
+- **At the road**, each communication trench runs to the road's edge, its mouth built up each side with
+  sandbags in courses, timber steps down to the floor, its signboard beside it (steps ASSUMED).
+- **Not done**: a junction is modelled as an opening in the fire trench's wall with flat ends; the fillet of
+  earth where two sloping walls meet is not shaped, and a hairline gap can show at its corners close to.
+

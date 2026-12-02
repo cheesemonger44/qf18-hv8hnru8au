@@ -18,6 +18,7 @@ import { buildTargets, TARGETS } from './targets.js';
 import { buildRear } from './rear.js';
 import { buildRoads } from './roads.js';
 import { buildForward } from './forward.js';
+import { buildTrenchLife } from './trenchlife.js';
 import { buildHeavies, heavySites } from './heavies.js';
 import { buildHeavyCrews } from './heavy/crew6.js';
 import { heavySteps6 } from './heavy/tutorial6.js';
@@ -252,6 +253,7 @@ async function main() {
     sites: [...layout.sites, ...heavySites()], corridors, detail: TARGETS.map((t) => ({ x: t.x, z: t.z, r: 450 })),
   });
   const targetWorks = buildTargets(scene);   // (its wire is built near the camera as it comes: src/wire.js)
+  const trenchLife = buildTrenchLife(scene, targetWorks.trenchLines);   // what is in each trench, near the camera (src/trenchlife.js)
   const rear = buildRear(scene);
   const roads = buildRoads(scene);   // the roads behind the line, and the old one across it (src/roads.js)
   buildForward(scene);   // between the guns and the front line: trench boards, headquarters, a dump, old trenches (src/forward.js)
@@ -3367,6 +3369,7 @@ async function main() {
     fx.update(dt, camera, WIND, rdt);
     balloons.update(dt, camera, state.camMode === 'orbit' ? controls : null, wind, camTween);
     targetWorks.wire.update(camera.position);
+    trenchLife.update(camera.position);
     // beside the balloon's basket: its height, the cable's lean and the wind up there
     {
       const st = balloons.status(camera.position), show = state.camMode === 'orbit' && st.near < 60;
@@ -3652,7 +3655,7 @@ async function main() {
     get P() { return P; }, get gun() { return gun; }, get spec() { return spec; },
     specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, heavyCrew, tut, gate, cond, wind, renderer, composer, bloom, env, audio, perf,
     brigade, layout, orders, applyOrders, applyTo, fireOrder, selectPiece, VIEWS, TARGETS, H, MAP, get fplan() { return fplan; }, village,
-    barrage, OPS, applySky, crew, roads, wire: targetWorks.wire, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
+    barrage, OPS, applySky, crew, roads, wire: targetWorks.wire, trenchLife, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
     setRange, setAOS, setDefl, setCharge, trajectory, table, rangeMax, setArc, arc, setCamMode, flyTo,
     tutStep: (i, kind = 'lay') => { if (!tut.open) openTutorial(kind); showStep(i); },
     tut, gate,
