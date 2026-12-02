@@ -4,6 +4,7 @@
 // behind their front line: typical of the middle years of the war, when field batteries stood 1,500–2,500 yds
 // behind the infantry.
 import { MAP } from './maps.js';
+import { nearRoad } from './roadplan.js';
 export const zBritish = MAP.zBritish;
 export const zGerman = MAP.zGerman;
 export const zSupport = MAP.zSupport;
@@ -80,7 +81,7 @@ function inRear(x, z) {
   if (Math.abs(x - Q.wagons.x) < 150 && Math.abs(z - Q.wagons.z) < 95) return true;
   if (Math.abs(x - Q.camp.x) < 130 && Math.abs(z - Q.camp.z) < 95) return true;
   if (Math.abs(x - Q.railhead.x) < 660 && Math.abs(z - Q.railhead.z) < 60) return true;
-  return nearLine(Q.light, x, z) < 5 || nearLine(Q.track, x, z) < 6;
+  return nearLine(Q.light, x, z) < 5 || nearRoad(x, z) < 1.5;
 }
 
 // Beyond the shelled belt the ground is wrecked for a long way back on both sides: the crops long gone

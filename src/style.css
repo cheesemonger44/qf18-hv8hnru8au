@@ -267,7 +267,7 @@ input[type=range] { width: 100%; accent-color: var(--brass); }
 }
 #caption.show { opacity: 1; }
 
-#shellhud {
+#shellhud, #balloonhud {
   position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none;
   display: flex; gap: 14px; align-items: baseline; white-space: nowrap;
   font-family: var(--ui); font-size: 12px; color: var(--ink-dim); letter-spacing: 0.04em;
@@ -282,9 +282,11 @@ input[type=range] { width: 100%; accent-color: var(--brass); }
 }
 #freehud b { font-family: var(--display); font-weight: 400; font-size: 15px; color: var(--brass-hi); letter-spacing: 0.06em; margin-right: 10px; }
 #freehud kbd { margin: 0 1px; }
-#shellhud b { font-family: var(--display); font-weight: 400; font-size: 15px; color: var(--brass-hi); letter-spacing: 0.06em; }
-#shellhud span { color: var(--ink); }
-#shellhud i { font-style: normal; font-size: 11px; color: var(--ink-dim); opacity: 0.8; border-left: 1px solid var(--panel-edge); padding-left: 12px; }
+#shellhud b, #balloonhud b { font-family: var(--display); font-weight: 400; font-size: 15px; color: var(--brass-hi); letter-spacing: 0.06em; }
+#shellhud span, #balloonhud span { color: var(--ink); }
+#balloonhud { pointer-events: none; top: 86px; }   /* (below the title, which it would otherwise cover in a narrow window) */
+#balloonhud button { pointer-events: auto; padding: 3px 10px; font-size: 12px; margin-left: 4px; }
+#shellhud i, #balloonhud i { font-style: normal; font-size: 11px; color: var(--ink-dim); opacity: 0.8; border-left: 1px solid var(--panel-edge); padding-left: 12px; }
 
 #help {
   position: fixed; left: 22px; bottom: 16px; z-index: 5; color: var(--ink-dim); font-size: 11.5px;

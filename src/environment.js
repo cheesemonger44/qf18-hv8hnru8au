@@ -7,6 +7,7 @@ import { MAP } from './maps.js';
 import { H, buildTerrain } from './ground.js';
 import { onEmplacement, wornAt } from './emplacements.js';
 import { wearAt } from './wear.js';
+import { nearRoad } from './roadplan.js';
 import { WEATHER, lightFor, dirFrom, buildNight, buildPrecip } from './sky.js';
 
 // where the sun starts (degrees; azimuth from north, clockwise), until env.setSky places it for the time of day
@@ -501,6 +502,7 @@ function scatterSector(geo, count, cx, cz, rMin, rMax, a0, a1, sites, { width, h
       }
     }
     if (onEmplacement(x, z)) continue;   // (not on the parapets or the platforms)
+    if (nearRoad(x, z) < -0.4) continue;   // (nor on the roads: src/roads.js)
     const worn = wornAt(x, z), wr = wearAt(x, z);
     if (Math.random() < worn * 0.8) continue;   // (and little left in the pits, trodden away)
     if (Math.random() < wr.path * 0.9 + wr.blast * 0.3) continue;   // (worn away along the paths, and blown away in front of the muzzles: src/wear.js)

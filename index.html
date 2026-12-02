@@ -38,6 +38,7 @@
       <button data-start="lay"><b>How a gun is laid</b><small>At one gun: the detachment, the sights, the aiming posts and the angles, shown step by step.</small><span>Tutorial · 10 steps</span></button>
       <button data-start="mission"><b>A fire mission</b><small>From the observation post: a target found, the guns put on it from the map, ranging with one gun, then the battery.</small><span>Guided · 4 steps</span></button>
       <button data-start="ammo"><b>The ammunition</b><small>The shells cut in half; the fuze and its timing; the howitzer's charges, increment by increment.</small><span>Guided · 4–5 steps</span></button>
+      <button data-start="supply"><b>A shell’s journey</b><small>From the lorries at the light railway’s yard, by rail to the dump, up the roads by night, to the battery’s store and the gun.</small><span>Guided · 6 steps</span></button>
       <button data-start="night"><b>At night: the SOS</b><small>Guns laid on their SOS lines in the dark, by lamps on the aiming posts; the infantry's rocket goes up, and the batteries answer.</small><span>Guided · 5 steps</span></button>
       <button data-start="heavy" data-siege hidden><b>The siege howitzer</b><small>A 6-inch howitzer of the Royal Garrison Artillery: its ten men, how it is laid, loaded and fired.</small><span>Tutorial · 9 steps</span></button>
       <button data-start="heavy60" data-heavy60 hidden><b>The 60-pounder</b><small>A heavy battery's gun: its ten men, how it is laid, loaded and fired, shrapnel and lyddite.</small><span>Tutorial · 9 steps</span></button>
@@ -225,6 +226,7 @@
           <button id="btn-tutorial" class="link">How it is laid</button>
           <button id="btn-mission" data-field class="link" title="Watch a battery commander find a target, range on it with one gun and fire for effect with the battery">A fire mission</button>
           <button id="btn-ammo" data-field class="link" title="The rounds cut in half, every part named; the fuze and its timing; on the howitzer, the charge and its increments">The ammunition</button>
+          <button id="btn-supply" class="link" title="One shell's journey from the light railway's yard to the gun: lorries, the light railway, the dump, the roads by night, the battery's track and store">A shell’s journey</button>
           <button id="btn-night" data-field class="link" title="How a battery stood ready in the dark on its SOS line, laid by lamps on its aiming posts, and answered the infantry's SOS rocket">The SOS at night</button>
         </div>
       </section>
@@ -355,7 +357,7 @@
       <p>Drag to orbit · right-drag to pan · scroll to zoom</p>
       <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk the camera · <kbd>Q</kbd><kbd>E</kbd> down, up · <kbd>Shift</kbd> faster</p>
       <p><kbd>V</kbd> next view (battery, brigade, target, barrage) · <kbd>O</kbd> next observation post</p>
-      <p><kbd>G</kbd> naked eye or field glasses · <kbd>C</kbd> free camera · <kbd>R</kbd> cinematic</p>
+      <p><kbd>G</kbd> naked eye or field glasses (beside the balloon's basket: the observer's field glasses, and back) · <kbd>C</kbd> free camera · <kbd>R</kbd> cinematic</p>
       <h4>In the scene</h4>
       <p>Click a gun to make it yours · <kbd>[</kbd> <kbd>]</kbd> the gun next to it</p>
       <p>Click a target's name to lay on it · click an observation post's name to look from it</p>
@@ -368,6 +370,7 @@
 
 <div id="caption" aria-live="polite"></div>
 <div id="shellhud" hidden></div>
+<div id="balloonhud" hidden></div>
 <div id="freehud" hidden></div>
 <div id="perfhud" hidden></div>
 <!-- the tutorial: a narration strip along the foot of the screen (main.js showStep, director) -->

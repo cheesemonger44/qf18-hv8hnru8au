@@ -25,7 +25,7 @@ changed, and what each part rests on.
 - **Trodden ground and footpaths** round each position, and **the wagons' track** running back from it.
   Ammunition came up from the wagon lines by night; tracks to a position were what most often gave it away
   in air photographs, and hiding them was a large part of camouflage discipline (Ives, 1920, and the AWM:
-  see "Blast marks and footpaths" below). The tracks' course is the demonstration's.
+  see "Blast marks and footpaths" below). The tracks' course is the demonstration's. (From 1 Dec 2026 the tracks are solid, and run back only to the lane behind the guns: docs/roads-and-supply-notes.md.)
 - **The battery's ammunition store** (src/batterystore.js), beside the track about 30 m behind the guns:
   - 18-pounder rounds came up in **cane shell baskets**, one round to a basket: a tapering tube, open at
     both ends, woven on a mould to fit the round tight; the round put in at the wide end; most with a leather
@@ -215,7 +215,11 @@ Wikipedia, "Caquot kite balloon" and "Kite balloon".
   faint in haze. They are drawn with about half the fog their distance would give, because haze lies thickest
   near the ground (ASSUMED amount).
 - **The Balloon view** puts the camera beside the basket of the British balloon behind the brigade, over the
-  observers' shoulders. A camera near the basket is carried along as it sways.
+  observers' shoulders, with a readout of the basket's height above the ground, the cable's lean and the
+  wind. A camera near the basket is carried along as it sways. `G` there looks through the observer's field
+  glasses at the hostile battery (and `G` again steps back out): the enemy's guns were what the balloons chiefly looked for
+  (WFA 2008). From 3,000 ft most of the line of sight is above the haze that lies near the ground, so the view
+  is drawn through about half the haze its distance would give along the ground (ASSUMED amount).
 
 ## Things lying about a position (src/litter.js)
 

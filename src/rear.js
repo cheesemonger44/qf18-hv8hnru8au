@@ -191,8 +191,7 @@ export function buildRear(scene) {
     for (const lx of [-0.8, 0.8]) for (const s of [-1, 1]) p(wheelGeo(0.25), IRON, lx, 0.27, s * 0.3, Math.PI / 2);
   }
 
-  // ---------------- the track up from the wagon lines ----------------
-  geos.push(profileStrip(smoothLine(Q.track, 8), [[-2.4, 0.03], [-1.6, 0.06], [1.6, 0.06], [2.4, 0.03]], TRACK, rand, 0.1));
+  // (the track up from the wagon lines, and the roads: src/roads.js)
 
   // ---------------- the wagon lines ----------------
   {

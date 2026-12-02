@@ -223,12 +223,22 @@ function basketMesh() {
   const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, D), m); floor.position.y = 0.025; g.add(floor);
   // a leather-bound rim, the parachute packs hung outside (one to a man), the telephone and a map board
   const leather = mat(0x3a2616, { roughness: 0.7 });
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 6, 4), leather); rim.rotation.set(Math.PI / 2, 0, Math.PI / 4); rim.scale.set(W / Math.SQRT2, D / Math.SQRT2, 1); rim.position.y = Hh; g.add(rim);
+  // the rim: a padded roll of leather along each top edge, and the rope toggles at the corners where the
+  // rigging is made fast
+  for (const [len, px, pz, ry] of [[W, 0, -D / 2, 0], [W, 0, D / 2, 0], [D, -W / 2, 0, Math.PI / 2], [D, W / 2, 0, Math.PI / 2]]) {
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, len + 0.07, 8).rotateZ(Math.PI / 2), leather);
+    roll.position.set(px, Hh + 0.01, pz); roll.rotation.y = ry; g.add(roll);
+  }
+  const rope = mat(0x8a7a5a);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const tg = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 10), rope);
+    tg.position.set(sx * W / 2, Hh + 0.06, sz * D / 2); tg.rotation.y = Math.atan2(sz, sx); g.add(tg);
+  }
   // (the packs on the basket's ends, each tied to its man's harness by the static line)
   const pack = mat(0x4e4a3c);
   for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.11, 0.55, 10), pack); p.position.set(s * (W / 2 + 0.16), Hh - 0.3, 0.05); g.add(p); }
   const tel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.14), mat(0x4a3420, { roughness: 0.8 })); tel.position.set(W * 0.38, Hh - 0.12, -D / 2 + 0.12); g.add(tel);
-  const board = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.02, 0.4), mat(0xb8b09a)); board.position.set(-W * 0.1, Hh + 0.02, -D / 2 + 0.05); board.rotation.x = -0.4; g.add(board);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.02, 0.4), mat(0xb8b09a)); board.position.set(W * 0.12, Hh + 0.02, -D / 2 + 0.05); board.rotation.x = -0.4; g.add(board);
   g.userData = { W, D, Hh };
   return g;
 }
@@ -393,6 +403,9 @@ export function buildBalloons(scene) {
     m.sp.x.x += d.x; m.sp.z.x += d.z;
     for (const f of Object.values(m.feet)) { if (f.at) f.at.add(d); f.from.add(d); f.to.add(d); }
     for (const h of Object.values(m.hand)) { if (h.cur) h.cur.add(d); h.prevT.add(d); }
+    // (and the body itself, so that what is read off his head this frame, before he is posed, is where his
+    // head now is: otherwise his hands chase where it was, and twitch as the basket swings)
+    m.mesh.position.add(d); m.mesh.updateMatrixWorld(true);
   };
   const front = new THREE.Vector3(), moved = new THREE.Vector3();
   const pose = (b, dt) => {
@@ -404,7 +417,8 @@ export function buildBalloons(scene) {
     front.set(0, 0, -4000).applyQuaternion(fq).add(b.basket.position); front.y = H(front.x, front.z);
     b.men.forEach((m, j) => {
       m.floor = floor;
-      m.root.set((j ? 1 : -1) * bu.W * 0.22, 0, -0.05).applyQuaternion(fq).add(b.basket.position).setY(floor);
+      // (side by side across the basket, in its own frame; each turned to face the enemy's ground)
+      b.basket.localToWorld(m.root.set((j ? 1 : -1) * bu.W * 0.22, 0, 0.02)).setY(floor);
       m.yaw = facing; m.lookSet = true; m.lean = 0.12; m.squintBase = 0.3;
       if (!m.cur.root) { m.cur.root = m.root.clone(); m.cur.yaw = facing; }
       if (j === 0) {
@@ -419,8 +433,7 @@ export function buildBalloons(scene) {
         m.hand.L.on = true; m.hand.L.grip = 0.6; m.b.head.localToWorld(m.hand.L.t.set(-0.1, 0.08, 0.0));
         m.hand.R.on = true; m.hand.R.grip = 0.7; m.hand.R.dir = m.hand.R.palm = null;
         const writing = (t % 13) < 5;
-        tmp.set(-0.12 + (writing ? Math.sin(t * 7) * 0.02 : 0), bu.Hh + 0.08, -bu.D / 2 + 0.1).applyQuaternion(fq);
-        m.hand.R.t.copy(b.basket.position).add(tmp);
+        b.basket.localToWorld(m.hand.R.t.set(bu.W * 0.12 + (writing ? Math.sin(t * 7) * 0.02 : 0), bu.Hh + 0.06, -bu.D / 2 + 0.1));
         m.look.copy(writing ? m.hand.R.t : front);
         m.task = writing ? 'writes down what is reported' : 'on the telephone to the ground';
       }
@@ -439,6 +452,18 @@ export function buildBalloons(scene) {
       return [p.clone().addScaledVector(toFront, -4.2).addScaledVector(side, 1.6).setY(p.y + 2.6), p.clone().addScaledVector(toFront, 1.2).setY(p.y + 1.1)];
     },
     // controls: the orbit camera's (a camera beside a basket is carried along with it)
+    // the eye of the observer at the field glasses, in the balloon behind the brigade (into out)
+    eye(out) {
+      const b = list.find((x) => x.men.length);
+      if (!b) return out.copy(list[0].basket.position);
+      return b.men[0].b.head.getWorldPosition(out).add(tmp.set(0, 0.07, 0));
+    },
+    // for the readout: that balloon's basket's height above the ground under it, how far p is from the
+    // basket, the cable's lean (degrees) and the wind at its height (mph)
+    status(p) {
+      const b = list.find((x) => x.men.length) || list[0], bp = b.basket.position;
+      return { alt: bp.y - H(bp.x, bp.z), near: p.distanceTo(bp), lean: (b.lean || 0) * 180 / Math.PI, mph: V / 0.447 };
+    },
     // how near the camera at p is to any balloon, its basket or its rigging (metres; for the camera's near
     // plane, which must come in close when they do)
     clearance(p) {

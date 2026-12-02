@@ -16,6 +16,7 @@ import { ballisticsFor, fuzeText } from './ballistics.js';
 import { brigadeLayout, buildBrigade, BATTERIES, BATTERY_IDS } from './brigade.js';
 import { buildTargets, TARGETS } from './targets.js';
 import { buildRear } from './rear.js';
+import { buildRoads } from './roads.js';
 import { buildHeavies, heavySites } from './heavies.js';
 import { buildHeavyCrews } from './heavy/crew6.js';
 import { heavySteps6 } from './heavy/tutorial6.js';
@@ -38,6 +39,7 @@ import { buildCrews, ROLE_NAMES, ROLE_NAMES_HOW, ROLE_IDS, CP_NAMES } from './cr
 import { fireMissionSteps } from './firemission.js';
 import { buildAmmoDisplay, ammunitionSteps, buildBurstDemo } from './ammunition.js';
 import { nightSteps } from './night.js';
+import { buildSupplyRoute, supplySteps } from './supply.js';
 import { zBritish, zGerman, zSupport, nearTrench, worksMask } from './front.js';
 import { AIR, setAir, weatherAir } from './air.js';
 import { buildFirePlan, COLOURS as FP_COLOURS } from './fireplan.js';
@@ -249,6 +251,8 @@ async function main() {
   });
   buildTargets(scene);
   const rear = buildRear(scene);
+  const roads = buildRoads(scene);   // the roads behind the line, and the old one across it (src/roads.js)
+  const supplyRoute = buildSupplyRoute(scene);   // the way a shell comes up to the guns, for the supply tour (src/supply.js)
   const heavies = buildHeavies(scene, m, TARGETS);   // the corps heavy artillery behind the brigade (src/heavies.js)
   buildHeavyStores(scene, heavies, m);   // and their ammunition, by their wagons' tracks (src/batterystore.js)
   const village = buildVillage(scene);
@@ -257,6 +261,7 @@ async function main() {
   buildOPs(scene);
   const craters = buildCraters(scene, env.ground);
   emp.seedCraters(craters);   // the enemy's counter-battery fire, from before you arrived
+  for (const c of roads.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (round the shelled crossroads)
   // The old craters of the shelled ground, months of it: thickest in no man's land, many over both
   // sides' trench lines, of every size from the field guns' to the heavies' (with water standing in
   // some). Kept off the trench lines themselves and the brigade's targets, so both still show.
@@ -1429,18 +1434,20 @@ async function main() {
     // from one of the observation posts (state.op)
     // (field glasses look far off: the near plane well out, for the precision there; see fitNear)
     EYES.op = { fov: state.glass.fov, near: 2, note: '', glasses: true };
+    // from the basket of the kite balloon behind the brigade, at the observer's field glasses
+    EYES.balloonglass = { fov: state.glass.fov, near: 2, note: '', glasses: true };
     // the dial sight turned onto the gun's aiming posts (the tutorial): its direction is fixed when it is
     // turned on them (aimPosts), so that if the gun is shoved aside, the posts move in the picture
     // (the near plane a metre out: the dial sight's head stood above the shield, which in this model would
     // otherwise cut across a view turned this far round)
     EYES.posts = { eye: () => gun.sightEye, aim: sightOnPosts, fov: 10, near: 1.0, note: 'No. 7 Dial Sight, turned onto the aiming posts', kind: 'sight' };
   };
-  const glassMode = () => state.camMode === 'downrange' || state.camMode === 'op';
+  const glassMode = () => state.camMode === 'downrange' || state.camMode === 'op' || state.camMode === 'balloonglass';
   // An observer looks with the naked eye (a wide view, as a man sees the ground) or through field glasses
   // (×6: a narrow view, the target brought six times nearer).
   const NAKED_FOV = 50;
   const glassFov = () => (state.glass.naked ? NAKED_FOV : state.glass.fov);
-  const syncEyeButton = () => { $('btn-eye').innerHTML = (state.glass.naked ? 'Field glasses' : 'Naked eye') + ' <kbd>G</kbd>'; };
+  const syncEyeButton = () => { $('btn-eye').innerHTML = (state.camMode === 'balloonglass' ? 'Back to the basket' : state.glass.naked ? 'Field glasses' : 'Naked eye') + ' <kbd>G</kbd>'; };
   const setNaked = (naked) => {
     state.glass.naked = naked;
     syncEyeButton();
@@ -1801,7 +1808,16 @@ async function main() {
   $('btn-speech').addEventListener('click', () => setSpeech(!state.speech));
   setSpeech(state.speech);
   setCrews(state.crews, true);
-  $('btn-eye').addEventListener('click', () => setNaked(!state.glass.naked));
+  $('btn-eye').addEventListener('click', () => (state.camMode === 'balloonglass' ? toBasket() : setNaked(!state.glass.naked)));
+  // The kite balloon: beside its basket (the Balloon view), G (or the readout's button) puts you at the
+  // observer's field glasses, and G again steps back out beside the basket, wherever it has got to.
+  function toBasket() {
+    setCamMode('orbit');
+    const [p, t] = balloons.view();
+    camera.position.copy(p); controls.target.copy(t); controls.update();
+  }
+  const nearBasket = () => state.camMode === 'orbit' && balloons.status(camera.position).near < 60;
+  $('balloonhud').addEventListener('click', (e) => { if (e.target.closest('button')) { state.glass.naked = false; lookThrough('balloonglass'); } });
   const setMapLabels = (on) => {
     state.mapLabels = on;
     $('btn-maplabels').classList.toggle('on', on);
@@ -2568,6 +2584,14 @@ async function main() {
         applyTo(b, { yds, aos: THREE.MathUtils.clamp(sightAngle(b, false, H(x, z) - c.y, r, yds, ci, 'shrapnel'), -10, 10) });
         syncPanel();
       },
+      // fly to [pos, target] given as world [x, height above the ground, z]
+      async camWorld(pos, tgt, secs = 2.4, fov = 42) {
+        live();
+        if (EYES[state.camMode]) setCamMode('orbit');
+        setFocus(false);
+        const [a, b] = [pos, tgt].map(([x, h, z]) => new THREE.Vector3(x, H(x, z) + h, z));
+        flyTo(a, b, secs, fov); await wait(secs);
+      },
       // fly to [pos, target] given across and along your gun's frame, their heights above the ground there
       async camGround(pos, tgt, secs = 2.2, fov = 42) {
         live();
@@ -2987,6 +3011,7 @@ async function main() {
     if (kind === 'mission') { startMission(); STEPS = fireMissionSteps({ BATTERIES, how: P.type === 'how45' }); }
     else if (kind === 'ammo') STEPS = ammunitionSteps(P.type);
     else if (kind === 'night') STEPS = nightSteps();
+    else if (kind === 'supply') STEPS = supplySteps(supplyRoute, roads);
     else STEPS = HV ? (HV.type === 'gun60' ? heavySteps60 : heavySteps6)({ fireWithCam: fireWithCamHeavy }) : LAY_STEPS;
     tut.open = true;
     document.body.classList.add('touring');
@@ -2999,6 +3024,7 @@ async function main() {
     if (mission.on) { mission.on = false; mission.look = null; obsWait.length = 0; audio.hush(); }
     // (the night tour: its flares off again, and the clock back where it was)
     nightDemo.flares = false; nightDemo.armed = false;
+    supplyRoute.show(0);
     if (nightDemo.tod !== null) { state.tod = nightDemo.tod; nightDemo.tod = null; applySky(); syncSky(); }
     tutReset();
     document.body.classList.remove('touring');
@@ -3035,8 +3061,8 @@ async function main() {
     const k = b.dataset.start;
     if (k === 'heavy') { selectAny('S1', { fly: false }); openTutorial('lay'); }
     else if (k === 'heavy60') { selectAny('H1', { fly: false }); openTutorial('lay'); }
-    else if ((k === 'mission' || k === 'ammo' || k === 'night') && HV) { selectPiece(P.id, { fly: false }); openTutorial(k); }
-    else if (k === 'lay' || k === 'mission' || k === 'ammo' || k === 'night') openTutorial(k);
+    else if ((k === 'mission' || k === 'ammo' || k === 'night' || k === 'supply') && HV) { selectPiece(P.id, { fly: false }); openTutorial(k); }
+    else if (k === 'lay' || k === 'mission' || k === 'ammo' || k === 'night' || k === 'supply') openTutorial(k);
     else if (k === 'barrage') {
       showPanel('plan');
       flyTo(...VIEWS.barrage(), 2.4);
@@ -3049,6 +3075,7 @@ async function main() {
   $('btn-mission').addEventListener('click', () => openTutorial('mission'));
   $('btn-ammo').addEventListener('click', () => openTutorial('ammo'));
   $('btn-night').addEventListener('click', () => openTutorial('night'));
+  $('btn-supply').addEventListener('click', () => openTutorial('supply'));
   $('tut-close').addEventListener('click', closeTutorial);
   $('tut-back').addEventListener('click', () => tut.i > 0 && showStep(tut.i - 1));
   $('tut-next').addEventListener('click', () => {
@@ -3123,6 +3150,8 @@ async function main() {
     else if (k === 'c') toggleFree();
     else if (k === 'r') $('btn-cinema').click();
     else if (k === 'x') $('btn-slow').click();
+    else if (k === 'g' && state.camMode === 'balloonglass') toBasket();
+    else if (k === 'g' && nearBasket()) { state.glass.naked = false; lookThrough('balloonglass'); }
     else if (k === 'g' && glassMode()) setNaked(!state.glass.naked);
     else if (k === 'l') setMapLabels(!state.mapLabels);
     else if (k === 'j') { setPeople(!state.people); caption(state.people ? 'Who\u2019s who: on' : 'Who\u2019s who: off', 1.5); }
@@ -3312,6 +3341,15 @@ async function main() {
     warElsewhere(dt);
     fx.update(dt, camera, WIND, rdt);
     balloons.update(dt, camera, state.camMode === 'orbit' ? controls : null, wind, camTween);
+    // beside the balloon's basket: its height, the cable's lean and the wind up there
+    {
+      const st = balloons.status(camera.position), show = state.camMode === 'orbit' && st.near < 60;
+      if ($('balloonhud').hidden === show) $('balloonhud').hidden = !show;
+      if (show) {
+        const html = `<b>Kite balloon</b><span>${fmtHeight(Math.round(st.alt / 3) * 3)} up</span><i>cable ${st.lean.toFixed(0)}° from the upright · wind ${fmtWind(st.mph)}</i><button>Field glasses <kbd>G</kbd></button>`;
+        if (html !== state.balloonHud) { $('balloonhud').innerHTML = html; state.balloonHud = html; }
+      }
+    }
     // (the dust over the targets thickens and settles between rounds: the post's log shows it as it goes)
     if (MAP.dry && state.camMode === 'op' && (dustLogT -= rdt) <= 0) { dustLogT = 2; renderOpLog(); }
     const menMoved = infantry.update(dt);
@@ -3401,6 +3439,19 @@ async function main() {
       // what you are looking at, in the eyepiece caption
       const t = TARGETS.find((x) => x.id === orders[P.battery].target);
       const note = `${eyeWord()[0].toUpperCase() + eyeWord().slice(1)} ${OP ? 'from the observation post on the crest' : 'from a ladder behind your gun'} · ${t ? t.name : 'where your rounds will fall'}, ${fmtYds(Math.hypot(aimV.x - P.x, aimV.z - P.z) * 1.0936)} from the guns · drag to look round${state.glass.naked ? '' : ', scroll to zoom'}`;
+      if (note !== state.glassNote) { $('sight-name').textContent = note; state.glassNote = note; }
+    } else if (state.camMode === 'balloonglass') {
+      // field glasses from the kite balloon's basket: on the hostile battery (finding the enemy's guns was
+      // the balloons' chief work), with the observer's own look round
+      balloons.eye(camera.position);
+      const t = TARGETS.find((x) => x.id === 'battery') || TARGETS[0];
+      aimV.set(t.x, H(t.x, t.z) + 1.2, t.z);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(aimV);
+      camera.rotateOnWorldAxis(Y, -state.glass.yaw);
+      camera.rotateX(-state.glass.pitch);
+      const st = balloons.status(camera.position);
+      const note = `${eyeWord()[0].toUpperCase() + eyeWord().slice(1)} from the kite balloon, ${fmtHeight(Math.round(st.alt / 3) * 3)} up · ${t.name}, ${fmtYds(Math.hypot(aimV.x - camera.position.x, aimV.z - camera.position.z) * 1.0936)} off · drag to look round, scroll to zoom · G back to the basket`;
       if (note !== state.glassNote) { $('sight-name').textContent = note; state.glassNote = note; }
     } else if (EYES[state.camMode]) {
       const e = EYES[state.camMode];
@@ -3545,7 +3596,13 @@ async function main() {
       }
     }
     renderer.info.reset();
+    // (from the balloon's basket, 3,000 ft up, most of the line of sight runs above the haze that lies close
+    // to the ground: the haze it looks through is about half what the same distance along the ground has;
+    // ASSUMED, as for the balloons themselves, src/balloons.js)
+    const fogKeep = scene.fog.density;
+    if (state.camMode === 'balloonglass') scene.fog.density = fogKeep * 0.5;
     composer.render();
+    scene.fog.density = fogKeep;
     labels.render(camera);
     const cpu = performance.now() - t0;
     perf.cpu += cpu; perf.n++;
@@ -3569,7 +3626,7 @@ async function main() {
     get P() { return P; }, get gun() { return gun; }, get spec() { return spec; },
     specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, heavyCrew, tut, gate, cond, wind, renderer, composer, bloom, env, audio, perf,
     brigade, layout, orders, applyOrders, applyTo, fireOrder, selectPiece, VIEWS, TARGETS, H, MAP, get fplan() { return fplan; }, village,
-    barrage, OPS, applySky, crew, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
+    barrage, OPS, applySky, crew, roads, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
     setRange, setAOS, setDefl, setCharge, trajectory, table, rangeMax, setArc, arc, setCamMode, flyTo,
     tutStep: (i, kind = 'lay') => { if (!tut.open) openTutorial(kind); showStep(i); },
     tut, gate,

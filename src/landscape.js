@@ -6,6 +6,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { mulberry } from './environment.js';
 import { inWorks, SHELLED_GLSL, HOSTILE, CAMP, RAILHEAD, ruinAt, nearTrench, zBritish, zGerman } from './front.js';
 import { MAP } from './maps.js';
+import { nearRoad } from './roadplan.js';
 import { H as GH, groundNormal } from './ground.js';
 import { swayInWind } from './wind.js';
 
@@ -403,20 +404,11 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
   // (uSites: x, z and the radius of each position; the paths are the contour lines of a slow noise, which
   // wander as paths do.)
   vec3 wornGround(vec2 p, vec3 c) {
-    float worn = 0.0, track = 0.0;
+    float worn = 0.0, track = 0.0;   // (track: none now)
     for (int k = 0; k < 10; k++) {
       vec3 s = uSites[k]; if (s.z <= 0.0) continue;
       worn = max(worn, 1.0 - smoothstep(s.z * 0.45, s.z * 1.25, distance(p, s.xy)));
-      // The wagons' track back from the position (ammunition came up from the wagon lines by night): two
-      // wheel ruts, wandering a little. In the air photographs of the time, tracks like these were what
-      // most often gave a battery away.
-      float along = p.y - s.y;
-      if (along > -10.0 && along < 520.0) {
-        float cx = s.x + 9.0 * sin(along / 55.0 + s.x * 0.01) + along * 0.08 * sin(s.x * 0.37);
-        float dx = abs(p.x - cx);
-        float ruts = (1.0 - smoothstep(0.3, 0.6, abs(dx - 0.85))) + 0.7 * (1.0 - smoothstep(1.6, 2.8, dx));
-        track = max(track, clamp(ruts, 0.0, 1.0) * smoothstep(-10.0, 15.0, along) * (1.0 - smoothstep(300.0, 520.0, along)));
-      }
+      // (the wagons' track back from the position is a solid one now: src/roads.js)
     }
     if (worn <= 0.0 && track <= 0.0) return c;
     float cd = distance(cameraPosition.xz, p), nearK = 1.0 - smoothstep(25.0, 200.0, cd);
@@ -430,8 +422,6 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
     c = mix(c, trodden, worn * 0.6);
     c = mix(c, bare, clamp(patchy * 0.45 + path * 0.9, 0.0, 1.0) * worn);
     gBump -= path * worn * 0.025 * nearK;
-    c = mix(c, bare * 0.8, track * 0.85);
-    gBump -= track * 0.03 * nearK;
     return c;
   }
 `;
@@ -492,7 +482,7 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   const nearOrigin = (x, z) => Math.hypot(x, z - 0) < 170;
   const nearVillage = (x, z) => Math.hypot(x - VILLAGE.x, (z - VILLAGE.y) * 1.3) < 330;
   const nearFarm = (x, z) => Math.hypot(x - FARM.x, z - FARM.y) < 70;
-  const onRoad = (x, z) => Math.abs(z - roadZ(x)) < 7 || (Math.abs(x - trackX(z)) < 5 && z < roadZ(x) && z > VILLAGE.y);
+  const onRoad = (x, z) => Math.abs(z - roadZ(x)) < 7 || (Math.abs(x - trackX(z)) < 5 && z < roadZ(x) && z > VILLAGE.y) || nearRoad(x, z) < 1.5;
   const nearSite = (x, z) => sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r);
   const blocked = (x, z) => nearOrigin(x, z) || nearSite(x, z) || nearVillage(x, z) || nearFarm(x, z) || onRoad(x, z) || inWorks(x, z);
   // a clear view from the guns to the village: no trees in a narrow wedge along that bearing

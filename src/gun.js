@@ -486,10 +486,12 @@ export function buildGun(m, tex) {
   elev.add(firingLever);
 
   // cradle: a bronze casting round the rear of the barrel, carrying the trunnions. The gun recoils in
-  // guides in its lower part; the spring case is fixed into its upper part.
+  // guides in its lower part; the spring case is fixed into its upper part. It ends ahead of the breech
+  // ring, which stands clear behind it in battery, round, with its lug up to the buffer (the breech
+  // mechanism drawing's end view; AWM H15448, an 18-pounder in action seen from the left rear).
   const cradleMat = m.paint.clone();
   cradleMat.side = THREE.DoubleSide;
-  const CR_Z0 = -0.42, CR_Z1 = 0.58;
+  const CR_Z0 = -0.42, CR_Z1 = 0.37;
   {
     const cs = new THREE.Shape();
     const w = 0.125, y0 = -0.125, y1 = SC_Y - 0.03, r = 0.04;
@@ -540,8 +542,12 @@ export function buildGun(m, tex) {
   const piston = mesh(cylZ(0.03, 0.03, 24), m.steel, internals, [0, SC_Y, PISTON_Z]);
   internals.visible = false; // only shown when the spring case is cut away
 
-  // elevating screw's upper pivot on the cradle
+  // elevating screw's upper pivot, on a bracket running back from the cradle's lower left corner (clear
+  // of the breech ring as it recoils over it)
   mesh(new THREE.BoxGeometry(0.05, 0.05, 0.06), m.paintB, elev, [SCREW_TOP.x, SCREW_TOP.y + 0.03, SCREW_TOP.z]);
+  mesh(new THREE.BoxGeometry(0.04, 0.035, SCREW_TOP.z - CR_Z1 + 0.04), m.paintB, elev, [SCREW_TOP.x, SCREW_TOP.y + 0.035, (SCREW_TOP.z + CR_Z1) / 2 - 0.01]);
+  // and the firing lever's arm, back from the cradle's left side to its pivot
+  mesh(new THREE.BoxGeometry(0.026, 0.03, 0.62 - CR_Z1), m.paintB, elev, [-0.155, -0.10, (0.62 + CR_Z1) / 2]);
 
   // ================= Recoiling parts =================
   const recoil = new THREE.Group();
@@ -638,6 +644,14 @@ export function buildGun(m, tex) {
   mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 16, 1, true).rotateX(Math.PI / 2), pinMat, spin, [0, 0, 0.037]);  // striker housing
   mesh(new THREE.CircleGeometry(0.016, 16), pinMat, spin, [0, 0, 0.052]);
   mesh(new THREE.BoxGeometry(0.02, 0.05, 0.02), m.steel, spin, [0, -0.03, 0.035]);
+  // the safety catch beside the striker, right of the centre, turned between SAFE and FIRE, the words
+  // engraved on the face round it (breech drawing, K)
+  {
+    const safeTex = tex.stencil([{ text: 'SAFE    FIRE', size: 34 }], 256, 64, null);
+    mesh(new THREE.PlaneGeometry(0.06, 0.015), C(new THREE.MeshStandardMaterial({ map: safeTex, transparent: true, metalness: 0.5, roughness: 0.5 })), spin, [0.022, 0.03, 0.0235]);
+    mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 16).rotateX(Math.PI / 2), m.steel, spin, [0.03, 0.012, 0.028]);
+    mesh(new THREE.BoxGeometry(0.006, 0.022, 0.006), m.steel, spin, [0.03, 0.022, 0.034], [0, 0, -0.5]);
+  }
   // firing mechanism: striker with its collar, mainspring behind the collar, firing pin forward of it.
   // Cocked when the breech opens; on firing the spring drives the pin through the face onto the primer.
   const striker = new THREE.Group();
@@ -663,12 +677,13 @@ export function buildGun(m, tex) {
   lever.position.set(-0.07, -0.072, 0.046);
   carrier.add(lever);
   mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.045, 16), m.steel, lever);
-  mesh(new THREE.BoxGeometry(0.30, 0.026, 0.022), m.steel, lever, [-0.15, 0, 0]);
-  mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), m.steel, lever, [-0.285, 0, 0.004]);
-  const knob = mesh(new THREE.SphereGeometry(0.026, 20, 14), m.steel, lever, [-0.315, 0, 0.01]);
+  // (its handle ends about 0.18 m left of the bore, a little beyond the ring, as the end view shows it)
+  mesh(new THREE.BoxGeometry(0.22, 0.026, 0.022), m.steel, lever, [-0.11, 0, 0]);
+  mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), m.steel, lever, [-0.21, 0, 0.004]);
+  const knob = mesh(new THREE.SphereGeometry(0.026, 20, 14), m.steel, lever, [-0.24, 0, 0.01]);
   knob.scale.set(1, 1, 0.6);
   // the catch on the lever
-  mesh(new THREE.BoxGeometry(0.06, 0.01, 0.012), m.brassDark, lever, [-0.22, 0.018, 0]);
+  mesh(new THREE.BoxGeometry(0.06, 0.01, 0.012), m.brassDark, lever, [-0.16, 0.018, 0]);
 
   // ---- chambered round (attached when loaded) ----
   const chamber = new THREE.Object3D();
@@ -693,7 +708,7 @@ export function buildGun(m, tex) {
     barrel: anchor(gunG, 0, BY - 0.1, -1.6),
     breech: anchor(gunG, 0.1, BY + 0.12, 0.45),
     springCase: anchor(elev, 0, SC_Y + 0.11, SC_Z0 + 0.3),
-    lever: anchor(lever, -0.3, 0.04, 0),
+    lever: anchor(lever, -0.23, 0.04, 0),
     cradle: anchor(elev, 0.0, -0.16, CR_Z0 + 0.2),
     shield: anchor(shield, 0.45, 0.9, 0.05),
     sight: anchor(sight, 0, 0.13, 0),

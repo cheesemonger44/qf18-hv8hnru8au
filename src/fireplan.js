@@ -17,6 +17,7 @@
 import { H } from './ground.js';
 import { zBritish, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, worksMask, ruinAt } from './front.js';
 import { VILLAGE, roadZ, trackX, FIELD } from './landscape.js';
+import { roadPlan } from './roadplan.js';
 import { MAP } from './maps.js';
 import { OPS } from './ops.js';
 
@@ -420,7 +421,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
         }
       }
     }
-    // roads, the track to the village and the village street; behind our lines the light railway and the wagons' track
+    // roads, the track to the village and the village street; behind our lines the light railway, our roads and tracks
     road(sample(roadZ, B0.x0, B0.x1, 40));
     road(sample(trackX, B0.z0, B0.z1, 40, false));
     road([[VILLAGE.x - 260, VILLAGE.y], [VILLAGE.x + 260, VILLAGE.y]]);
@@ -432,8 +433,11 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
         const [ax, az] = pts[k - 1], [bx, bz] = pts[k], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
         for (let d = 0; d < L; d += Math.max(30, 6 / view.s)) { const x = ax + (bx - ax) * d / L, z = az + (bz - az) * d / L; ctx.beginPath(); ctx.moveTo(sx(x) - nx * 3.5, sz(z) - nz * 3.5); ctx.lineTo(sx(x) + nx * 3.5, sz(z) + nz * 3.5); ctx.stroke(); }
       }
+      // our roads (src/roadplan.js): the main road, the lanes and the made roads as roads; the tracks dashed
+      for (const r of roadPlan()) if (['main', 'lane', 'made'].includes(r.kind)) road(r.pts);
       ctx.setLineDash([5, 4]); ctx.strokeStyle = '#6b5236'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); MAP.rear.track.forEach(([x, z], i) => (i ? ctx.lineTo(sx(x), sz(z)) : ctx.moveTo(sx(x), sz(z)))); ctx.stroke(); ctx.setLineDash([]);
+      for (const r of roadPlan()) if (r.kind === 'track') { ctx.beginPath(); r.pts.forEach(([x, z], i) => (i ? ctx.lineTo(sx(x), sz(z)) : ctx.moveTo(sx(x), sz(z)))); ctx.stroke(); }
+      ctx.setLineDash([]);
     }
     // the trenches: theirs red, ours blue; the communication trenches; the wire
     const RED = '#b3261e', BLUE = '#2456a6';
