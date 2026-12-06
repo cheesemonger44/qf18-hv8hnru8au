@@ -29,14 +29,24 @@ const hash = (a, b = 0, c = 0) => { let h = (a * 374761393 + b * 668265263 + c *
 export function buildWire(scene, specs) {
   const group = new THREE.Group(); group.name = 'wire';
   scene.add(group);
-  const RUST = new THREE.Color(0.075, 0.045, 0.03), FRESH = new THREE.Color(0.2, 0.2, 0.19);
+  // The wire's finish (Masefield, The Old Front Line, 1917): "The wire used in front of our lines was generally
+  // galvanized, and remained grey after months of exposure. The enemy wire, not being galvanized, rusted to a
+  // black colour, and shows up black at a great distance." So ours a dull zinc grey, theirs black with rust;
+  // new wire of either brighter. (Dark values: the sky lights the wire strongly.) Each strand a shade apart.
+  const FINISH = {
+    british: { old: new THREE.Color(0.11, 0.112, 0.11), fresh: new THREE.Color(0.2, 0.205, 0.2) },
+    german: { old: new THREE.Color(0.02, 0.018, 0.016), fresh: new THREE.Color(0.06, 0.06, 0.058) },
+    thin: { old: new THREE.Color(0.05, 0.04, 0.032), fresh: new THREE.Color(0.1, 0.1, 0.095) },
+  };
+  const strandCol = (B, s) => { const f = FINISH[B.style] || FINISH.british, c = (s.fresh ? f.fresh : f.old).clone(), k = 0.8 + 0.4 * ((s.pts.length * 7 + Math.floor(s.pts[0].x * 13)) % 10) / 10; return c.multiplyScalar(k); };
   const WOOD = new THREE.Color(0.04, 0.03, 0.02), IRON = new THREE.Color(0.016, 0.011, 0.008);   // (dark: the sky lights their sides strongly)
   const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8 });
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
   const wireMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.5 });
   // the haze, for far off
-  const hazeMat = new THREE.MeshStandardMaterial({ map: wireTexture(), color: 0xffffff, roughness: 0.7, metalness: 0.4, side: THREE.DoubleSide,
+  const hazeOf = (color) => new THREE.MeshStandardMaterial({ map: wireTexture(), color, roughness: 0.7, metalness: 0.4, side: THREE.DoubleSide,
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  const HAZE = { british: hazeOf(0xd8d8d4), german: hazeOf(0x2a2826), thin: hazeOf(0x8a8278) };
 
   // The belts in chunks of 300 m, each with its haze (one draw call), and in tiles of 30 m within a chunk:
   // a chunk near the camera has all its tiles built and its haze hidden.
@@ -48,9 +58,9 @@ export function buildWire(scene, specs) {
       const ch = { c: new THREE.Vector3(mx, H(mx, b.zf(mx) + b.off), b.zf(mx) + b.off), half: (cx1 - cx0) / 2, tiles: [] };
       // the haze: a low tent over the belt and a fence of it down the middle
       const pts = []; for (let xx = cx0; xx <= cx1 + 0.01; xx += 6) pts.push([Math.min(xx, cx1), b.zf(Math.min(xx, cx1)) + b.off]);
-      const d = b.depth / 2, h = b.height;
+      const d = b.depth / 2, h = b.height || 0.9;
       const geos = [[[-d, 0.05], [-d * 0.35, h * 0.85], [0, h]], [[0, h], [d * 0.35, h * 0.85], [d, 0.05]], [[0, 0.02], [0, h * 0.95]]].map((prof) => strip(pts, prof, { uLen: 4 }));
-      ch.haze = new THREE.Mesh(mergeGeometries(geos, false), hazeMat);
+      ch.haze = new THREE.Mesh(mergeGeometries(geos, false), HAZE[b.style] || HAZE.british);
       ch.haze.matrixAutoUpdate = false; ch.haze.receiveShadow = true;
       group.add(ch.haze);
       for (let x = cx0; x < cx1; x += TILE) {
@@ -219,7 +229,7 @@ export function buildWire(scene, specs) {
     // (NIOTW fig. 26, "trip, fence and loose wire")
     for (let k = 0; k < (B.style === 'german' ? 6 : B.style === 'british' ? 2 : 0); k++) {
       const x = t.x0 + R() * (t.x1 - t.x0), z = b.zf(x) + b.off + (R() - 0.5) * b.depth * (b.side || 1);
-      strands.push({ pts: coil(x, z, 1.8 + R() * 2, 0.35 + R() * 0.3, b.height * (0.6 + R() * 0.4), R), fresh: false });
+      strands.push({ pts: coil(x, z, 1.8 + R() * 2, 0.35 + R() * 0.3, (b.height || 0.9) * (0.6 + R() * 0.4), R), fresh: false });
     }
     // the patched stretches: a knife-rest dropped into the worst gap, a concertina run out along the front,
     // and a few gooseberries thrown out (NIOTW figs. 35, 36, 38)
@@ -320,7 +330,7 @@ export function buildWire(scene, specs) {
     // the strands as lines
     const pos = [], col = [];
     for (const s of strands) {
-      const c = s.fresh ? FRESH : RUST;
+      const c = strandCol(ch.tiles[0].B, s);
       for (let k = 0; k + 1 < s.pts.length; k++) { const a = s.pts[k], b2 = s.pts[k + 1]; pos.push(a.x, a.y, a.z, b2.x, b2.y, b2.z); col.push(c.r, c.g, c.b, c.r, c.g, c.b); }
     }
     const lg = new THREE.BufferGeometry();
@@ -342,8 +352,10 @@ export function buildWire(scene, specs) {
     const pos = [], col = [], r = 0.005;
     const tmp = new THREE.Vector3(), nA = new THREE.Vector3(), nB = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const pushTri = (a, b2, c, cc) => { pos.push(a.x, a.y, a.z, b2.x, b2.y, b2.z, c.x, c.y, c.z); for (let k = 0; k < 3; k++) col.push(cc.r, cc.g, cc.b); };
+    // (their wire "some sixteen barbs to the foot", Masefield: drawn every 2½ in., ours every 5 in.)
+    const barbStep = t.B.style === 'german' ? 0.065 : 0.12;
     for (const s of strands) {
-      const c = s.fresh ? FRESH : RUST;
+      const c = strandCol(t.B, s);
       let barbAt = 0.06, along = 0;
       for (let k = 0; k + 1 < s.pts.length; k++) {
         const a = s.pts[k], b2 = s.pts[k + 1], d = tmp.subVectors(b2, a), L = d.length();
@@ -361,7 +373,7 @@ export function buildWire(scene, specs) {
           const tw = d.clone().multiplyScalar(0.004);
           pushTri(p.clone().add(q1), p.clone().sub(q1), p.clone().add(tw), c);
           pushTri(p.clone().add(q2), p.clone().sub(q2), p.clone().sub(tw), c);
-          barbAt += 0.12 + ((k * 7 + barbAt * 31) % 1) * 0.02;
+          barbAt += barbStep + ((k * 7 + barbAt * 31) % 1) * 0.02;
         }
         along += L;
       }

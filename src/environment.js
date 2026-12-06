@@ -61,7 +61,9 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
       .replace('void main() {', 'uniform float uSkyK; uniform vec3 uSkyAdd; uniform float uSkyGrey;\nvoid main() {')
       .replace('gl_FragColor = vec4( retColor, 1.0 );', `float skyL = dot(retColor, vec3(0.299, 0.587, 0.114));
 			retColor = mix(retColor, vec3(skyL * 0.92, skyL * 0.95, skyL), uSkyGrey);
-			gl_FragColor = vec4( retColor * uSkyK + uSkyAdd, 1.0 );`);
+			// (the tone mapping bleaches a bright sky nearly white: deepened here, so that a clear day is blue)
+			retColor = max(mix(vec3(skyL), retColor, 2.0 - uSkyGrey * 1.2), 0.0);
+			gl_FragColor = vec4( retColor * uSkyK * 0.72 + uSkyAdd, 1.0 );`);
     s.material.needsUpdate = true;
     return s;
   };
@@ -189,12 +191,13 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     shader.uniforms.fieldMap = { value: fields.tex };
     shader.uniforms.uGrassC = uGrassC;
     shader.uniforms.uWet = uWet; shader.uniforms.uSnow = uSnow;
+    Object.assign(shader.uniforms, windUniforms);   // (the gusts running over the standing corn: src/landscape.js)
     shader.uniforms.uSites = { value: Array.from({ length: 10 }, (_, i) => { const st = sites[i]; return st ? new THREE.Vector3(st.x, st.z, st.r || 80) : new THREE.Vector3(0, 0, 0); }) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;\nvWNrm = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;\nuniform sampler2D macroMap;\nuniform sampler2D fieldMap;\nuniform vec2 uGrassC;\nuniform float uWet;\nuniform float uSnow;\nuniform vec3 uSites[10];\n' + FIELD_GLSL + `
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;\nuniform sampler2D macroMap;\nuniform sampler2D fieldMap;\nuniform vec2 uGrassC;\nuniform float uWet;\nuniform float uSnow;\nuniform vec3 uSites[10];\nuniform vec2 uWindDir;\nuniform float uWindStr;\nuniform float uGustPhase;\n' + FIELD_GLSL + `
         vec4 noTile(sampler2D samp, vec2 x) {
           float l = vnoiseG(x * 0.37) * 7.0, f = fract(l), ia = floor(l), ib = ia + 1.0;
           vec2 offa = sin(vec2(3.0, 7.0) * ia), offb = sin(vec2(3.0, 7.0) * ib);
@@ -347,8 +350,10 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     cu.uCover.value = W.cover;
     const lit = L.sunCol.clone().multiplyScalar((0.25 + 0.75 * L.up) * (1 - 0.45 * W.cover)).add(new THREE.Color(0.35, 0.37, 0.4).multiplyScalar(W.cover * 0.6));
     const cloudDay = 0.012 + 0.988 * Math.pow(L.day, 1.3);
-    cu.uLit.value.copy(lit).multiplyScalar(cloudDay);
-    cu.uShade.value.setRGB(0.66, 0.68, 0.72).multiplyScalar((1 - 0.35 * W.cover) * cloudDay * 0.9);
+    // (fair-weather cloud is brighter than the blue round it, white in the sun; an overcast is a grey lid)
+    const cloudK = 1.8 - 0.75 * W.cover;
+    cu.uLit.value.copy(lit).multiplyScalar(cloudDay * cloudK);
+    cu.uShade.value.setRGB(0.66, 0.68, 0.72).multiplyScalar((1 - 0.35 * W.cover) * cloudDay * 0.9 * cloudK);
     // smoke and dust are lit like everything else
     for (const m of env.particleMats) {
       m.uniforms.sunCol.value.copy(smokeSun).multiply(sun.color).multiplyScalar(sun.intensity / 3.8);

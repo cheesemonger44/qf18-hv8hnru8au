@@ -25,6 +25,11 @@ const BS = 560;                           // the blocks: one to a cell of this s
 const SEED = (MAP.seed * 2654435761) >>> 0;
 const WOODP = MAP.dry ? 0 : 0.075;        // the share of blocks that are woods
 const FRONTZ = (zBritish(0) + zGerman(0)) / 2;
+// The season in the fields (docs/country-notes.md). Midsummer, 1 July: the corn standing and ripening, the
+// harvest still to come (late July and August), the beet in rows. Early April: the winter corn up green in
+// its drills, last year's stubble grey, the plough on the chalk pale.
+const CORN = !!MAP.summer && !MAP.dry, SPRING = !MAP.summer && !MAP.dry, CHALK = MAP.id === 'downs';
+export const CORN_R = 64;   // (m) how far from the camera the corn stands up in three dimensions (src/corn.js)
 export const VILLAGE = new THREE.Vector2(MAP.village.x, MAP.village.z);
 export const FARM = new THREE.Vector2(MAP.farm.x, MAP.farm.z);
 export const roadZ = MAP.roadZ;
@@ -125,13 +130,26 @@ export function buildFields(sites = []) {
     const nf = 1 - THREE.MathUtils.smoothstep(Math.abs(cz - FRONTZ), 1200, 3500);
     const wood = MAP.dry ? r2 > 0.95 : hh(bi, bj, 6) < WOODP && !(Math.abs(cx) < 420 && cz < -200 && cz > -5400);
     let t = wood ? FIELD.WOOD : r2 < 0.1 + 0.55 * nf ? FIELD.FALLOW : r1 < 0.07 ? FIELD.PASTURE : r1 < 0.3 ? FIELD.MEADOW : r1 < 0.66 ? FIELD.STUBBLE : FIELD.PLOUGHED;
+    // the strip's own hashes (its crop and how ripe: see fieldColour), how far to its edge and the block's
+    let g = hh(bi * 131 + k2, bj, 12), g2 = hh(bi * 131 + k2, bj, 16), g3 = hh(bi * 131 + k2, bj, 17);
+    const across = v - vlo;
+    let edge = Math.min(across, vw - across);
+    if (split) edge = Math.min(edge, Math.abs(u - us));
+    let head = 1e9;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      if (!i && !j) continue;
+      const [ox, oz] = blockC(bi + i, bj + j), nx = ox - cx, nz = oz - cz, nl = Math.hypot(nx, nz);
+      head = Math.min(head, ((0.5 * (ox + cx) - x) * nx + (0.5 * (oz + cz) - z) * nz) / nl);
+    }
     // the zones
     const sx = cx + dx * (Math.floor(u / 70) + 0.5) * 70 - dz * (vlo + vw / 2), sz = cz + dz * (Math.floor(u / 70) + 0.5) * 70 + dx * (vlo + vw / 2);
-    for (const Z of zones) {
-      if (Math.abs(x - Z.x) > Z.hx || Math.abs(z - Z.z) > Z.hz) continue;
-      if (Z.kind > 0 || Math.hypot(sx - Z.x, sz - Z.z) < Z.r) t = Z.t;
-    }
-    return { t, block: [bi, bj] };
+    zones.forEach((Z, k) => {
+      const ax = Math.abs(x - Z.x), az = Math.abs(z - Z.z);
+      if (ax > Z.hx || az > Z.hz) return;
+      if (Z.kind > 0 || Math.hypot(sx - Z.x, sz - Z.z) < Z.r) { t = Z.t; g = hh(k, 7, 14); g2 = hh(k, 7, 16); g3 = hh(k, 7, 17); }
+      if (Z.kind > 0) { edge = 1e3; head = Z.kind > 1 ? Math.min(Z.hx - ax, Z.hz - az) : 1e3; }
+    });
+    return { t, block: [bi, bj], g, g2, g3, edge, head };
   };
   return { tex, closes, info, typeAt: (x, z) => info(x, z).t };
 }
@@ -143,7 +161,7 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
   uint ihu(uint x) { x ^= x >> 16u; x *= 0x7feb352du; x ^= x >> 15u; x *= 0x846ca68bu; x ^= x >> 16u; return x; }
   float hh(int a, int b, uint s) { return float(ihu((uint(a + 65536) * 0x8da6b343u) ^ ihu((uint(b + 65536) * 0xd8163841u) ^ (s ^ ${SEED}u)))) / 4294967295.0; }
   vec2 blockC(ivec2 c) { return (vec2(c) + 0.15 + 0.7 * vec2(hh(c.x, c.y, 1u), hh(c.x, c.y, 2u))) * BS; }
-  struct Fld { int t; float g; vec2 local; float edge; float head; float track; float close; };
+  struct Fld { int t; float g; float g2; float g3; vec2 local; float edge; float head; float track; float close; };
   Fld fieldAt(vec2 p) {
     Fld F;
     ivec2 c0 = ivec2(floor(p / BS)), cb = c0; vec2 cc = vec2(0.0); float best = 1e20;
@@ -174,6 +192,7 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
     bool wood = ${MAP.dry ? 'r2 > 0.95' : `hh(cb.x, cb.y, 6u) < ${WOODP.toFixed(3)} && !(abs(cc.x) < 420.0 && cc.y < -200.0 && cc.y > -5400.0)`};
     F.t = wood ? 5 : r2 < 0.1 + 0.55 * nf ? 4 : r1 < 0.07 ? 0 : r1 < 0.3 ? 1 : r1 < 0.66 ? 2 : 3;
     F.g = hh(cb.x * 131 + k2, cb.y, 12u);
+    F.g2 = hh(cb.x * 131 + k2, cb.y, 16u); F.g3 = hh(cb.x * 131 + k2, cb.y, 17u);
     float across = v - vlo;
     F.local = vec2(u, across);
     F.edge = min(across, vw - across);
@@ -190,9 +209,9 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
       vec2 dz = abs(p - A.xy);
       if (dz.x > A.z || dz.y > A.w) continue;
       vec4 B = texelFetch(fieldMap, ivec2(k, 1), 0);
-      if (B.y < 0.5) { if (distance(sp, A.xy) < B.z) { F.t = int(B.x + 0.5); F.g = hh(k, 7, 14u); } }
+      if (B.y < 0.5) { if (distance(sp, A.xy) < B.z) { F.t = int(B.x + 0.5); F.g = hh(k, 7, 14u); F.g2 = hh(k, 7, 16u); F.g3 = hh(k, 7, 17u); } }
       else {
-        F.t = int(B.x + 0.5); F.g = hh(k, 7, 14u);
+        F.t = int(B.x + 0.5); F.g = hh(k, 7, 14u); F.g2 = hh(k, 7, 16u); F.g3 = hh(k, 7, 17u);
         F.local = p - A.xy + A.zw; F.edge = 1e3; F.track = 0.0;
         F.head = B.y > 1.5 ? min(A.z - dz.x, A.w - dz.y) : 1e3;
         F.close = B.y > 1.5 ? 1.0 : 0.0;
@@ -279,6 +298,25 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
     else if (t == 4) col = vec3(0.16, 0.135, 0.078);
     else if (t == 5) col = vec3(0.06, 0.064, 0.034);
     else col = vec3(0.12, 0.10, 0.06);` : ''}
+    int crop = -1; bool roots = false, young = false;
+    float ripe = F.g3;
+    ${CORN ? `// Midsummer: the corn standing, each strip its own crop: wheat turning from green to gold ("the
+    // yellow corn fields": Linfoot, 7 July 1916), barley riper and paler, oats still a grey, bluish green
+    if (t == 2) {
+      crop = F.g2 < 0.58 ? 0 : F.g2 < 0.78 ? 1 : 2;   // (src/corn.js: the same)
+      col = crop == 0 ? mix(vec3(0.098, 0.106, 0.034), vec3(0.168, 0.138, 0.048), 0.3 + 0.7 * ripe)
+          : crop == 1 ? mix(vec3(0.17, 0.152, 0.07), vec3(0.205, 0.172, 0.082), ripe)
+          : mix(vec3(0.07, 0.088, 0.046), vec3(0.1, 0.106, 0.052), ripe);
+    }
+    // the root crops, beet and mangolds, in rows, the leaves nearly meeting across them by July; the rest
+    // of the plough bare, a fallow being worked (shares ASSUMED)
+    roots = t == 3 && fg < 0.55;
+    if (roots) col = vec3(0.034, 0.058, 0.018);` : ''}
+    ${SPRING ? `// early April: the winter corn up a few inches in its drills, a fresh green; last year's stubble
+    // bleached and grey, waiting for the plough; ${CHALK ? 'the plough on the chalk pale, a grey-brown with chalk and flints turned up' : 'the plough'}
+    young = t == 2 && fg < 0.6;
+    if (t == 2) col = young ? vec3(0.056, 0.084, 0.022) : vec3(0.1, 0.09, 0.064);
+    ${CHALK ? 'if (t == 3) col = vec3(0.112, 0.092, 0.068);' : ''}` : ''}
     col *= shade;
     // within a field: damper and drier stretches, the grass or crop a shade different over tens of metres
     col *= 0.92 + 0.16 * vnoiseG(p / 70.0 + fg * 13.0);
@@ -294,34 +332,82 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
       float m4 = vnoiseG(p / 0.16 + 2.7), close = 1.0 - smoothstep(4.0, 30.0, cd);
       col *= 0.82 + 0.26 * m1 + (m2 - 0.5) * 0.24 * nearK + (m4 - 0.5) * 0.3 * close;
       gBump += (m2 * 0.09 + m3 * 0.04) * nearK + m4 * 0.02 * close;
-      // buttercups and daisies, many in the hay meadow, a few in the pasture
-      float dn = t == 1 ? 0.07 : 0.02;
-      vec3 fl = hash12(fc + 5.5) < 0.6 ? vec3(0.55, 0.42, 0.02) : vec3(0.6, 0.6, 0.55);
+      // buttercups and daisies, many in the hay meadow, a few in the pasture (in early April, daisies only, few)
+      float dn = ${SPRING ? '0.012' : 't == 1 ? 0.07 : 0.02'};
+      vec3 fl = hash12(fc + 5.5) < ${SPRING ? '0.0' : '0.6'} ? vec3(0.55, 0.42, 0.02) : vec3(0.6, 0.6, 0.55);
       col = mix(col, fl, (fh < dn ? fdot * fsee : 0.0) + dn * 0.6 * (1.0 - fsee));
+    } else if (roots) {
+      // beet: rows of broad leaves, half an ell apart, the earth showing between them; seen from further
+      // off, a dark green with a little brown in it
+      float rw = local.y / 0.5, fwr = fwidth(rw), rc = abs(fract(rw) - 0.5) * 2.0;
+      float leaf = 1.0 - smoothstep(0.5, 0.78, rc + (m2 - 0.5) * 0.5 + (m3 - 0.5) * 0.25);
+      float seeR = 1.0 - smoothstep(0.2, 0.5, fwr);
+      vec3 earth = vec3(0.075, 0.058, 0.04) * (0.85 + 0.3 * m3);
+      vec3 leaves = col * (0.75 + 0.5 * m3);
+      col = mix(mix(earth, col, 0.8), mix(earth, leaves, leaf), seeR);
+      gBump += leaf * (0.06 + 0.03 * m3) * seeR * nearK;
     } else if (t == 3) {
       // the plough: clods, and the furrows in relief
       col *= 0.88 + 0.24 * m3 * nearK + (1.0 - nearK) * 0.12;
       gBump += (m3 * 0.04 + m2 * 0.03) * nearK;
+      ${CHALK ? `// (on the chalk: lumps of chalk turned up white, and flints, grey-black; faded to a tint when smaller than a pixel)
+      {
+        vec2 sc = floor(p / 0.26), so = (vec2(hash12(sc + 2.1), hash12(sc + 6.3)) - 0.5) * 0.12;
+        float sh = hash12(sc * 1.3 + 8.8), sr = 0.025 + 0.04 * hash12(sc + 4.4);
+        float sdot = 1.0 - smoothstep(sr * 0.65, sr, length(fract(p / 0.26) * 0.26 - 0.13 - so));
+        float ssee = 1.0 - smoothstep(0.012, 0.03, fwidth(p.x));
+        vec3 stoneCol = hash12(sc + 9.9) < 0.7 ? vec3(0.36, 0.35, 0.32) : vec3(0.03, 0.03, 0.03);
+        col = mix(col, stoneCol, sh < 0.28 ? sdot * ssee : 0.0);
+        col = mix(col, vec3(0.2, 0.19, 0.17), 0.06 * (1.0 - ssee));
+        gBump += sh < 0.28 ? sdot * sr * 0.5 * ssee : 0.0;
+      }` : ''}
+    } else if (young) {
+      // the winter corn: thin green drills six or seven inches apart on the bare earth, merging into a
+      // green haze a few yards off
+      float rw = local.y / 0.17, fwr = fwidth(rw), rc = abs(fract(rw) - 0.5) * 2.0;
+      float blade = 1.0 - smoothstep(0.25, 0.55, rc + (m3 - 0.5) * 0.35);
+      float seeR = 1.0 - smoothstep(0.2, 0.5, fwr);
+      vec3 earth = ${CHALK ? 'vec3(0.1, 0.086, 0.066)' : 'vec3(0.075, 0.058, 0.04)'} * (0.85 + 0.3 * m2);
+      vec3 shoots = col * (0.85 + 0.35 * m3);
+      col = mix(mix(earth, col, 0.72), mix(earth, shoots, blade), seeR) * (0.92 + 0.16 * m1);
+      gBump += blade * 0.012 * seeR * nearK + m2 * 0.02 * nearK;
     } else if (t == 2) {
-      // stubble: straw catching the light in the rows
+      ${CORN ? `// the standing corn: the ears catching the light, darker where it is thicker; patches laid flat by
+      // rain or wind, paler; and the gusts running over it, the ears bowing and showing their paler side
+      col *= 0.9 + 0.2 * m3 * nearK + 0.12 * (m1 - 0.5) + (1.0 - nearK) * 0.06;
+      gBump += m3 * 0.02 * nearK;
+      // (near the camera, where the corn stands up in 3D, the ground seen between the stalks is the dark,
+      // shaded earth under the crop)
+      float under = 1.0 - smoothstep(${(0.55 * CORN_R).toFixed(1)}, ${(0.9 * CORN_R).toFixed(1)}, distance(cameraPosition, vec3(p.x, vWPos.y, p.y)));
+      col = mix(col, vec3(0.03, 0.028, 0.014), under * 0.8);
+      float lodged = smoothstep(0.78, 0.86, vnoiseG(p / 9.0 + fg * 31.0)) * step(0.6, fg);
+      col = mix(col, col * vec3(1.25, 1.2, 1.05), lodged * 0.7);
+      {
+        vec2 wd = normalize(uWindDir + vec2(1e-4)), wq = vec2(dot(p, wd), dot(p, vec2(-wd.y, wd.x)));
+        float run = uGustPhase * 3.6;
+        float g1 = vnoiseG(vec2((wq.x - run) / 11.0, wq.y / 30.0)), g2 = vnoiseG(vec2((wq.x - run * 1.2) / 4.0, wq.y / 9.0) + 5.0);
+        float gw = (g1 * 0.7 + g2 * 0.3 - 0.5) * clamp(uWindStr, 0.15, 2.2) * (1.0 - smoothstep(350.0, 1100.0, cd));
+        col *= 1.0 + gw * 0.42;
+        col = mix(col, col * vec3(1.06, 1.08, 1.12), max(gw, 0.0) * 0.6);
+      }` : `// stubble: straw catching the light in the rows
       col *= 0.92 + 0.16 * m3 * nearK + (1.0 - nearK) * 0.08;
-      gBump += m3 * 0.015 * nearK;
+      gBump += m3 * 0.015 * nearK;`}
     } else if (t == 4) {
-      // fallow, run to weeds, with poppies
+      // fallow, run to weeds: poppies in summer; in early April (before the poppies), a few dandelions
       col *= 0.82 + 0.3 * m1 + (m2 - 0.5) * 0.2 * nearK;
       gBump += (m2 * 0.06 + m3 * 0.02) * nearK;
-      col = mix(col, vec3(0.5, 0.035, 0.02), (fh < 0.09 ? fdot * fsee : 0.0) + 0.05 * (1.0 - fsee));
+      ${SPRING ? 'col = mix(col, vec3(0.5, 0.36, 0.015), (fh < 0.025 ? fdot * fsee : 0.0) + 0.012 * (1.0 - fsee));' : 'col = mix(col, vec3(0.5, 0.035, 0.02), (fh < 0.09 ? fdot * fsee : 0.0) + 0.05 * (1.0 - fsee));'}
     } else if (t == 5) {
       // under the trees: leaf litter
       col *= 0.8 + 0.35 * m1;
     }
     // furrows and drill rows, faded out before they alias: ploughed up and down the strip
-    if (t == 3 || t == 2) {
+    if ((t == 3 || t == 2) && !roots && !young) {
       float along = local.y;
       float spacing = t == 3 ? 1.3 : 0.55;
       float fw = fwidth(along) / spacing;
       float aa = 1.0 - smoothstep(0.15, 0.7, fw);
-      float amp = aa * (t == 3 ? 0.35 : 0.15);
+      float amp = aa * (t == 3 ? 0.35 : crop >= 0 ? 0.06 : 0.15);
       float wv = sin(along * 6.2832 / spacing);
       col *= 1.0 + amp * wv;
       // (the relief fades out sooner than the colour: its slope is what lights it, and it aliases first)
@@ -344,6 +430,16 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
         float band = smoothstep(0.5 - fwp, 0.5 + fwp, fract(pass)) * 2.0 - 1.0;
         col *= 1.0 + band * 0.045 * (1.0 - smoothstep(0.3, 0.6, fwp));
       }
+      ${CORN ? `// Poppies and cornflowers in the corn ("rich scarlet poppies" and "royal blue" cornflowers: Richards,
+      // July 1916), thickest along the edges and in patches in some fields, which from a distance show as a
+      // flush of red over the crop
+      if (crop >= 0) {
+        float patchy = smoothstep(0.55, 0.85, vnoiseG(p / 38.0 + fg * 9.0)) * step(0.35, hash12(vec2(fg * 7.7, 2.2)));
+        float edge = 1.0 - smoothstep(0.5, 3.0, F.edge);
+        float pd = 0.012 + 0.3 * patchy + 0.12 * edge, cdn = 0.012 + 0.05 * edge;
+        col = mix(col, vec3(0.5, 0.03, 0.018), (fh < pd ? fdot * fsee : 0.0) + min(pd, 0.3) * 0.45 * (1.0 - fsee));
+        col = mix(col, vec3(0.05, 0.075, 0.3), (fh > 1.0 - cdn ? fdot * fsee : 0.0) + cdn * 0.3 * (1.0 - fsee));
+      }` : ''}
       ${MAP.summer ? `// July: half the hay meadows cut, the hay lying in windrows down the strip to dry, pale on the
       // green aftermath
       if (t == 1 && fg < 0.5) {
@@ -576,10 +672,13 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   // --- instanced hedges: rounder bushes close to the battery, cheaper ones further out ---
   // hedges barely lean, but their leaves shiver; trees bend from the ground up (src/wind.js)
   const hedge = { stiffness: 0.03, flutter: 0.03, maxHeight: 2 };
-  const bushMat = swayInWind(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), hedge);
-  const bushMatNear = swayInWind(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), hedge);
+  // (shaded smooth and mottled as foliage, near and far: no facets)
+  // (and no sheen: a mass of leaves does not glaze as a smooth surface would, pale at a glancing angle)
+  const HEDGE_SHADE = { world: true, bump: 0.35, ao: 0.55 };
+  const bushMat = dimSheen(foliageShade(swayInWind(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), hedge), HEDGE_SHADE));
+  const bushMatNear = dimSheen(foliageShade(swayInWind(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), hedge), HEDGE_SHADE));
   const nearGeo = smoothBlob(2, 0.2, 3);
-  const farGeo = new THREE.IcosahedronGeometry(1, 0); jitter(farGeo, 0.18, 3);
+  const farGeo = smoothBlob(1, 0.2, 3);
   const bushNear = (b) => Math.hypot(b.x, b.z) < 650 || nearDetail(b.x, b.z);
   const nearB = bushes.filter(bushNear);
   const farB = bushes.filter((b) => !bushNear(b));
@@ -642,18 +741,19 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   // --- instanced trees (crowns + trunks) ---
   // a crown of several masses of foliage, not one ball: an irregular outline against the sky
   const crownNear = lobed((seed) => smoothBlob(3, 0.16, seed));
-  const crownFar = lobed((seed) => { const g = new THREE.IcosahedronGeometry(1, 1); jitter(g, 0.18, seed); return g; });
+  // (further off, lighter: shaded smooth, not in facets, and mottled as foliage is)
+  const crownFar = lobed((seed) => smoothBlob(1, 0.2, seed));
   const tree = { stiffness: 0.0016, flutter: 0.012 };
-  const crownMat = swayInWind(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), tree);
-  const crownMatNear = swayInWind(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), tree);
+  const crownMat = dimSheen(foliageShade(swayInWind(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), tree)));
+  const crownMatNear = dimSheen(foliageShade(swayInWind(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), tree)));
   const leafTex = leafTexture();
-  const leafMat = swayInWind(new THREE.MeshStandardMaterial({ map: leafTex, color: 0xffffff, roughness: 0.85, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), tree);
+  const leafMat = dimSheen(swayInWind(new THREE.MeshStandardMaterial({ map: leafTex, color: 0xffffff, roughness: 0.85, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), tree));
   const trunkGeo = new THREE.CylinderGeometry(0.22, 0.38, 1, 6).translate(0, 0.5, 0);
   const trunkMat = swayInWind(new THREE.MeshStandardMaterial({ color: 0x3a3226, roughness: 1 }), { stiffness: 0.0016, flutter: 0 });   // bends with its crown
   const isNear = (t) => Math.hypot(t.x, t.z) < 900 || Math.abs(t.x) < 160 || nearDetail(t.x, t.z);   // close to the guns, the line of fire or a target
   const nearT = trees.filter(isNear), farT = trees.filter((t) => !isNear(t));
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
-  let ti = 0;
+  let ti = 0, farCrown = null;
   const crowns = [];
   for (const [list, geo, mat] of [[nearT, crownNear, crownMatNear], [farT, crownFar, crownMat]]) {
     const im = new THREE.InstancedMesh(geo, mat, list.length);
@@ -674,6 +774,7 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
       trunks.setMatrixAt(ti++, m4.compose(p, q, s));
     });
     crowns.push(im);
+    if (list === farT) farCrown = im;
     // Close to, the foliage itself: sprays of leaves on cards set all over the crown's masses, cut out of a
     // leaf texture, over a darker core a little smaller than the crown (the shade inside the tree). The
     // cards' normals point out from the crown, so it is lit as one rounded mass, light on the sun's side;
@@ -690,7 +791,47 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
       crowns.push(leaves);
     }
   }
-  for (const im of [...crowns, trunks]) { im.castShadow = true; addChunked(scene, im); }
+  let farWhere = null;
+  for (const im of [...crowns, trunks]) { im.castShadow = true; const w = addChunked(scene, im); if (im === farCrown) farWhere = w; }
+  // Wherever the camera goes, the trees near it are in leaf as those near the guns are: the leaf cards
+  // and the shaded core put on the nearest of the far trees (within about 260 yds), their lighter crowns
+  // put out of the way meanwhile, and swapped back as the camera moves on.
+  const leafyTrees = (() => {
+    if (!farCrown || !farT.length) return null;
+    const LEAFY_R = 240, CAP = 1400, N = farT.length;
+    const core = new THREE.InstancedMesh(crownNear.clone().scale(0.86, 0.86, 0.86), crownMatNear, CAP);
+    const leaves = new THREE.InstancedMesh(leafCards(), leafMat, CAP);
+    leaves.customDepthMaterial = new THREE.MeshDepthMaterial({ map: leafTex, alphaTest: 0.42, depthPacking: THREE.RGBADepthPacking });
+    c.setRGB(0, 0, 0); core.setColorAt(0, c); leaves.setColorAt(0, c);
+    for (const m of [core, leaves]) { m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); }
+    const M = new Float32Array(N * 16), C = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { farCrown.getMatrixAt(i, m4); m4.toArray(M, i * 16); farCrown.getColorAt(i, c); c.toArray(C, i * 3); }
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0), last = new THREE.Vector2(Infinity, Infinity);
+    let shown = new Set();
+    return (cam) => {
+      if (Math.hypot(cam.x - last.x, cam.z - last.y) < 12) return;
+      last.set(cam.x, cam.z);
+      const near = [];
+      for (let i = 0; i < N; i++) {
+        const dx = M[i * 16 + 12] - cam.x, dz = M[i * 16 + 14] - cam.z, d = dx * dx + dz * dz;
+        if (d < LEAFY_R * LEAFY_R) near.push([d, i]);
+      }
+      near.sort((a, b) => a[0] - b[0]);
+      if (near.length > CAP) near.length = CAP;
+      const next = new Set(near.map((e) => e[1])), dirty = new Set();
+      for (const i of shown) if (!next.has(i)) { const [t, j] = farWhere[i]; t.setMatrixAt(j, m4.fromArray(M, i * 16)); dirty.add(t); }
+      for (const i of next) if (!shown.has(i)) { const [t, j] = farWhere[i]; t.setMatrixAt(j, zero); dirty.add(t); }
+      for (const t of dirty) t.instanceMatrix.needsUpdate = true;
+      shown = next;
+      near.forEach(([, i], k) => {
+        m4.fromArray(M, i * 16); core.setMatrixAt(k, m4); leaves.setMatrixAt(k, m4);
+        c.fromArray(C, i * 3).multiplyScalar(1.25); leaves.setColorAt(k, c);
+        c.multiplyScalar(0.55 / 1.25); core.setColorAt(k, c);
+      });
+      core.count = leaves.count = near.length;
+      for (const m of [core, leaves]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    };
+  })();
 
   // --- dry country: scrub, date palms, cypresses and stones (the dry hills map) ---
   if (MAP.dry) {
@@ -825,53 +966,63 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     });
   }
 
-  // --- haystacks ---
-  const stackGeo = mergeGeometries([
-    new THREE.CylinderGeometry(1.6, 1.8, 2.2, 10).translate(0, 1.1, 0),
-    new THREE.ConeGeometry(1.75, 1.8, 10).translate(0, 3.1, 0),
-  ].map((g) => g.toNonIndexed()));
-  const stackMat = new THREE.MeshStandardMaterial({ color: 0x8c7440, roughness: 1, flatShading: true });
-  const stackMesh = new THREE.InstancedMesh(stackGeo, stackMat, stacks.length);
-  stacks.forEach((h, i) => {
-    q.setFromAxisAngle(Y, rand() * 6.28);
-    s.setScalar(h.s);
-    p.set(h.x, GH(h.x, h.z), h.z);
-    stackMesh.setMatrixAt(i, m4.compose(p, q, s));
-  });
-  addChunked(scene, stackMesh);
+  // --- haystacks: ricks of hay ---
+  // A round rick, built up by hand: a tall body widening a little to the eaves (so that the rain drips clear
+  // of it), then a pitched top thatched against the rain, with a knob at the peak; never quite true. The
+  // thatch is greyer than the hay. In July the new ricks of the hay harvest are a fresh, greenish gold; in
+  // April last year's are weathered grey-brown, and many have been cut into through the winter for fodder,
+  // a slice taken down from top to bottom with the hay knife, the cut face the browner, close-packed hay
+  // inside (colours and proportions ASSUMED). The farm's own ricks stand in its yard.
+  // (none in dry country, where the straw is heaped by the threshing floors)
+  for (let i = 0; !MAP.dry && i < 4; i++) stacks.push({ x: FARM.x + 26 + i * 6.5, z: FARM.y + 20 + (i % 2) * 2, s: 0.9 + rand() * 0.25 });
+  const rickGeo = (cut) => {
+    const prof = [[1.9, -0.2], [2.0, 0.5], [2.12, 1.5], [2.26, 2.5], [2.34, 3.05], [2.6, 3.15], [2.45, 3.35], [1.8, 3.95], [1.0, 4.5], [0.35, 4.92], [0.16, 5.1], [0.0, 5.15]];
+    const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 20);
+    const P = g.attributes.position, cl = new Float32Array(P.count * 3);
+    for (let i = 0; i < P.count; i++) {
+      let x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      const a = Math.atan2(z, x);
+      const k = 1 + 0.045 * Math.sin(a * 3 + y * 1.3) + 0.03 * Math.sin(a * 7 + 1.7);
+      x *= k; z *= k; y *= 1 + 0.03 * Math.sin(a * 2);
+      const thatch = THREE.MathUtils.smoothstep(y, 3.0, 3.3);
+      let v = (1 - thatch * 0.32) * (0.9 + 0.1 * Math.sin(a * 11 + y * 4)), r = v, gg = v * (1 - thatch * 0.06), bb = v * (1 - thatch * 0.1);
+      // the cut: everything beyond a vertical plane taken away, the face left a little stepped where the
+      // knife went down in stages
+      if (cut) {
+        const cx = cut - (y > 3.1 ? 0.2 : y > 1.6 ? 0.08 : 0);   // (the top cut back furthest: begun there)
+        if (x > cx) { x = cx; const f = (0.8 + 0.2 * Math.sin(z * 5 + y * 3)) * (0.9 + 0.1 * Math.sin(y * 9)); r = 1.75 * f; gg = 1.2 * f; bb = 0.45 * f; }
+      }
+      P.setXYZ(i, x, y, z);
+      cl.set([r, gg, bb], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  const stackMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, vertexColors: true, map: rickTexture() });
+  // (in April, about two in five cut into: ASSUMED)
+  const cutOne = stacks.map(() => !MAP.summer && rand() < 0.4);
+  for (const cut of [false, true]) {
+    const mine = stacks.filter((_, i) => cutOne[i] === cut);
+    if (!mine.length) continue;
+    const stackMesh = new THREE.InstancedMesh(rickGeo(cut ? 0.55 : 0), stackMat, mine.length);
+    mine.forEach((h, i) => {
+      q.setFromAxisAngle(Y, rand() * 6.28);
+      s.setScalar(h.s * 0.85);
+      p.set(h.x, GH(h.x, h.z), h.z);
+      stackMesh.setMatrixAt(i, m4.compose(p, q, s));
+      if (MAP.dry) c.setRGB(0.24, 0.2, 0.13);
+      else if (MAP.summer) c.setRGB(0.15, 0.135, 0.065).multiplyScalar(0.85 + rand() * 0.3);
+      else c.setRGB(0.09, 0.078, 0.058).multiplyScalar(0.85 + rand() * 0.3);
+      stackMesh.setColorAt(i, c);
+    });
+    stackMesh.castShadow = true;
+    addChunked(scene, stackMesh);
+  }
 
   // --- buildings: one merged, vertex-coloured mesh ---
   const B = new Batch();
-  const walls = [col(0.62, 0.58, 0.50), col(0.42, 0.25, 0.17), col(0.50, 0.47, 0.40), col(0.58, 0.55, 0.47)];
-  const roofs = [col(0.16, 0.16, 0.19), col(0.38, 0.16, 0.10), col(0.30, 0.14, 0.09)];
-  // on a slope a building stands on its highest corner, its walls carried down to the lowest
-  const footing = (x, z, rot, w, d) => {
-    let lo = Infinity, hi = -Infinity;
-    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) {
-      const lx = a * w / 2, lz = b * d / 2;
-      const g = GH(x + Math.cos(rot) * lx + Math.sin(rot) * lz, z - Math.sin(rot) * lx + Math.cos(rot) * lz);
-      lo = Math.min(lo, g); hi = Math.max(hi, g);
-    }
-    return { base: hi, drop: hi - lo + (MAP.flat ? 0 : 0.4) };
-  };
-  const house = (x, z, rot, w, d, h, wall, roof) => {
-    const { base, drop } = footing(x, z, rot, w, d);
-    B.add(new THREE.BoxGeometry(w, h + drop, d), new THREE.Vector3(x, base + (h - drop) / 2, z), rot, wall);
-    B.add(prism(w + 0.6, d + 0.8, d * 0.55), new THREE.Vector3(x, base + h, z), rot, roof);
-    // chimney
-    const cx = Math.cos(rot) * (w * 0.3), cz = -Math.sin(rot) * (w * 0.3);
-    B.add(new THREE.BoxGeometry(0.8, 2.2, 0.8), new THREE.Vector3(x + cx, base + h + d * 0.45, z + cz), rot, walls[1]);
-  };
-  // (the village itself is built in src/village.js)
-  // farm: house, barn, cart shed, haystacks
-  {
-    house(FARM.x, FARM.y, 0.3, 12, 7, 6.5, walls[0], roofs[1]);
-    house(FARM.x + 22, FARM.y - 14, 0.3 + Math.PI / 2, 22, 10, 7, col(0.24, 0.18, 0.13), roofs[0]);
-    house(FARM.x - 6, FARM.y - 24, 0.3, 14, 6, 4, col(0.30, 0.22, 0.15), roofs[2]);
-    for (let i = 0; i < 4; i++) {
-      B.add(stackGeo, new THREE.Vector3(FARM.x + 30 + i * 6, GH(FARM.x + 30 + i * 6, FARM.y + 18), FARM.y + 18), 0, col(0.55, 0.45, 0.25), new THREE.Vector3(1.2, 1.2, 1.2));
-    }
-  }
+  // (the village itself is built in src/village.js; so is the farm behind our line, with its houses)
   // The telegraph line along the road: the civil line of before the war, a few hundred yards behind the
   // British front line, wrecked by two years of shelling and machine-gun fire (the army's own lines were
   // buried or run on its own poles, and kept clear of roads: NIOTW p. 55). Each pole standing, leaning, snapped
@@ -940,13 +1091,18 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
   scene.add(new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0x2a2a2a, transparent: true, opacity: 0.55 })));
 
-  return { counts: { bushes: bushes.length, trees: trees.length, stacks: stacks.length } };
+  return {
+    counts: { bushes: bushes.length, trees: trees.length, stacks: stacks.length },
+    // (each frame: the trees near the camera put in leaf)
+    update(cam) { if (leafyTrees) leafyTrees(cam); },
+  };
 }
 
 // Split an instanced mesh into map tiles, each with its own bounds, so the tiles out of view are skipped.
 const TILE = 1400;
+// (returns where each instance went: for instance i, [the tile's mesh, its index there])
 function addChunked(scene, im) {
-  const tiles = new Map();
+  const tiles = new Map(), where = new Array(im.count);
   const m4 = new THREE.Matrix4(), c = new THREE.Color();
   for (let i = 0; i < im.count; i++) {
     im.getMatrixAt(i, m4);
@@ -959,12 +1115,77 @@ function addChunked(scene, im) {
     list.forEach((i, j) => {
       im.getMatrixAt(i, m4); t.setMatrixAt(j, m4);
       if (im.instanceColor) { im.getColorAt(i, c); t.setColorAt(j, c); }
+      where[i] = [t, j];
     });
     t.castShadow = im.castShadow; t.receiveShadow = im.receiveShadow;
     if (im.customDepthMaterial) t.customDepthMaterial = im.customDepthMaterial;
     t.computeBoundingSphere();
     scene.add(t);
   }
+  return where;
+}
+
+// Leaves are not glazed: the sheen of the sky off cards seen edge-on (at the edges of a crown, where their
+// normals face away) made pale crescents round the trees. Most of it taken off.
+function dimSheen(mat) {
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey;
+  mat.onBeforeCompile = (shader, r) => {
+    prev.call(mat, shader, r);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      reflectedLight.indirectSpecular *= 0.2; reflectedLight.directSpecular *= 0.5;`);
+  };
+  mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) : '') + '|dim';
+  return mat;
+}
+
+// Foliage, not a smooth ball: the crown's surface mottled light and dark in clumps a metre or two across
+// (a noise in the crown's own space, different in each tree), and darker underneath and inside, where the
+// light does not reach. Added to whatever the material already does (the sway: src/wind.js).
+// opts (for the hedges): world, the clumps laid out in the world, not stretched with a long, scaled shape;
+// bump (m), the clumps standing out so that the light catches them; ao, the share of the sky's light that
+// reaches a surface inside a mass of leaves, which shades itself as a smooth shape does not.
+function foliageShade(mat, opts = {}) {
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey;
+  mat.onBeforeCompile = (shader, r) => {
+    prev.call(mat, shader, r);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFol; varying float vFolY;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vFolY = position.y;
+        #if defined(USE_INSTANCING) && ${opts.world ? 1 : 0}
+          vFol = (instanceMatrix * vec4(position, 1.0)).xyz * 1.6;
+        #elif defined(USE_INSTANCING)
+          vFol = position * 2.6 + instanceMatrix[3].xyz * 0.37;
+        #else
+          vFol = position * 2.6;
+        #endif`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vFol; varying float vFolY;
+        float folH(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float folN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(folH(i), folH(i + vec3(1, 0, 0)), f.x), mix(folH(i + vec3(0, 1, 0)), folH(i + vec3(1, 1, 0)), f.x), f.y),
+                     mix(mix(folH(i + vec3(0, 0, 1)), folH(i + vec3(1, 0, 1)), f.x), mix(folH(i + vec3(0, 1, 1)), folH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          float n = folN(vFol) * 0.65 + folN(vFol * 2.7 + 3.1) * 0.35;
+          diffuseColor.rgb *= 0.62 + 0.8 * smoothstep(0.25, 0.8, n);
+          diffuseColor.rgb *= mix(0.55, 1.08, smoothstep(-0.8, 0.6, vFolY));
+        }`);
+    if (opts.bump) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          float hb = (folN(vFol) * 0.65 + folN(vFol * 2.7 + 3.1) * 0.35) * ${opts.bump.toFixed(3)};
+          vec2 dH = vec2(dFdx(hb), dFdy(hb));
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+          vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2));
+        }`);
+    if (opts.ao) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= ${opts.ao.toFixed(3)};`);
+  };
+  mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) : '') + '|foliage' + JSON.stringify(opts);
+  return mat;
 }
 
 function jitter(geo, amt, seed) {
@@ -977,6 +1198,48 @@ function jitter(geo, amt, seed) {
     p.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
+}
+
+// The rick's texture, wrapped round it (the lathe's v runs from the foot, at the bottom of the canvas, to the
+// peak): up the sides, hay raked down so that its strands hang and shed the rain; then the thatch's edge
+// at the eaves, ragged; then the thatch, straw combed down the slope in courses, held by ropes running
+// round it. Shades of a light grey, coloured by each rick. Seamless round the rick.
+function rickTexture() {
+  const W = 256, Hh = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
+  const g = cv.getContext('2d'), r = mulberry(5151);
+  const eaveTop = Hh * 0.45, eaveBot = Hh * 0.64;   // (canvas rows: the thatch above, the hay below)
+  const stroke = (x0, y0, x1, y1, col, w) => {
+    g.strokeStyle = col; g.lineWidth = w;
+    for (const dx of [-W, 0, W]) { g.beginPath(); g.moveTo(x0 + dx, y0); g.lineTo(x1 + dx, y1); g.stroke(); }
+  };
+  // the hay
+  g.fillStyle = 'rgb(176,168,150)'; g.fillRect(0, eaveBot - 4, W, Hh - eaveBot + 4);
+  for (let i = 0; i < 2600; i++) {
+    const x = r() * W, y = eaveBot + r() * (Hh - eaveBot), L = 6 + r() * 14, a = Math.PI / 2 + (r() - 0.5) * 0.9, k = 120 + r() * 125;
+    stroke(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L, `rgba(${k | 0},${k * 0.95 | 0},${k * 0.82 | 0},0.7)`, 0.6 + r() * 0.9);
+  }
+  // the thatch
+  g.fillStyle = 'rgb(186,180,166)'; g.fillRect(0, 0, W, eaveTop + 6);
+  for (let i = 0; i < 3400; i++) {
+    const x = r() * W, y = r() * eaveTop, L = 10 + r() * 22, a = Math.PI / 2 + (r() - 0.5) * 0.16, k = 140 + r() * 110;
+    stroke(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L, `rgba(${k | 0},${k * 0.97 | 0},${k * 0.88 | 0},0.65)`, 0.5 + r() * 0.8);
+  }
+  for (let y = 18; y < eaveTop - 10; y += 26 + r() * 10) {   // the courses' lower edges, a little shadow under each
+    g.fillStyle = 'rgba(40,36,28,0.22)'; g.fillRect(0, y, W, 3);
+  }
+  for (let y = 40; y < eaveTop - 20; y += 70 + r() * 20) {   // the ropes
+    for (let x = 0; x < W; x += 2) { const yy = y + Math.sin(x / W * Math.PI * 6) * 1.5; g.fillStyle = 'rgba(70,62,48,0.8)'; g.fillRect(x, yy, 2, 2); }
+  }
+  // the eaves: the thatch's ends, ragged, a shadow under them
+  g.fillStyle = 'rgb(150,144,130)'; g.fillRect(0, eaveTop, W, eaveBot - eaveTop);
+  for (let i = 0; i < 1400; i++) {
+    const x = r() * W, y = eaveTop + r() * (eaveBot - eaveTop) * 0.9, L = 6 + r() * 16, k = 110 + r() * 110;
+    stroke(x, y, x + (r() - 0.5) * 3, y + L, `rgba(${k | 0},${k * 0.96 | 0},${k * 0.86 | 0},0.7)`, 0.6 + r() * 0.8);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1);
+  return t;
 }
 
 // The leaf texture: a spray of small leaves, thick in the middle and thinning to the edges, on a clear

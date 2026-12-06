@@ -19,6 +19,7 @@ import { buildRear } from './rear.js';
 import { buildRoads } from './roads.js';
 import { buildForward } from './forward.js';
 import { buildTrenchLife } from './trenchlife.js';
+import { buildCorn } from './corn.js';
 import { buildHeavies, heavySites } from './heavies.js';
 import { buildHeavyCrews } from './heavy/crew6.js';
 import { heavySteps6 } from './heavy/tutorial6.js';
@@ -56,7 +57,7 @@ const GUNS = { qf18: () => import('./guns/qf18.js'), how45: () => import('./guns
 
 // Fit the page's text and controls to the gun you are drilling.
 function setupPage(spec, p) {
-  document.title = `${spec.docTitle} · ${p.battery} Bty No. ${p.no}`;
+  document.title = `Gun Line · ${spec.docTitle} · ${p.battery} Bty No. ${p.no}`;
   document.querySelector('#title .t1').textContent = spec.title[0];
   const sub = 'ABCD'[p.no - 1];
   document.querySelector('#title .t2').textContent = `${spec.title[1].split(' · ')[0]} · “${sub}” Sub-section, ${BATTERIES[p.battery].name}, Royal Field Artillery`;
@@ -189,7 +190,7 @@ class LabelLayer {
   for (const id of MAP_IDS) { const o = document.createElement('option'); o.value = id; o.textContent = MAPS[id].name; sel.append(o); }
   sel.value = MAP.id;
   $('map-sub').textContent = MAP.sub;
-  document.querySelector('.loader-sub').textContent = `Royal Field Artillery · the middle years of the Great War · ${MAP.name}`;
+  document.querySelector('.loader-sub').textContent = `British artillery at work, 1916–17 · ${MAP.name}`;
   sel.addEventListener('change', () => {
     const url = new URL(location.href);
     if (sel.value === 'plain') url.searchParams.delete('map'); else url.searchParams.set('map', sel.value);
@@ -254,6 +255,7 @@ async function main() {
   });
   const targetWorks = buildTargets(scene);   // (its wire is built near the camera as it comes: src/wire.js)
   const trenchLife = buildTrenchLife(scene, targetWorks.trenchLines);   // what is in each trench, near the camera (src/trenchlife.js)
+  const corn = buildCorn(scene, env.fields, env);   // the standing corn round the camera, on the summer map (src/corn.js)
   const rear = buildRear(scene);
   const roads = buildRoads(scene);   // the roads behind the line, and the old one across it (src/roads.js)
   buildForward(scene);   // between the guns and the front line: trench boards, headquarters, a dump, old trenches (src/forward.js)
@@ -2233,7 +2235,7 @@ async function main() {
     dial.set = false;
     updateBreechButton();
     if (state.scope === 'brigade') state.scope = 'battery';
-    document.title = hui().doc(hp.no);
+    document.title = `Gun Line · ${hui().doc(hp.no)}`;
     document.querySelector('#title .t1').textContent = hui().t1;
     document.querySelector('#title .t2').textContent = hui().t2(hp.no);
     $('pick-note').textContent = hui().pick(hp.id);
@@ -3370,6 +3372,8 @@ async function main() {
     balloons.update(dt, camera, state.camMode === 'orbit' ? controls : null, wind, camTween);
     targetWorks.wire.update(camera.position);
     trenchLife.update(camera.position);
+    corn.update(camera.position);
+    env.landscape.update(camera.position);
     // beside the balloon's basket: its height, the cable's lean and the wind up there
     {
       const st = balloons.status(camera.position), show = state.camMode === 'orbit' && st.near < 60;
@@ -3655,7 +3659,7 @@ async function main() {
     get P() { return P; }, get gun() { return gun; }, get spec() { return spec; },
     specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, heavyCrew, tut, gate, cond, wind, renderer, composer, bloom, env, audio, perf,
     brigade, layout, orders, applyOrders, applyTo, fireOrder, selectPiece, VIEWS, TARGETS, H, MAP, get fplan() { return fplan; }, village,
-    barrage, OPS, applySky, crew, roads, wire: targetWorks.wire, trenchLife, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
+    barrage, OPS, applySky, crew, roads, wire: targetWorks.wire, trenchLife, corn, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
     setRange, setAOS, setDefl, setCharge, trajectory, table, rangeMax, setArc, arc, setCamMode, flyTo,
     tutStep: (i, kind = 'lay') => { if (!tut.open) openTutorial(kind); showStep(i); },
     tut, gate,

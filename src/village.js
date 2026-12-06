@@ -224,10 +224,12 @@ export function buildVillage(scene) {
 
   // ---------------- a house ----------------
   // (x, z): the middle of its front; face: the way its front faces (+1: +z); w along the street, d deep,
-  // h to the eaves; damage 0: whole, 1: roof holed, 2: roof gone and walls broken, 3: a heap of rubble
+  // h to the eaves; damage 0: whole, 1: roof holed, 2: roof gone and walls broken, 3: a heap of rubble.
+  // opts.rot: turned to any angle instead (its front faces (sin rot, cos rot)); opts.loft: a hole knocked
+  // through the gable at local +x, at that height above the ground (an observation post in the loft)
   const house = (x, z, face, w, d, h, opts = {}) => {
-    const rot = face > 0 ? 0 : Math.PI;
-    const cx = x - Math.sin(rot) * (-d / 2), cz = z - Math.cos(rot) * (d / 2);   // centre: d/2 back from the front
+    const rot = opts.rot ?? (face > 0 ? 0 : Math.PI);
+    const cx = x - Math.sin(rot) * (d / 2), cz = z - Math.cos(rot) * (d / 2);   // centre: d/2 back from the front
     const { base, drop } = footing(cx, cz, rot, w, d);
     frame = new THREE.Matrix4().compose(new THREE.Vector3(cx, base, cz), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(1, 1, 1));
     const wall = MAP.dry ? (rand() < 0.5 ? 'render' : 'brick') : opts.wall || (rand() < 0.55 ? 'render' : 'brick'), tiles = opts.roof || (rand() < 0.65 ? 'tile' : 'slate');
@@ -248,6 +250,13 @@ export function buildVillage(scene) {
       }
       // the gables
       for (const s of [-1, 1]) put(wall, tri([s * w / 2, h, -s * d / 2], [s * w / 2, h, s * d / 2], [s * w / 2, h + hr, 0], [[-d / 2, h], [d / 2, h], [0, h + hr]], tile));
+      if (opts.loft) {
+        // the observers' hole, the tiles of the gable's edge knocked about round it, and the barn's own
+        // loft door below it (where the hay went in)
+        put('dark', box(0.08, 0.9, 1.4, w / 2 + 0.02, opts.loft - (base - H(cx, cz)), 0.25));
+        put('dark', box(0.08, 1.6, 1.3, w / 2 + 0.02, h - 0.3, -1.6));
+        put('wood', box(0.12, 0.1, 1.5, w / 2 + 0.06, h - 1.15, -1.6));
+      }
       openings(w, h, d / 2, storeys, true);
       openings(w, h, -d / 2, Math.min(storeys, 1), false);
       frame.multiply(new THREE.Matrix4().makeTranslation(0, h, 0));
@@ -372,6 +381,40 @@ export function buildVillage(scene) {
     for (const [w2, x2, z2, ry] of [[52, 0, 14, 0], [52, 0, -14, 0], [28, -26, 0, Math.PI / 2], [28, 26, 0, Math.PI / 2]]) {
       const g = box(w2, 1.4, 0.5, 0, 0.5, 0, st); g.rotateY(ry); g.translate(x2, 0, z2); put('stone', g);
     }
+  }
+
+  // ---------------- the farm behind our line ----------------
+  // A courtyard farm of the country: the house, the barn and the cart shed round a yard, a wall closing
+  // it, the ricks beside it (src/landscape.js). A few hundred yards behind our front line, it has been
+  // shelled: the house's roof holed, the cart shed knocked down. On the farmland the barn's loft is an
+  // observation post (the Farm OP, src/maps.js), looking out over the line through a hole knocked in the
+  // gable end. The barn is plastered over timber and clay and limewashed, the house brick (ASSUMED).
+  {
+    const keepRand = rand;
+    rand = mulberry(1913);
+    const F = MAP.farm, R = 0.3;
+    const front = (cx, cz, rot, d) => [cx + Math.sin(rot) * d / 2, cz + Math.cos(rot) * d / 2];
+    const op = (MAP.ops || []).find((o) => o.kind === 'loft');
+    { const [x, z] = front(F.x, F.z, R, 7); house(x, z, 1, 12, 7, 6.5, { rot: R, wall: 'brick', roof: 'tile', damage: 1 }); }
+    { const rb = R + Math.PI / 2, [x, z] = front(F.x + 22, F.z - 14, rb, 10); house(x, z, 1, 22, 10, 7, { rot: rb, wall: 'render', roof: 'tile', damage: op ? 0 : 1, loft: op ? op.eye : null }); }
+    { const [x, z] = front(F.x - 6, F.z - 24, R, 6); house(x, z, 1, 14, 6, 4, { rot: R, wall: 'brick', roof: 'tile', damage: 3 }); }
+    // the yard's wall, brick, broken down in places; a gateway on the side away from the line
+    frame = new THREE.Matrix4();
+    const yard = [[-8, 6], [34, 6], [34, -30], [-14, -30]];
+    for (let k = 0; k < yard.length; k++) {
+      const [ax, az] = yard[k], [bx, bz] = yard[(k + 1) % yard.length], L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 3);
+      for (let i = 0; i < n; i++) {
+        if (k === 0 && Math.abs(i - n * 0.55) < 1) continue;   // (the gateway)
+        if (rand() < 0.15) continue;                          // (knocked down)
+        const t = (i + 0.5) / n, lx = ax + (bx - ax) * t, lz = az + (bz - az) * t;
+        const wx = F.x + Math.cos(R) * lx + Math.sin(R) * lz, wz = F.z - Math.sin(R) * lx + Math.cos(R) * lz;
+        const hgt = rand() < 0.2 ? 0.5 + rand() * 0.8 : 2.0;
+        const g = box(L / n + 0.02, hgt + 0.5, 0.35, 0, (hgt - 0.5) / 2, 0);
+        g.rotateY(R - Math.atan2(bz - az, bx - ax)); g.translate(wx, H(wx, wz), wz);
+        parts.brick.push(g);
+      }
+    }
+    rand = keepRand;
   }
 
   // ---------------- merge, one mesh per material ----------------

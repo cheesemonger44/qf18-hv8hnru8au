@@ -236,7 +236,8 @@ export const SHELLED_GLSL = /* glsl */`
         float wet = ${MAP.dry ? '0.0' : 'step(0.86, hash12(c + 2.2))'};
         float pool = wet * smoothstep(0.5, 0.4, d * (1.0 + 0.08 * sin(ang * 5.0 + h * 30.0)));
         col = mix(col, vec3(0.034, 0.028, 0.022), pit * pit * 0.6 * vis);
-        col = mix(col, vec3(0.03, 0.028, 0.022), pool * vis);
+        // (in chalk country the water is milky with chalk; elsewhere brown)
+        col = mix(col, ${MAP.dry ? 'vec3(0.03, 0.028, 0.022)' : 'vec3(0.075, 0.074, 0.066)'}, pool * vis);
         gWater = max(gWater, pool * vis);
         // spoil round the lip: in chalk country chalk among the turned earth; an old crater's grown over
         col = mix(col, mix(${MAP.dry ? 'vec3(0.15, 0.14, 0.115), vec3(0.11, 0.095, 0.07)' : 'vec3(0.26, 0.25, 0.22), vec3(0.085, 0.066, 0.045)'}, vnS(p / 0.6 + h * 5.0)) * (0.8 + 0.4 * hash12(c + 5.3)), spoil * ${MAP.dry ? '0.38' : '0.5'} * vis);

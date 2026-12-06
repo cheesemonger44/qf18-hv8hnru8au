@@ -60,21 +60,23 @@ export function sandbagTexture(seed) {
   });
 }
 // spoil: earth and broken chalk thrown up from the digging, weathered: broad paler and darker patches,
-// with fine grit and flecks of chalk over them
+// with fine grit and flecks of chalk over them. In chalk country a trench is dug through a foot or two of
+// soil into the chalk, and most of what is thrown up is chalk: "the enemy parapet is whitish from the
+// chalk", our communication trenches "like long white mole-runs" (Masefield, The Old Front Line, 1917).
 export function spoilTexture(seed, chalk) {
   const rand = mulberry(seed);
   return canvasTex(256, 256, (g, W, Hh) => {
-    g.fillStyle = chalk ? '#6e665a' : '#52443a'; g.fillRect(0, 0, W, Hh);
+    g.fillStyle = chalk ? '#7f7a6e' : '#52443a'; g.fillRect(0, 0, W, Hh);
     for (let i = 0; i < 90; i++) {
-      const pale = rand() < (chalk ? 0.45 : 0.15);
-      g.fillStyle = pale ? `rgba(150,144,128,${0.12 + rand() * 0.2})` : `rgba(58,48,36,${0.12 + rand() * 0.2})`;
+      const pale = rand() < (chalk ? 0.55 : 0.15);
+      g.fillStyle = pale ? `rgba(${chalk ? '182,178,166' : '150,144,128'},${0.14 + rand() * 0.22})` : `rgba(58,48,36,${0.12 + rand() * 0.2})`;
       // (drawn wrapped, so the tile repeats without a seam)
       const x = rand() * W, y = rand() * Hh, rx = 12 + rand() * 40, ry = 8 + rand() * 26, a = rand() * 3;
       for (const dx of [-W, 0, W]) for (const dy of [-Hh, 0, Hh]) { g.beginPath(); g.ellipse(x + dx, y + dy, rx, ry, a, 0, 6.3); g.fill(); }
     }
     for (let i = 0; i < 6000; i++) {
-      const pale = rand() < (chalk ? 0.3 : 0.08);
-      g.fillStyle = pale ? `rgba(196,190,174,${0.2 + rand() * 0.45})` : `rgba(${40 + rand() * 50 | 0},${32 + rand() * 40 | 0},${24 + rand() * 28 | 0},${0.2 + rand() * 0.35})`;
+      const pale = rand() < (chalk ? 0.38 : 0.08);
+      g.fillStyle = pale ? `rgba(${chalk ? '214,210,198' : '196,190,174'},${0.2 + rand() * 0.45})` : `rgba(${40 + rand() * 50 | 0},${32 + rand() * 40 | 0},${24 + rand() * 28 | 0},${0.2 + rand() * 0.35})`;
       g.fillRect(rand() * W, rand() * Hh, 1 + rand() * 2.2, 1 + rand() * 2.2);
     }
   });

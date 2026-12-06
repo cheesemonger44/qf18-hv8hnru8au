@@ -13,7 +13,7 @@ import { H } from './ground.js';
 // group: how they are listed in the Target box
 const FRONT = 'Their front system', BEHIND = 'Behind their front', DEEP = 'Their second line and beyond';
 export const TARGETS = [
-  { id: 'wire', group: FRONT, name: `${ENEMY} wire`, sub: 'the belt in front of their front line', x: 60, z: zGerman(60) + 26, ammo: 'shrapnel', look: 70 },
+  { id: 'wire', group: FRONT, name: `${ENEMY} wire`, sub: MAP.dry ? 'the belt in front of their front line' : 'the belt in front of their front line: not galvanised, rusted black, it shows up black a long way off', x: 60, z: zGerman(60) + 26, ammo: 'shrapnel', look: 70 },
   { id: 'front', group: FRONT, name: `${ENEMY} front-line trench`, sub: 'infantry in the fire bays', x: -240, z: zGerman(-240), ammo: 'shrapnel', look: 70 },
   { id: 'mg', group: FRONT, name: 'Machine-gun post', sub: MAP.dry ? 'a stone sangar roofed with timber, in their front line' : 'a concrete emplacement in their front line', x: MAP.mgX, z: zGerman(MAP.mgX), ammo: 'he', look: 55 },
   { id: 'support', group: FRONT, name: 'Support trench', sub: '200 yds behind their front line', x: -120, z: zSupport(-120), ammo: 'he', look: 70 },
@@ -263,7 +263,7 @@ export function buildTargets(scene) {
     // of each outpost; the ground between open, covered by fire
     for (const r of REDOUBTS) belt(r.zf, 20, 6, 'thin', -1, { x0: r.x0 - 25, x1: r.x1 + 25, height: 0.8, state: { cut: 0.2, patched: 0.05 } });
     for (const ox of OUTPOSTS) belt(zBritish, -14, 4, 'thin', 1, { x0: ox - 30, x1: ox + 30, height: 0.75, state: { cut: 0.05, patched: 0.1 } });
-    belt(zSecond, 24, 6, 'thin', -1, { x0: SECOND_X0, x1: SECOND_X1, state: { cut: 0.05, patched: 0.02 } });
+    belt(zSecond, 24, 6, 'thin', -1, { x0: SECOND_X0, x1: SECOND_X1, height: 0.8, state: { cut: 0.05, patched: 0.02 } });
   } else {
     // theirs: two belts, each about 30 yds deep and 15 yds apart, 3–5 ft high (Wynne): the nearer starting
     // 10 m out (ASSUMED); much of it cut by our fire, some of it patched. Not parallel to the trench: laid in a
