@@ -489,6 +489,7 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
       vec3 earth = vec3(0.10, 0.085, 0.058) * (0.85 + 0.3 * m3);
       col = mix(col, mix(earth, earth * 0.7, rut), onTrack * (0.35 + 0.65 * smoothstep(0.25, 0.45, e)));
       gBump -= onTrack * rut * 0.07 * nearK;
+      gTrod = max(gTrod, onTrack * (0.5 + 0.5 * rut));
     }
     // the roads: two wheel ruts worn into them, and loose stones
     {
@@ -497,6 +498,7 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
       col = mix(col, col * 0.72, rut * 0.8);
       col *= 1.0 + (m3 - 0.5) * 0.22 * road * nearK;
       gBump += (-rut * 0.06 + m3 * 0.02 * road) * nearK;
+      gTrod = max(gTrod, road * (0.6 + 0.4 * rut));
     }
     return shelling(p, col);
   }
@@ -523,6 +525,7 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
     c = mix(c, trodden, worn * 0.6);
     c = mix(c, bare, clamp(patchy * 0.45 + path * 0.9, 0.0, 1.0) * worn);
     gBump -= path * worn * 0.025 * nearK;
+    gTrod = max(gTrod, worn * (0.3 + 0.7 * clamp(patchy * 0.45 + path * 0.9, 0.0, 1.0)));
     return c;
   }
 `;

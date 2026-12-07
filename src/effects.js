@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { H } from './ground.js';
 import { MAP } from './maps.js';
+import { FX_UNIFORMS, FX_NOISE_GLSL, FX_MIST_GLSL } from './sky.js';
 
 const _v = new THREE.Vector3();
 
@@ -35,7 +36,9 @@ export class Particles {
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      defines: additive ? { ADDITIVE: '' } : {},
       uniforms: {
+        fxMist: FX_UNIFORMS.fxMist, fxMist2: FX_UNIFORMS.fxMist2, fxSun: FX_UNIFORMS.fxSun,
         map: { value: texture },
         fogColor: { value: fog ? fog.color : new THREE.Color() },
         fogDensity: { value: fog ? fog.density : 0 },
@@ -68,6 +71,8 @@ export class Particles {
         uniform sampler2D map; uniform vec3 fogColor; uniform float fogDensity; uniform float lit;
         uniform vec3 sunCol; uniform vec3 ambCol; uniform vec3 sunDir;
         varying vec2 vUv; varying vec2 vQuad; varying float vAlpha; varying vec3 vCol; varying float vDepth; varying vec3 vWPos; varying float vGround; varying float vSize;
+        ${FX_NOISE_GLSL}
+        ${FX_MIST_GLSL}
         void main(){
           vec4 t = texture2D(map, vUv);
           float a = t.a * vAlpha;
@@ -96,6 +101,13 @@ export class Particles {
           }
           float f = 1.0 - exp(-fogDensity * fogDensity * vDepth * vDepth);
           col = mix(col, fogColor, clamp(f, 0.0, 1.0));
+          // and the weather's layer, the mist or the rain or snow (src/sky.js), as everything else
+          float mt = fxMistTau(vWPos);
+          #ifdef ADDITIVE
+          a *= exp(-mt);
+          #else
+          if (mt > 0.0) col = fxMistOver(col, fogColor, vWPos, mt);
+          #endif
           gl_FragColor = vec4(col, a);
         }`,
     });

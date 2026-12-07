@@ -1216,10 +1216,10 @@ async function main() {
       if (!op.serves.includes(p.battery)) continue;
       // an air burst is seen where it bursts; the smoke of a ground burst rises above it
       const seen = bp.clone(); if (kind !== 'air') seen.y += 5;
-      let why = sightLine(op.eye, seen, env.sky.W.fog, env.sky.haze);
+      let why = sightLine(op.eye, seen, env.opticalDepth, env.sky.haze);
       // in dry country, the dust of the bombardment hanging over the target (effects.js)
       if (!why && fx.dustAt) { const D = fx.dustAt(bp.x, bp.z), t = THREE.MathUtils.clamp((D - 3) / 6, 0, 1); if (Math.random() < t * t * (3 - 2 * t)) why = 'dust'; }
-      const rec = { id: p.id, b: p.battery, kind, along, lineDeg, up, why, barrage: inBarrage, night: env.sky.L.day < 0.25 };
+      const rec = { id: p.id, b: p.battery, kind, along, lineDeg, up, why, wx: state.weather, barrage: inBarrage, night: env.sky.L.day < 0.25 };
       op.log.unshift(rec);
       if (op.log.length > 7) op.log.pop();
       const w = obsWait.find((x) => x.p === p && x.op === op);
@@ -1230,7 +1230,7 @@ async function main() {
   }
   const describe = (r) => {
     if (r.why === 'ground') return '<i>unobserved: hidden by the lie of the ground</i>';
-    if (r.why === 'mist') return '<i>unobserved: lost in the mist</i>';
+    if (r.why === 'mist') return `<i>unobserved: lost in the ${{ rain: 'rain', snow: 'falling snow', mist: 'mist' }[r.wx] || 'haze'}</i>`;
     if (r.why === 'haze') return '<i>unobserved: lost in the heat haze</i>';
     if (r.why === 'dust') return '<i>unobserved: hidden by the dust over the target</i>';
     const kind = r.kind === 'he' ? 'H.E.' : r.kind === 'gas' ? 'gas' : r.kind === 'air' ? `air burst, <span>${fmtHeight(r.up)}</span> up` : 'graze';
@@ -3040,7 +3040,7 @@ async function main() {
     const b = P.battery, t = TARGETS.find((x) => x.id === 'mg');
     if (barrage.has(b)) { barrage.stop(); relayBarrageGuns(); syncBarrage(); }
     const look = new THREE.Vector3(t.x, t.y + 1.5, t.z);
-    const sees = (op) => !sightLine(op.eye, look.clone().setY(look.y + 4), env.sky.W.fog);
+    const sees = (op) => !sightLine(op.eye, look.clone().setY(look.y + 4), env.opticalDepth);
     const mine = OPS.filter((o) => o.serves.includes(b));
     const op = mine.find((o) => o.kind !== 'trench' && sees(o)) || mine.find(sees) || mine[0] || OPS[0];
     Object.assign(mission, { on: true, op, look, t, b });

@@ -42,15 +42,116 @@ export const clockText = (h) => { const m = Math.round(((h % 24) + 24) % 24 * 60
 // The weather. cover: how much of the sky the cloud covers; sun: how much of the sun's light gets through;
 // hemi: the light from the whole sky; fog: haze (FogExp2 density); fogCol: its colour by day; the sky
 // shader's turbidity, rayleigh and mie; precip: rain or snow falling; wet / snow: on the ground.
+// layer: a second fog, lying in the low ground and thinning upwards (FX, below): k its density at the low
+// ground (per metre), hs its scale height (m), patch how much it varies from place to place (0 to 1), scale
+// the size of its banks or showers (m), drift how fast they move with the wind (times the wind's speed).
+//   · mist: a few tens of metres deep, so it fills the valleys and the low ground and leaves the higher
+//     ground standing out of it, in banks drifting slowly on the air
+//   · rain and snow: the falling rain or snow itself, as deep as the cloud is high, heavier and lighter
+//     showers drifting across the country with the wind
 export const WEATHER = {
   clear: { name: 'Clear', note: 'A clear sky and good visibility', cover: 0.08, sun: 1.05, hemi: 0.45, fog: 0.00011, fogCol: [0.66, 0.74, 0.81], turb: 2.0, ray: 1.7, mie: 0.0025 },
   fair: { name: 'Fair', note: 'Some cloud, the sun in and out', cover: 0.42, sun: 1.0, hemi: 0.5, fog: 0.00018, fogCol: [0.68, 0.74, 0.79], turb: 2.4, ray: 2.0, mie: 0.003 },
   overcast: { name: 'Overcast', note: 'No shadows to show up trenches in photographs, and a dull light for observers', cover: 1, sun: 0.16, hemi: 1.0, fog: 0.00042, fogCol: [0.62, 0.64, 0.66], turb: 8, ray: 0.7, mie: 0.008 },
-  rain: { name: 'Rain', note: 'Poor visibility, and the ground turning to mud', cover: 1, sun: 0.08, hemi: 0.8, fog: 0.0012, fogCol: [0.5, 0.53, 0.55], turb: 10, ray: 0.5, mie: 0.01, precip: 'rain', wet: 1 },
-  mist: { name: 'Mist', note: 'The observers could not see their targets, nor the enemy the attack', cover: 0.3, sun: 0.5, hemi: 0.75, fog: 0.0026, fogCol: [0.74, 0.76, 0.77], turb: 6, ray: 1.0, mie: 0.006 },
-  snow: { name: 'Snow', note: 'Snow and sleet showers', cover: 1, sun: 0.12, hemi: 0.95, fog: 0.0015, fogCol: [0.66, 0.68, 0.71], turb: 9, ray: 0.6, mie: 0.009, precip: 'snow', snow: 1 },
+  rain: { name: 'Rain', note: 'Poor visibility, and the ground turning to mud', cover: 1, sun: 0.08, hemi: 0.8, fog: 0.0005, fogCol: [0.5, 0.53, 0.55], turb: 10, ray: 0.5, mie: 0.01, precip: 'rain', wet: 1,
+    layer: { k: 0.0011, hs: 600, patch: 0.85, scale: 650, drift: 3 } },
+  mist: { name: 'Mist', note: 'The observers could not see their targets, nor the enemy the attack', cover: 0.3, sun: 0.5, hemi: 0.75, fog: 0.0005, fogCol: [0.5, 0.515, 0.525], turb: 6, ray: 1.0, mie: 0.006,
+    layer: { k: 0.0055, hs: 24, patch: 0.75, scale: 230, drift: 0.35 } },
+  snow: { name: 'Snow', note: 'Snow and sleet showers', cover: 1, sun: 0.12, hemi: 0.95, fog: 0.0005, fogCol: [0.66, 0.68, 0.71], turb: 9, ray: 0.6, mie: 0.009, precip: 'snow', snow: 1,
+    layer: { k: 0.002, hs: 600, patch: 0.85, scale: 520, drift: 2.2 } },
 };
 export const WEATHER_IDS = Object.keys(WEATHER);
+
+// ---------------- the mist, and the weather on everything ----------------
+// Shader uniforms shared by every material (environment.js puts them in three's own uniforms, so each
+// material made from them holds these same arrays, and setting them here sets them everywhere):
+//   FX.mist: the weather's layer (above): its density at the low ground, scale height, and how far its banks
+//            or showers have drifted (x, z, m)
+//   FX.mist2: how patchy it is, 1 / the size of the patches, the height of the low ground it lies on
+//   FX.sun: the direction to the sun (or moon), and how brightly it shines through the mist
+//   FX.wx: how wet things are, how much snow lies on them, the time (s), how hard it is raining or snowing
+export const FX = { mist: new Float32Array(4), mist2: new Float32Array(4), sun: new Float32Array(4), wx: new Float32Array(4) };
+export const FX_UNIFORMS = { fxMist: { value: FX.mist }, fxMist2: { value: FX.mist2 }, fxSun: { value: FX.sun }, fxWx: { value: FX.wx } };
+
+// value noise (also in JS below, to the same numbers, for the observers' lines of sight); guarded, as it is
+// in three's common chunk and again with the fog's (a shader may have either)
+export const FX_NOISE_GLSL = /* glsl */`
+  #ifndef FX_NOISE
+  #define FX_NOISE
+  float fxHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  float fxNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(fxHash(i), fxHash(i + vec2(1.0, 0.0)), f.x), mix(fxHash(i + vec2(0.0, 1.0)), fxHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+  #endif`;
+// The layer between the eye (cameraPosition) and a point w: its optical depth (the light from w reaching the
+// eye is exp(−that)), and its colour. The density falls off exponentially with height above the low ground,
+// so along a straight ray its integral is exact; its banks or showers (fxPatch) are taken at three points
+// along the ray, each weighed by how much of the layer lies there.
+export const FX_MIST_GLSL = /* glsl */`
+  uniform vec4 fxMist; uniform vec4 fxMist2; uniform vec4 fxSun;
+  float fxPatch(vec2 xz) {
+    vec2 q = (xz - fxMist.zw) * fxMist2.y;
+    float n = 0.65 * fxNoise(q) + 0.35 * fxNoise(q * 2.7 + 5.2);
+    return 1.0 + fxMist2.x * (1.7 * smoothstep(0.25, 0.75, n) - 0.85);   // (0.15 to 1.85 of the mean, if fully patchy)
+  }
+  float fxMistTau(vec3 w) {
+    if (fxMist.x <= 0.0) return 0.0;
+    vec3 ray = w - cameraPosition;
+    float D = length(ray);
+    float h0 = max((cameraPosition.y - fxMist2.z) / fxMist.y, -1.5), h1 = max((w.y - fxMist2.z) / fxMist.y, -1.5);
+    float dh = h1 - h0, e0 = exp(-h0), e1 = exp(-h1);
+    float mean = abs(dh) < 1e-3 ? e0 : (e0 - e1) / dh;
+    float a0 = exp(-mix(h0, h1, 0.15)), a1 = exp(-mix(h0, h1, 0.5)), a2 = exp(-mix(h0, h1, 0.9));
+    vec2 c = cameraPosition.xz, r = ray.xz;
+    float n = (a0 * fxPatch(c + r * 0.15) + a1 * fxPatch(c + r * 0.5) + a2 * fxPatch(c + r * 0.9)) / max(a0 + a1 + a2, 1e-6);
+    return fxMist.x * D * mean * n;
+  }
+  // (lit by the sky, and looking towards the sun, by the sun shining through it: the mist glows round it)
+  vec3 fxMistCol(vec3 fogCol, vec3 dir) {
+    float mu = max(dot(dir, fxSun.xyz), 0.0);
+    return fogCol * (1.0 + fxSun.w * (0.5 * pow(mu, 5.0) + 1.6 * pow(mu, 40.0)));
+  }
+  // The colour col of the point w seen through it: dimmed by it, and the mist's own light added. A thin mist
+  // gives back less light than it takes away (only a thick one, light scattered and scattered again in it,
+  // shines as brightly as the sky), so its light is taken as for a somewhat thinner layer: the ground under a
+  // thin mist is veiled and greyed, not whitened.
+  vec3 fxMistOver(vec3 col, vec3 fogCol, vec3 w, float tau) {
+    return col * exp(-tau) + fxMistCol(fogCol, normalize(w - cameraPosition)) * (1.0 - exp(-0.5 * tau));
+  }`;
+// the same in JS
+const fract = (x) => x - Math.floor(x);
+const fxHash = (x, y) => {
+  let a = fract(x * 0.1031), b = fract(y * 0.1031), c = a;
+  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
+  a += d; b += d; c += d;
+  return fract((a + b) * c);
+};
+const fxNoise = (x, y) => {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  let fx = x - ix, fy = y - iy;
+  fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const a = fxHash(ix, iy), b = fxHash(ix + 1, iy), c = fxHash(ix, iy + 1), d = fxHash(ix + 1, iy + 1);
+  const ab = a + (b - a) * fx, cd = c + (d - c) * fx;
+  return ab + (cd - ab) * fy;
+};
+export const fxPatch = (x, z) => {
+  const qx = (x - FX.mist[2]) * FX.mist2[1], qz = (z - FX.mist[3]) * FX.mist2[1];
+  const n = 0.65 * fxNoise(qx, qz) + 0.35 * fxNoise(qx * 2.7 + 5.2, qz * 2.7 + 5.2);
+  return 1 + FX.mist2[0] * (1.7 * sstep(0.25, 0.75, n) - 0.85);
+};
+export function fxMistTau(a, b) {
+  const k = FX.mist[0], hs = FX.mist[1], ref = FX.mist2[2];
+  if (k <= 0) return 0;
+  const D = a.distanceTo(b);
+  const h0 = Math.max((a.y - ref) / hs, -1.5), h1 = Math.max((b.y - ref) / hs, -1.5);
+  const dh = h1 - h0, e0 = Math.exp(-h0), e1 = Math.exp(-h1);
+  const mean = Math.abs(dh) < 1e-3 ? e0 : (e0 - e1) / dh;
+  let num = 0, den = 0;
+  for (const t of [0.15, 0.5, 0.9]) {
+    const w = Math.exp(-(h0 + (h1 - h0) * t));
+    num += w * fxPatch(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t); den += w;
+  }
+  return k * D * mean * num / Math.max(den, 1e-6);
+}
 
 // ---------------- the light for a sun position and weather ----------------
 const sunColAt = (e) => {
@@ -138,51 +239,82 @@ export function buildNight(scene) {
 }
 
 // ---------------- rain and snow ----------------
-// Drops (short streaks) or flakes in a box round the camera. Each is anchored in the world, falling and
-// drifting with the wind, and wraps round the box, so moving the camera moves through them.
+// Drops or flakes in a box round the camera. Each is anchored in the world, falling and drifting with the
+// wind, and wraps round the box, so moving the camera moves through them. Each is a small square drawn
+// facing the eye:
+//   · a raindrop as the streak it makes in the eye (its fall over about 1/20 s: some 40 cm), a hair wide,
+//     fading along its tail. Bigger drops fall faster (about 6 to 11 m/s); a streak drawn wider than the drop
+//     is (a distant one, a pixel wide) is fainter in proportion, so the rain thins into the distance.
+//   · a snowflake as a soft round fleck, 1 to 3 cm across (the big, wet flakes of a shower near freezing,
+//     several crystals stuck together), falling at about a metre a second and fluttering from side to side as
+//     it falls; seen against the bright sky, a flake is the grey of its shaded underside.
+// How many of them fall goes with how hard it is raining or snowing where you stand (amount, 0–1).
+// The rain or snow further off is the weather's layer (the fog above, FX).
 export function buildPrecip(scene) {
   const make = (kind) => {
-    const rain = kind === 'rain', N = rain ? 14000 : 9000;
-    const box = rain ? new THREE.Vector3(70, 36, 70) : new THREE.Vector3(60, 30, 60);
-    const verts = rain ? 2 : 1;
-    const seed = new Float32Array(N * verts * 3), end = new Float32Array(N * verts);
-    const rnd = mulberry32(rain ? 7 : 11);
-    for (let i = 0; i < N; i++) {
-      const s = [rnd(), rnd(), rnd()];
-      for (let k = 0; k < verts; k++) { seed.set(s, (i * verts + k) * 3); end[i * verts + k] = k; }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(seed, 3));
-    geo.setAttribute('aEnd', new THREE.BufferAttribute(end, 1));
+    const rain = kind === 'rain', N = rain ? 34000 : 30000;
+    const box = rain ? new THREE.Vector3(56, 30, 56) : new THREE.Vector3(44, 24, 44);
+    const geo = new THREE.InstancedBufferGeometry();
+    // the square: x across (−1 to 1), y along (0 to 1: the drop itself, then its streak)
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const seed = new Float32Array(N * 4), rnd = mulberry32(rain ? 7 : 11);
+    for (let i = 0; i < N * 4; i++) seed[i] = rnd();
+    geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4));
+    geo.instanceCount = N;
     const uniforms = {
-      uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uBox: { value: box }, uFall: { value: rain ? 8.5 : 1.1 },
-      uWind: { value: new THREE.Vector2() }, uLight: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 1 }, uPx: { value: 1 },
+      uTime: { value: 0 }, uBox: { value: box }, uFall: { value: rain ? 8.5 : 1.0 }, uWind: { value: new THREE.Vector2() },
+      uLight: { value: new THREE.Color(1, 1, 1) }, uProj: { value: 1000 }, uAmount: { value: 1 },
     };
     const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, fog: false, uniforms,
-      vertexShader: `
-        attribute float aEnd; uniform float uTime, uFall, uPx; uniform vec3 uCam, uBox; uniform vec2 uWind;
-        varying float vA;
+      transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, uniforms,
+      vertexShader: /* glsl */`
+        attribute vec4 aSeed;
+        uniform float uTime, uFall, uProj, uAmount; uniform vec3 uBox; uniform vec2 uWind;
+        varying float vA; varying vec2 vC; varying float vUp;
         void main(){
-          vec3 s = position * uBox;
-          vec3 drift = vec3(uWind.x, -uFall, uWind.y) * uTime;
-          ${rain ? '' : 'drift.x += sin(uTime * 1.3 + position.z * 40.0) * 0.35; drift.z += cos(uTime * 1.1 + position.x * 40.0) * 0.35;'}
-          vec3 p = mod(s + drift - uCam + uBox * 0.5, uBox) - uBox * 0.5 + uCam;
-          ${rain ? 'p -= normalize(vec3(uWind.x, -uFall, uWind.y)) * aEnd * 0.55;' : ''}
-          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          float r = aSeed.w;
+          vC = vec2(position.x, ${rain ? 'position.y' : 'position.y * 2.0 - 1.0'});
+          if (fract(r * 17.31) > uAmount) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vA = 0.0; vUp = 0.0; return; }
+          vec3 s = aSeed.xyz * uBox;
+          ${rain ? `
+          vec3 vel = vec3(uWind.x, -uFall * (0.7 + 0.6 * fract(r * 5.13)), uWind.y);
+          vec3 p = mod(s + vel * uTime - cameraPosition + uBox * 0.5, uBox) - uBox * 0.5 + cameraPosition;
+          vec3 dir = normalize(vel), toEye = cameraPosition - p;
+          float d = length(toEye);
+          vec3 side = normalize(cross(dir, toEye / max(d, 1e-3)));
+          float w = max(0.0012, 0.75 * d / uProj);
+          vec3 q = p - dir * length(vel) * 0.045 * (0.8 + 0.4 * fract(r * 2.9)) * position.y + side * w * position.x;
+          gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
+          vA = clamp(0.004 / w, 0.0, 1.0) * (0.45 + 0.55 * fract(r * 3.77));` : `
+          vec3 drift = vec3(uWind.x, -uFall * (0.65 + 0.7 * fract(r * 5.13)), uWind.y) * uTime;
+          float ph = r * 6.2832, f = 0.45 + 0.9 * fract(r * 7.7);
+          drift.x += sin(uTime * f + ph) * 0.4 + sin(uTime * f * 2.3 + ph * 3.0) * 0.1;
+          drift.z += cos(uTime * f * 0.83 + ph * 1.7) * 0.4;
+          vec3 p = mod(s + drift - cameraPosition + uBox * 0.5, uBox) - uBox * 0.5 + cameraPosition;
+          vec4 mv = viewMatrix * vec4(p, 1.0);
+          float d = max(-mv.z, 0.05);
+          float px = (0.012 + 0.022 * fract(r * 11.3)) * uProj / d, drawn = max(px, 2.2);
+          mv.xy += vC * 0.5 * drawn * d / uProj;
           gl_Position = projectionMatrix * mv;
-          float d = -mv.z;
-          vA = (1.0 - smoothstep(uBox.x * 0.3, uBox.x * 0.5, length(p.xz - uCam.xz))) * smoothstep(0.3, 1.5, d);
-          ${rain ? 'vA *= mix(0.9, 0.25, aEnd);' : 'gl_PointSize = clamp(uPx * 40.0 / d, 1.0, 9.0);'}
+          vA = min(1.0, px / 2.0) * 0.9;
+          vUp = normalize(p - cameraPosition).y;`}
+          vA *= (1.0 - smoothstep(uBox.x * 0.3, uBox.x * 0.5, length(p.xz - cameraPosition.xz))) * smoothstep(0.35, 1.2, d);
+          ${rain ? 'vUp = 0.0;' : ''}
         }`,
-      fragmentShader: `
-        uniform vec3 uLight; uniform float uOpacity; varying float vA;
+      fragmentShader: /* glsl */`
+        uniform vec3 uLight; varying float vA; varying vec2 vC; varying float vUp;
         void main(){
-          ${rain ? 'float a = 0.32;' : 'vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.15, length(d)) * 0.85;'}
-          gl_FragColor = vec4(uLight, a * vA * uOpacity);
+          ${rain ? `
+          float a = (1.0 - vC.x * vC.x) * smoothstep(0.0, 0.12, vC.y) * (1.0 - vC.y) * vA * 0.8;
+          vec3 col = uLight;` : `
+          float a = smoothstep(1.0, 0.3, dot(vC, vC)) * vA;
+          vec3 col = uLight * mix(1.05, 0.3, smoothstep(-0.02, 0.25, vUp));`}
+          if (a < 0.002) discard;
+          gl_FragColor = vec4(col, a);
         }`,
     });
-    const obj = rain ? new THREE.LineSegments(geo, mat) : new THREE.Points(geo, mat);
+    const obj = new THREE.Mesh(geo, mat);
     obj.frustumCulled = false;
     obj.visible = false;
     obj.renderOrder = 3;
@@ -192,15 +324,16 @@ export function buildPrecip(scene) {
   const sets = { rain: make('rain'), snow: make('snow') };
   return {
     sets,
-    update(kind, t, camera, wind, light, px) {
+    // proj: pixels per unit at a metre off (the drawing's height / 2 tan(fov / 2))
+    update(kind, t, camera, wind, light, proj, amount = 1) {
       for (const [k, s] of Object.entries(sets)) {
         s.obj.visible = k === kind;
         if (k !== kind) continue;
         s.uniforms.uTime.value = t;
-        s.uniforms.uCam.value.copy(camera.position);
         s.uniforms.uWind.value.set(wind.x, wind.z).multiplyScalar(k === 'rain' ? 1.4 : 1.6);
         s.uniforms.uLight.value.copy(light);
-        s.uniforms.uPx.value = px;
+        s.uniforms.uProj.value = proj;
+        s.uniforms.uAmount.value = amount;
       }
     },
   };

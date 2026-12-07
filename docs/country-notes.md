@@ -54,7 +54,7 @@ farm a set of boxes, the sky bleached nearly white, the distance lost in haze. S
 - **White clouds.** Fair-weather cloud is now brighter than the blue round it, white in the sun with grey
   undersides; an overcast stays a grey lid.
 - **Clearer distance.** The haze is a quarter to a third thinner on clear, fair and overcast days, so the
-  far country shows. Mist, rain and snow are unchanged.
+  far country shows. (Mist, rain and snow were left as they were then; redone on 7 Dec 2026, below.)
 
 ### The fields in their season (src/landscape.js, fieldColour)
 
@@ -136,6 +136,49 @@ Palestine, where the straw is heaped by the threshing floors.
   chalk: "whitish from the chalk", "long white mole-runs" (MASEFIELD).
 - **Milky water.** In chalk country the water standing in shell holes is a milky grey-green, not brown.
 
+## Rain, snow and mist (7 Dec 2026; src/sky.js, src/environment.js)
+
+The user asked for the rain, snow and mist to look better. Before: rain was evenly scattered white sticks a
+pixel wide with no splashes; snow was dots too small to see beyond a couple of metres, with the grass
+poking through it as dark speckles; mist was the same haze as any other weather, only thicker, ending at a
+hard line against a blue sky. Nothing here was read from a source: the figures below are common physics or
+judged by eye, and what is chosen is marked ASSUMED.
+
+- **A second fog for the weather** (FX in src/sky.js), drawn by every material over the haze. Its density
+  falls off exponentially with height above the low ground, so its integral along a line of sight is exact,
+  and it varies from place to place in banks or showers that drift with the wind.
+  - **Mist**: about 25 m deep (scale height 24 m), so it fills the valleys and leaves the ridges and tree tops
+    above it. At the low ground its density is such that a mean visibility is about 550 m (thicker and
+    thinner banks from about 350 m to 1.5 km). Strictly, under 1 km is fog; the button keeps the name Mist. The banks are
+    about 230 m across and drift at a third of the wind's speed. ASSUMED.
+  - **Rain and snow**: deep (scale height 600 m, as high as low cloud), visibility at the ground about 2.7 km
+    in rain and 1.5 km in snow on average, heavier and lighter in showers about 500 to 650 m across that drift
+    at two to three times the surface wind's speed (the wind higher up being stronger). ASSUMED.
+  - A thin mist gives back less light than it takes away; only a thick one, light scattered again and again in
+    it, shines as brightly as the sky. So its own light is reckoned as for a layer about half as thick: the
+    ground under a thin mist is greyed, not whitened. (A simplification, chosen by eye.)
+  - The mist's colour on a misty day is duller than the bright sky's (the sky is veiled to it near the
+    horizon), so the mist matches the light on the ground under it. Looking towards the sun the mist glows
+    round it.
+- **The sky and clouds** are veiled by the same fog along the line of sight to them: wholly at the horizon,
+  little overhead when the mist is shallow.
+- **Raindrops** fall at about 6 to 11 m/s (bigger drops faster: the usual terminal speeds of drops 1 to 4 mm
+  across) and are drawn as the streak a drop makes in the eye over about 1/20 s, about 40 cm long.
+- **Snowflakes** fall at about 0.6 to 1.4 m/s, the usual speed of snowflakes, and flutter from side to side.
+  They are drawn 1 to 3 cm across, the size of the large wet flakes of a shower near freezing. Against a
+  bright overcast sky a flake shows as its shaded underside, darker than the sky.
+- **Wet** (every MeshStandardMaterial, through three's lights_physical_fragment chunk): darker, and a little
+  glossier on the tops of things. **The ground in rain** (its own shader): the trodden and churned ground
+  darker and glossier as mud, water standing in its ruts, footpaths and hollows near the camera, ringed by
+  the drops falling on it, one drop at a time in each 25 cm square.
+- **Snow lying** (every MeshStandardMaterial): on whatever faces up to the sky, so the parapets, sandbags,
+  dugout roofs, boxes and trees carry it. **On the ground**: deeper in the hollows, the ridges of the
+  furrows and the tussocks showing through, trodden to grey slush on the paths, tracks and round the guns,
+  patchy on churned ground. **The grass**: most blades buried, the taller tufts standing out, bowed.
+- **The observers' lines of sight** (src/ops.js) use the same fog, worked out the same way in JS, so a
+  burst is lost exactly when it would be lost to the eye: less than 5% of its light getting through, the
+  meteorologists' measure of visibility.
+
 ## Not done
 
 - **Lynchets** (MASEFIELD): the steep banks between the strips on the chalk slopes. They need the ground's
@@ -146,3 +189,6 @@ Palestine, where the straw is heaped by the threshing floors.
   shown (not researched here).
 - **The farm's interior**, and the village damaged by season (more knocked about later in the war). (The
   farm is shelled to a ruin on every map since 7 Dec 2026: docs/battlefield-notes.md.)
+- **Weather**: no splashes on anything but the ground, no water running off roofs or down the trench
+  walls, no snow on the moving men or guns that is brushed off as they work (snow settles on their upper
+  surfaces by the direction they face), and no frozen puddles.

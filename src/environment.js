@@ -9,7 +9,7 @@ import { onEmplacement, wornAt } from './emplacements.js';
 import { wearAt } from './wear.js';
 import { nearRoad } from './roadplan.js';
 import { nearFootpath } from './footpaths.js';
-import { WEATHER, lightFor, dirFrom, buildNight, buildPrecip } from './sky.js';
+import { WEATHER, lightFor, dirFrom, buildNight, buildPrecip, FX, FX_UNIFORMS, FX_NOISE_GLSL, FX_MIST_GLSL, fxPatch, fxMistTau } from './sky.js';
 
 // where the sun starts (degrees; azimuth from north, clockwise), until env.setSky places it for the time of day
 export const SUN_ELEVATION = 19;
@@ -31,7 +31,11 @@ THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
   #else
     uniform float fogNear; uniform float fogFar;
   #endif
+  ${FX_NOISE_GLSL}
+  ${FX_MIST_GLSL}
 #endif`;
+// (then the weather's own layer, the mist or the rain or snow, nearer the eye than the haze beyond it: FX in
+// src/sky.js)
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   #ifdef FOG_EXP2
     float fogH0 = max(0.0, cameraPosition.y - ${FOG_REF.toFixed(1)} - 25.0) / ${FOG_HS.toFixed(1)};
@@ -42,7 +46,35 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
     float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
   #endif
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
+  float fxTau = fxMistTau(vFogWorld);
+  if (fxTau > 0.0) gl_FragColor.rgb = fxMistOver(gl_FragColor.rgb, fogColor, vFogWorld, fxTau);
 #endif`;
+// The weather's uniforms (FX, src/sky.js) in every material that has fog, built in or (src/stoves.js) made
+// from three's fog uniforms; its noise in every shader.
+for (const lib of Object.values(THREE.ShaderLib)) if (lib.uniforms && lib.uniforms.fogColor) Object.assign(lib.uniforms, FX_UNIFORMS);
+Object.assign(THREE.UniformsLib.fog, FX_UNIFORMS);
+THREE.ShaderChunk.common += FX_NOISE_GLSL;
+// The weather on everything (every MeshStandardMaterial; the ground and the grass do their own, and define
+// FX_OWN_WEATHER): in rain, wet: darker, and glossier where the water runs off it; in snow, snow lying on
+// whatever faces up to the sky. Not on anything already glossy (water, glass, oil).
+THREE.ShaderChunk.lights_physical_pars_fragment = 'uniform vec4 fxWx;\n' + THREE.ShaderChunk.lights_physical_pars_fragment;
+THREE.ShaderChunk.lights_physical_fragment = `
+#ifndef FX_OWN_WEATHER
+if ((fxWx.x > 0.0 || fxWx.y > 0.0) && roughnessFactor > 0.22) {
+  vec3 fxUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  float fxNy = dot(normal, fxUp);
+  vec3 fxW = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
+  float fxWet = fxWx.x * (0.6 + 0.4 * smoothstep(-0.3, 0.7, fxNy));
+  diffuseColor.rgb *= 1.0 - 0.35 * fxWet;
+  roughnessFactor *= 1.0 - 0.22 * fxWet;
+  // (snow settles on the level and blows off the steep; in drifts and thin patches)
+  float fxSn = fxWx.y * smoothstep(0.5, 0.82, fxNy) * smoothstep(0.06, 0.24, fxNoise(fxW.xz * 3.7) * 0.5 + fxNoise(fxW.xz * 0.9) * 0.3);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.82, 0.85), fxSn);
+  roughnessFactor = mix(roughnessFactor, 0.85, fxSn);
+  metalnessFactor *= 1.0 - fxSn;
+}
+#endif
+` + THREE.ShaderChunk.lights_physical_fragment;
 
 // opts.sites: battery positions to clear of hedges and trees; opts.corridors / opts.detail: see buildLandscape
 export function buildEnvironment(renderer, scene, tex, opts = {}) {
@@ -55,16 +87,24 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
   // (src/sky.js); env.setSky puts them all in place.
   // The sky shader, dimmed at night (its own twilight would glow under the night's exposure) and greyed
   // under cloud: uSkyK scales it, uSkyAdd is the night sky's own deep blue, uSkyGrey how far it is greyed.
-  const skyLight = { uSkyK: { value: 1 }, uSkyAdd: { value: new THREE.Color(0, 0, 0) }, uSkyGrey: { value: 0 } };
+  // uMistUp: the weather's layer (the mist, or the rain or snow) straight up from the eye, so the sky is
+  // veiled by it, little overhead and wholly at the horizon, where the line of sight runs through the most
+  // of it; uMistCol: its colour (the fog's)
+  const skyLight = { uSkyK: { value: 1 }, uSkyAdd: { value: new THREE.Color(0, 0, 0) }, uSkyGrey: { value: 0 }, uMistUp: { value: 0 }, uMistCol: { value: new THREE.Color() }, fxSun: FX_UNIFORMS.fxSun };
   const patchSky = (s) => {
     Object.assign(s.material.uniforms, skyLight);
     s.material.fragmentShader = s.material.fragmentShader
-      .replace('void main() {', 'uniform float uSkyK; uniform vec3 uSkyAdd; uniform float uSkyGrey;\nvoid main() {')
+      .replace('void main() {', 'uniform float uSkyK; uniform vec3 uSkyAdd; uniform float uSkyGrey; uniform float uMistUp; uniform vec3 uMistCol; uniform vec4 fxSun;\nvoid main() {')
       .replace('gl_FragColor = vec4( retColor, 1.0 );', `float skyL = dot(retColor, vec3(0.299, 0.587, 0.114));
 			retColor = mix(retColor, vec3(skyL * 0.92, skyL * 0.95, skyL), uSkyGrey);
 			// (the tone mapping bleaches a bright sky nearly white: deepened here, so that a clear day is blue)
 			retColor = max(mix(vec3(skyL), retColor, 2.0 - uSkyGrey * 1.2), 0.0);
-			gl_FragColor = vec4( retColor * uSkyK * 0.72 + uSkyAdd, 1.0 );`);
+			gl_FragColor = vec4( retColor * uSkyK * 0.72 + uSkyAdd, 1.0 );
+			if (uMistUp > 0.0) {
+				float mu = max(dot(direction, fxSun.xyz), 0.0);
+				vec3 mc = uMistCol * (1.0 + fxSun.w * (0.5 * pow(mu, 5.0) + 1.6 * pow(mu, 40.0)));
+				gl_FragColor.rgb = mix(gl_FragColor.rgb, mc, 1.0 - exp(-uMistUp / max(direction.y + 0.004, 0.006)));
+			}`);
     s.material.needsUpdate = true;
     return s;
   };
@@ -138,6 +178,7 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     map: tex.ground, roughness: 0.97, metalness: 0, color: 0xffffff, envMapIntensity: 0.5,
   });
   tex.ground.repeat.set(1, 1);
+  groundMat.defines = { FX_OWN_WEATHER: '' };   // (its own wet and snow, below)
   // the close-up grass (and the darker understory beneath it) is centred on the gun you are drilling
   const uGrassC = { value: new THREE.Vector2(0, 1.5) };
   env.grassCentre = uGrassC.value;
@@ -238,11 +279,43 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
         turf = mix(shelling(vWPos.xz, gcol * vec3(0.95, 0.9, 0.72)), bare, cliff * 0.3);
         #endif
         diffuseColor.rgb *= ${MAP.dry ? 'turf' : 'wornGround(vWPos.xz, turf)'};
-        diffuseColor.rgb *= 1.0 - 0.32 * uWet;
-        float lie = uSnow * smoothstep(0.86, 0.985, normalize(vWNrm).y) * smoothstep(0.25, 0.65, mac2 * 0.7 + mac * 0.5);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.64, 0.68), lie);
+        // In rain: the ground wet through, the trodden and churned ground turned to mud, and water standing in
+        // its hollows (the ruts, the footpaths, the low places in broken ground), ringed by the drops falling on
+        // it. Each ring spreads from where a drop fell, one drop at a time in each 25 cm square.
+        float mud = uWet * max(gTrod, gChurn);
+        diffuseColor.rgb *= (1.0 - 0.32 * uWet) * (1.0 - 0.25 * mud);
+        if (uWet > 0.0) {
+          float lowK = 1.0 - smoothstep(40.0, 90.0, distance(cameraPosition, vWPos));
+          float pud = smoothstep(-0.015, -0.04, gBump) * lowK + max(gTrod, gChurn) * smoothstep(0.74, 0.82, fxNoise(vWPos.xz / 1.6 + 3.7) * 0.7 + fxNoise(vWPos.xz / 0.45) * 0.3);
+          pud = clamp(pud * uWet, 0.0, 1.0);
+          diffuseColor.rgb *= 1.0 - 0.5 * pud;
+          float ring = 0.0;
+          float near = 1.0 - smoothstep(6.0, 16.0, distance(cameraPosition, vWPos));
+          if (pud > 0.01 && near > 0.0) {
+            for (int k = 0; k < 2; k++) {
+              vec2 q = vWPos.xz * 4.0 + float(k) * vec2(0.5, 0.37), c = floor(q);
+              vec2 o = vec2(fxHash(c + 3.1 + float(k) * 9.0), fxHash(c + 7.7 + float(k) * 5.0)) * 0.5 + 0.25;
+              float ph = fract(fxWx.z * 1.1 + fxHash(c + float(k) * 17.0));
+              float d = length(q - c - o) - ph * 0.5;
+              ring += exp(-d * d * 900.0) * (1.0 - ph);
+            }
+          }
+          gBump = mix(gBump, ring * 0.0025 * near, pud);
+          gWater = max(gWater, pud);
+        }
+        // In snow: lying on the level ground, deeper in its hollows, the tops of the tussocks and the furrows'
+        // ridges showing through; trodden to a grey slush on the paths, the tracks and round the guns, and
+        // lying in patches on broken ground.
+        if (uSnow > 0.0) {
+          float lvl = smoothstep(0.86, 0.985, normalize(vWNrm).y);
+          float lie = smoothstep(0.15, 0.5, mac2 * 0.7 + mac * 0.5) + smoothstep(0.0, -0.03, gBump) * 0.5 - smoothstep(0.02, 0.07, gBump) * 0.45;
+          float trod = gTrod * smoothstep(0.3, 0.6, fxNoise(vWPos.xz * 1.3) * 0.7 + gTrod * 0.5);
+          lie = clamp(lie, 0.0, 1.0) * lvl * uSnow * (1.0 - 0.55 * gChurn * smoothstep(0.4, 0.6, fxNoise(vWPos.xz / 0.9)));
+          vec3 snow = vec3(0.8, 0.82, 0.86) * (0.94 + 0.08 * fxNoise(vWPos.xz * 3.1));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(snow, vec3(0.36, 0.34, 0.31) * (0.85 + 0.3 * mac2), trod * 0.85), lie);
+        }
       `)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor * (1.0 - 0.35 * uWet), 0.28, gWater);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor * (1.0 - 0.15 * uWet) * (1.0 - 0.2 * mud), 0.28 - 0.18 * uWet, gWater);')
       // the ground's small relief (gBump, metres: furrows, tussocks, ruts, the craters' hollows), as a tilt
       // of the surface for the lighting: the slope of the relief across the pixel, as three.js does a bump map
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -355,6 +428,15 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     if (sk.haze) fogColor.lerp(new THREE.Color(0.86, 0.8, 0.7).multiplyScalar(L.day), 0.3 * sk.haze);
     const fogD = W.fog * (1 + 1.2 * sk.haze);
     scene.fog.density = fogD;
+    // the weather's own layer (FX, src/sky.js), lit as the haze is; and the sun (or the moon) shining
+    // through it
+    const Ly = W.layer;
+    FX.mist[0] = Ly ? Ly.k : 0; FX.mist[1] = Ly ? Ly.hs : 1;
+    FX.mist2[0] = Ly ? Ly.patch : 0; FX.mist2[1] = Ly ? 1 / Ly.scale : 0; FX.mist2[2] = FOG_REF;
+    FX.sun[0] = lightDir.x; FX.sun[1] = lightDir.y; FX.sun[2] = lightDir.z;
+    FX.sun[3] = moonlit ? 0.25 * (1 - L.day) * (1 - W.cover * 0.75) : L.up * Math.min(1, W.sun * 1.5);
+    FX.wx[0] = W.wet || 0; FX.wx[1] = W.snow || 0;
+    skyLight.uMistCol.value.copy(fogColor);
     renderer.toneMappingExposure = L.exposure * 0.8;   // (AgX: main.js)
     // the clouds: lit by the sun by day, grey under overcast, dark at night
     const cu = env.clouds.material.uniforms;
@@ -425,7 +507,28 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     env.grass.place(uGrassC.value.x, uGrassC.value.y, sites);
   };
   const precipLight = new THREE.Color();
+  // How much of the light from b reaches a (optical depth: the light is exp(−that)), through the haze and
+  // the weather's layer, as they are drawn (above): for the observers' lines of sight (src/ops.js).
+  env.opticalDepth = (a, b) => {
+    const D = a.distanceTo(b), fd = scene.fog.density;
+    const h0 = Math.max(0, a.y - FOG_REF - 25) / FOG_HS, r = (b.y - a.y) / FOG_HS;
+    const K = THREE.MathUtils.clamp(Math.exp(-h0) * (Math.abs(r) < 1e-3 ? 1 : (1 - Math.exp(-r)) / r), 0.2, 2.2);
+    return fd * fd * D * D * K + fxMistTau(a, b);
+  };
+  let lastT = null;
   env.update = (t, blast, camera, px = 1) => {
+    // the mist's banks and the showers drifting with the wind
+    const dt = lastT === null ? 0 : THREE.MathUtils.clamp(t - lastT, 0, 1);
+    lastT = t;
+    const Ly = sk.W.layer, cp = camera.position;
+    if (Ly) { FX.mist[2] += WIND.x * Ly.drift * dt; FX.mist[3] += WIND.z * Ly.drift * dt; }
+    FX.wx[2] = t;
+    // how thick it is where you stand: the sky veiled by it overhead, and how hard it rains or snows
+    const here = Ly ? fxPatch(cp.x, cp.z) : 1;
+    const up = Ly ? Ly.k * Ly.hs * Math.exp(-Math.max((cp.y - FOG_REF) / Ly.hs, -1.5)) * here : 0;
+    skyLight.uMistUp.value = up;
+    env.clouds.material.uniforms.uMistUp.value = up;
+    FX.wx[3] = THREE.MathUtils.clamp(0.4 + 0.4 * here, 0.5, 1);
     env.grass.material.userData.uTime.value = t;
     // from far off the blades have shrunk away to nothing, so don't draw them at all
     env.grass.setVisible(Math.hypot(camera.position.x - uGrassC.value.x, camera.position.z - uGrassC.value.y) < 330);
@@ -438,7 +541,7 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     const L = sk.L;
     night.update(camera, 1 - L.day, sk.W.cover, px);
     precipLight.setRGB(0.75, 0.78, 0.82).multiplyScalar(0.08 + 0.92 * L.day);
-    precip.update(sk.W.precip, t, camera, WIND, precipLight, px);
+    precip.update(sk.W.precip, t, camera, WIND, precipLight, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), FX.wx[3]);
   };
   return env;
 }
@@ -587,7 +690,7 @@ function buildGrass(scene) {
         attribute vec4 aParams;
         attribute float aGround;
         uniform float uTime; uniform vec3 uBlastPos; uniform float uBlastTime; uniform vec2 uWind;
-        uniform vec2 uWindDir; uniform float uWindStr; uniform float uGustPhase;
+        uniform vec2 uWindDir; uniform float uWindStr; uniform float uGustPhase; uniform float uSnow;
         varying float vH; varying float vVar; varying float vFar;
         vec2 rot2(vec2 p, float a){ float c=cos(a), s=sin(a); return vec2(c*p.x - s*p.y, s*p.x + c*p.y); }`)
       .replace('#include <beginnormal_vertex>', `
@@ -606,6 +709,8 @@ function buildGrass(scene) {
         float keep = exp(mix(log(200.0), log(2.6), far)) / max(aOffset.y, 0.01);
         float pick = fract(aParams.w * 7.31 + aParams.x * 0.37);
         H *= 1.0 - smoothstep(keep * 0.85, keep, pick);
+        // under snow most of the grass is buried, and only the taller tufts stand out of it, bowed
+        H *= 1.0 - uSnow * mix(0.5, 1.0, step(fract(aParams.w * 13.7), 0.7));
         float w = aParams.z * (1.0 - h * 0.92) * (1.0 + 0.8 * far * smoothstep(6.0, 30.0, aOffset.y));   // the fine inner blades that remain, a little wider
         vec3 p = vec3(position.x * w, h * H, 0.0);
         p.z += h * h * H * 0.35;                       // natural curl
@@ -648,7 +753,7 @@ function buildGrass(scene) {
         vec3 bladeCol = mix(base, tip, pow(hh, 0.9));
         // further off, the few blades left take the field's darker tone, rather than standing out as specks
         bladeCol = mix(bladeCol, base * 1.25, vFar * 0.7);
-        bladeCol = mix(bladeCol, vec3(0.5, 0.52, 0.55), uSnow * 0.55 * smoothstep(0.3, 1.0, hh));
+        bladeCol = mix(bladeCol, vec3(0.62, 0.64, 0.67), uSnow * 0.5 * smoothstep(0.4, 1.0, hh));
         diffuseColor.rgb *= bladeCol;
         // sunlight glowing through the blades when looking towards the sun
         float back = pow(max(dot(normalize(-vViewPosition), uSunView), 0.0), 3.0);
@@ -691,10 +796,10 @@ function buildGrass(scene) {
 function buildClouds(scene, sunDir) {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uSun: { value: sunDir }, uCover: { value: 0.42 }, uLit: { value: new THREE.Color(1, 0.97, 0.92) }, uShade: { value: new THREE.Color(0.7, 0.72, 0.76) } },
+    uniforms: { uTime: { value: 0 }, uSun: { value: sunDir }, uCover: { value: 0.42 }, uLit: { value: new THREE.Color(1, 0.97, 0.92) }, uShade: { value: new THREE.Color(0.7, 0.72, 0.76) }, uMistUp: { value: 0 } },
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
-      varying vec3 vW; uniform float uTime; uniform vec3 uSun; uniform float uCover; uniform vec3 uLit; uniform vec3 uShade;
+      varying vec3 vW; uniform float uTime; uniform vec3 uSun; uniform float uCover; uniform vec3 uLit; uniform vec3 uShade; uniform float uMistUp;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
@@ -724,6 +829,8 @@ function buildClouds(scene, sunDir) {
         vec3 view = normalize(vW - cameraPosition);
         float toward = pow(max(dot(view, normalize(uSun)), 0.0), 6.0);
         col += uLit * toward * (1.0 - core) * 0.8;
+        // (lost in the mist, or the rain or snow, as the sky behind is: environment.js, uMistUp)
+        fade *= exp(-uMistUp / max(view.y + 0.004, 0.006));
         gl_FragColor = vec4(col, c * fade * mix(0.85, 0.97, uCover));
       }`,
   });

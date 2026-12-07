@@ -18,11 +18,15 @@ import { OPS, commandPost, BRIGADE_HQ, opFace } from './opsites.js';
 
 // Can the observer at `eye` see the point p? The ground between must not rise above the line of sight.
 // Returns '' if seen, or why not.
+// fog(a, b): the optical depth of the haze and the weather between two points, as they are drawn
+// (env.opticalDepth, environment.js); a point is lost once less than 5% of its light gets through (as
+// meteorologists measure visibility). So in mist the low ground is lost and the high ground can stand
+// clear of it, and in rain or snow it comes and goes with the showers.
 // haze (0–1): the heat haze (environment.js). Through it a burst far off may or may not be made out: at
 // its worst, some are lost from about 1,200 yds, half at 1,600 and all beyond 2,000.
-export function sightLine(eye, p, fogDensity = 0, haze = 0) {
+export function sightLine(eye, p, fog = null, haze = 0) {
   const d = Math.hypot(p.x - eye.x, p.z - eye.z);
-  if (fogDensity > 0 && d * fogDensity > 1.75) return 'mist';
+  if (fog && fog(eye, p) > 3) return 'mist';
   if (haze > 0) {
     const lim = 9000 + (1800 - 9000) * haze;
     if (d > lim || (d > lim * 0.6 && Math.random() < (d - lim * 0.6) / (lim * 0.4))) return 'haze';
