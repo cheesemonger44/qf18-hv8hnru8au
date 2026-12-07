@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { MAP } from './maps.js';
 import { BATTERIES, GUN_INTERVAL, GUNS_PER_BATTERY } from './positions.js';
+import { sunkenAt, SUNK_DEPTH } from './roadplan.js';
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -59,6 +60,9 @@ if (!MAP.flat) {
       const w = sstep(F.z0, F.z0 + 250, z) * (1 - sstep(F.z1 - 250, F.z1, z));
       if (w > 0) { const dx = (x - MAP.trackX(z)) / F.width; h -= F.depth * Math.exp(-dx * dx) * w; }
     }
+    // the sunken road, cut down below the fields (its steep banks are built: src/roads.js)
+    const sr = sunkenAt(x, z);
+    if (sr && sr.d < 16) h -= SUNK_DEPTH * Math.max(0, sr.k) * (1 - sstep(4, 15, sr.d));
     // gentler round the brigade, so the guns' line of fire clears the brow in front of them
     const calm = 0.2 + 0.8 * sstep(700, 1500, Math.hypot(x + 100, z - 150));
     h += calm * (8 * vnoise(x / 650, z / 650) + 3.2 * vnoise(x / 240 + 17.3, z / 240 + 3.1)) + 0.9 * vnoise(x / 90 + 5.7, z / 90 + 11.9);
@@ -93,7 +97,9 @@ if (!MAP.flat) {
     rect(Q.ads.x - 35, Q.ads.x + 35, Q.ads.z - 25, Q.ads.z + 25, 50);
     rect(Q.wagons.x - 120, Q.wagons.x + 120, Q.wagons.z - 60, Q.wagons.z + 70, 90, 0.9);
     rect(Q.camp.x - 110, Q.camp.x + 110, Q.camp.z - 70, Q.camp.z + 70, 90, 0.9);
-    rect(Q.railhead.x - 640, Q.railhead.x + 640, Q.railhead.z - 45, Q.railhead.z + 40, 120, 0.85);
+    if (Q.railhead) rect(Q.railhead.x - 640, Q.railhead.x + 640, Q.railhead.z - 45, Q.railhead.z + 40, 120, 0.85);
+    if (Q.camels) rect(Q.camels.x - 80, Q.camels.x + 80, Q.camels.z - 50, Q.camels.z + 50, 70, 0.9);
+    if (Q.water) rect(Q.water.x - 30, Q.water.x + 30, Q.water.z - 25, Q.water.z + 25, 50);
   }
   raw = (x, z) => {
     let h = natural(x, z);

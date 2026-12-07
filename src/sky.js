@@ -43,12 +43,12 @@ export const clockText = (h) => { const m = Math.round(((h % 24) + 24) % 24 * 60
 // hemi: the light from the whole sky; fog: haze (FogExp2 density); fogCol: its colour by day; the sky
 // shader's turbidity, rayleigh and mie; precip: rain or snow falling; wet / snow: on the ground.
 export const WEATHER = {
-  clear: { name: 'Clear', note: 'a clear sky and good visibility', cover: 0.08, sun: 1.05, hemi: 0.45, fog: 0.00011, fogCol: [0.66, 0.74, 0.81], turb: 2.0, ray: 1.7, mie: 0.0025 },
-  fair: { name: 'Fair', note: 'fair, with some cloud', cover: 0.42, sun: 1.0, hemi: 0.5, fog: 0.00018, fogCol: [0.68, 0.74, 0.79], turb: 2.4, ray: 2.0, mie: 0.003 },
-  overcast: { name: 'Overcast', note: 'grey and overcast: no shadows to show up trenches in photographs, and a dull light for observers', cover: 1, sun: 0.16, hemi: 1.0, fog: 0.00042, fogCol: [0.62, 0.64, 0.66], turb: 8, ray: 0.7, mie: 0.008 },
-  rain: { name: 'Rain', note: 'rain: poor visibility, the ground turning to mud', cover: 1, sun: 0.08, hemi: 0.8, fog: 0.0012, fogCol: [0.5, 0.53, 0.55], turb: 10, ray: 0.5, mie: 0.01, precip: 'rain', wet: 1 },
-  mist: { name: 'Mist', note: 'morning mist: the observers could not see their targets, nor the enemy the attack', cover: 0.3, sun: 0.5, hemi: 0.75, fog: 0.0026, fogCol: [0.74, 0.76, 0.77], turb: 6, ray: 1.0, mie: 0.006 },
-  snow: { name: 'Snow', note: 'snow and sleet showers on a cold spring morning', cover: 1, sun: 0.12, hemi: 0.95, fog: 0.0015, fogCol: [0.66, 0.68, 0.71], turb: 9, ray: 0.6, mie: 0.009, precip: 'snow', snow: 1 },
+  clear: { name: 'Clear', note: 'A clear sky and good visibility', cover: 0.08, sun: 1.05, hemi: 0.45, fog: 0.00011, fogCol: [0.66, 0.74, 0.81], turb: 2.0, ray: 1.7, mie: 0.0025 },
+  fair: { name: 'Fair', note: 'Some cloud, the sun in and out', cover: 0.42, sun: 1.0, hemi: 0.5, fog: 0.00018, fogCol: [0.68, 0.74, 0.79], turb: 2.4, ray: 2.0, mie: 0.003 },
+  overcast: { name: 'Overcast', note: 'No shadows to show up trenches in photographs, and a dull light for observers', cover: 1, sun: 0.16, hemi: 1.0, fog: 0.00042, fogCol: [0.62, 0.64, 0.66], turb: 8, ray: 0.7, mie: 0.008 },
+  rain: { name: 'Rain', note: 'Poor visibility, and the ground turning to mud', cover: 1, sun: 0.08, hemi: 0.8, fog: 0.0012, fogCol: [0.5, 0.53, 0.55], turb: 10, ray: 0.5, mie: 0.01, precip: 'rain', wet: 1 },
+  mist: { name: 'Mist', note: 'The observers could not see their targets, nor the enemy the attack', cover: 0.3, sun: 0.5, hemi: 0.75, fog: 0.0026, fogCol: [0.74, 0.76, 0.77], turb: 6, ray: 1.0, mie: 0.006 },
+  snow: { name: 'Snow', note: 'Snow and sleet showers', cover: 1, sun: 0.12, hemi: 0.95, fog: 0.0015, fogCol: [0.66, 0.68, 0.71], turb: 9, ray: 0.6, mie: 0.009, precip: 'snow', snow: 1 },
 };
 export const WEATHER_IDS = Object.keys(WEATHER);
 

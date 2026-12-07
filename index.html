@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gun Line</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap">
 <link rel="stylesheet" href="src/style.css">
 <script type="importmap">
 {
@@ -31,23 +31,21 @@
 <!-- Start here: three ways in, over the battery at work -->
 <div id="start" hidden role="dialog" aria-labelledby="start-title">
   <div class="start-card">
-    <div class="start-kicker">Gun Line · British artillery, 1916–17</div>
-    <h1 id="start-title">A field artillery brigade at work</h1>
-    <p class="start-lede">Sixteen guns in four batteries, three of 18-pounders and one of 4.5-inch howitzers, laid, fired and observed as the drill of the time set out. The ground is typical, not a particular battlefield. Where would you like to start?</p>
+    <h1 id="start-title">Gun Line</h1>
+    <p class="start-lede">A Royal Field Artillery brigade of 1916–17: sixteen guns in four batteries, three of 18-pounders and one of 4.5-inch howitzers, laid, fired and observed as the drill of the time set out.</p>
     <div class="start-routes">
-      <button data-start="lay"><b>How a gun is laid</b><small>At one gun: the detachment, the sights, the aiming posts and the angles, shown step by step.</small><span>Tutorial · 10 steps</span></button>
-      <button data-start="mission"><b>A fire mission</b><small>From the observation post: a target found, the guns put on it from the map, ranging with one gun, then the battery.</small><span>Guided · 4 steps</span></button>
-      <button data-start="ammo"><b>The ammunition</b><small>The shells cut in half; the fuze and its timing; the howitzer's charges, increment by increment.</small><span>Guided · 4–5 steps</span></button>
-      <button data-start="supply"><b>A shell’s journey</b><small>From the lorries at the light railway’s yard, by rail to the dump, up the roads by night, to the battery’s store and the gun.</small><span>Guided · 6 steps</span></button>
-      <button data-start="night"><b>At night: the SOS</b><small>Guns laid on their SOS lines in the dark, by lamps on the aiming posts; the infantry's rocket goes up, and the batteries answer.</small><span>Guided · 5 steps</span></button>
-      <button data-start="heavy" data-siege hidden><b>The siege howitzer</b><small>A 6-inch howitzer of the Royal Garrison Artillery: its ten men, how it is laid, loaded and fired.</small><span>Tutorial · 9 steps</span></button>
-      <button data-start="heavy60" data-heavy60 hidden><b>The 60-pounder</b><small>A heavy battery's gun: its ten men, how it is laid, loaded and fired, shrapnel and lyddite.</small><span>Tutorial · 9 steps</span></button>
-      <button data-start="barrage"><b>The creeping barrage</b><small>Three batteries of 18-pounders lay a curtain of shrapnel and lift it forward, a hundred yards at a time, ahead of the infantry.</small><span>Watch it run</span></button>
+      <button data-start="lay"><b>How a gun is laid</b><small>At one gun: the detachment, the sights, the aiming posts and the angles, shown step by step.</small><span>10 steps</span></button>
+      <button data-start="ammo"><b>The ammunition</b><small>The shells cut in half; the fuze and its timing; the howitzer's charges, increment by increment.</small><span>4–5 steps</span></button>
+      <button data-start="mission"><b>A fire mission</b><small>From the observation post: a target found, the guns put on it from the map, ranging with one gun, then the battery.</small><span>4 steps</span></button>
+      <button data-start="night"><b>At night: the SOS</b><small>Guns laid on their SOS lines in the dark, by lamps on the aiming posts; the infantry's rocket goes up, and the batteries answer.</small><span>5 steps</span></button>
+      <button data-start="barrage"><b>The creeping barrage</b><small>Three batteries of 18-pounders lay a curtain of shrapnel and lift it forward, a hundred yards at a time, ahead of the infantry.</small></button>
+      <button data-start="supply"><b>A shell’s journey</b><small>From the lorries at the light railway’s yard, by rail to the dump, up the roads by night, to the battery’s store and the gun.</small><span>6 steps</span></button>
+      <button data-start="heavy" data-siege hidden><b>The siege howitzer</b><small>A 6-inch howitzer of the Royal Garrison Artillery: its ten men, how it is laid, loaded and fired.</small><span>9 steps</span></button>
+      <button data-start="heavy60" data-heavy60 hidden><b>The 60-pounder</b><small>A heavy battery's gun: its ten men, how it is laid, loaded and fired, shrapnel and lyddite.</small><span>9 steps</span></button>
     </div>
     <div class="start-foot">
       <button data-start="explore" class="start-explore">Explore on your own</button>
       <label class="chk"><input type="checkbox" id="start-skip"> Don’t show this at the start</label>
-      <span class="start-hint">With sound · <kbd>?</kbd> for the keys · <b>Learn</b> in the dock brings this back</span>
     </div>
   </div>
 </div>
@@ -147,10 +145,9 @@
       <section data-heavy class="yg-orders">
         <h3>Orders <small id="hv-lay-for"></small></h3>
         <div class="yg-row"><label class="k" for="sel-heavy-target">Target</label><div class="v"><select id="sel-heavy-target"><option value="">None: by range and line</option></select></div></div>
-        <div class="yg-row"><span class="k">Shell</span><div class="v seg with-gas" role="radiogroup" aria-label="Ammunition"><button data-hammo="he" title="100-lb H.E. shell, with the No. 101 percussion fuze (1916)">H.E., 100 lb</button><button disabled title="A 100-lb shrapnel shell for the 6-in howitzer existed (905 bullets), but nothing found shows the 26-cwt firing it in 1916">Shrapnel</button><button data-hammo="gas" title="Chemical shell Mk VIII, 100 lb, a small burster; which filling was fired in 1916 is not known">Gas</button></div></div>
+        <div class="yg-row"><span class="k">Shell</span><div class="v seg" id="hv-ammo-seg" role="radiogroup" aria-label="Ammunition"><button data-hammo="he">H.E.</button><button></button><button></button></div></div>
         <div class="yg-row"><span class="k">Charge</span><div class="v seg charges" role="radiogroup" aria-label="Charge" title="The 1916 cartridge was made up in four portions: charge 1 is the first portion alone, charge 4 the whole. Laid on a target, the battery takes the smallest charge that reaches, unless you choose one"><button data-hcharge="0" role="radio">1</button><button data-hcharge="1" role="radio">2</button><button data-hcharge="2" role="radio">3</button><button data-hcharge="3" role="radio">4</button><button data-hcharge="auto" role="radio" title="The smallest charge that reaches">Auto</button></div></div>
         <div class="yg-row"><span class="k">Battery fire</span><div class="v seg" role="radiogroup" aria-label="Battery fire interval" title="Battery fire: the howitzers fire in turn from the right, each when its detachment has it loaded and laid"><button data-hinterval="10" role="radio">10 s</button><button data-hinterval="20" role="radio">20 s</button><button data-hinterval="30" role="radio">30 s</button></div></div>
-        <p class="scope-note" id="hv-scope-note"></p>
         <div class="readout four">
           <div title="From the centre of the battery to the target"><span>Range</span><b id="hv-range">—</b></div>
           <div title="Quadrant elevation for the range, full charge, with the corrections of the moment if they are on"><span>Q.E.</span><b id="hv-qe">—</b></div>
@@ -175,7 +172,7 @@
 
       <!-- the field brigade's orders -->
       <section data-field class="yg-orders">
-        <h3>Orders <small id="lay-for"></small><span class="tip" id="wind-tip" tabindex="0" role="note" aria-label="Wind">wind</span></h3>
+        <h3>Orders <small id="lay-for"></small></h3>
         <div class="yg-row"><label class="k" for="sel-target">Target</label><div class="v"><select id="sel-target"><option value="">None: by range and line</option></select></div></div>
         <div class="yg-row"><span class="k">Shell</span><div class="v seg" id="ammo-seg" role="radiogroup" aria-label="Ammunition">
           <button id="ammo-shrapnel" class="on">Shrapnel</button>
@@ -184,7 +181,6 @@
         </div></div>
         <div class="yg-row" id="charge-row"><span class="k">Charge</span><div class="v seg charges" id="charge-seg" role="radiogroup" aria-label="Charge" hidden></div></div>
         <div class="yg-row"><span class="k">Battery fire</span><div class="v seg" role="radiogroup" aria-label="Battery fire interval" title="Battery fire: the guns of each battery fire in turn from the right at the interval ordered"><button data-interval="2" role="radio">2 s</button><button data-interval="5" role="radio">5 s</button><button data-interval="10" role="radio">10 s</button></div></div>
-        <p class="scope-note" id="scope-note"></p>
         <div class="readout four">
           <div title="The range the guns are laid at"><span>Range</span><b data-v="range">—</b></div>
           <div title="Quadrant elevation: the elevation for the range, as your gun is laid (with the wind allowance), not counting the angle of sight"><span>Q.E.</span><b id="v-elev">—</b></div>
@@ -209,7 +205,6 @@
             <div class="slabel"><span>Deflection</span><span id="v-trav">0.0°</span></div>
             <input type="range" id="sl-trav" min="-4.5" max="4.5" step="0.1" value="0" aria-label="Deflection">
           </div>
-          <p class="hint">Choosing a target lays the guns on it; move these to lay them yourself.</p>
         </details>
       </section>
 
@@ -220,7 +215,7 @@
           <button id="btn-cutaway" class="tog" title="Cut the gun open to show its working parts">Cutaway</button>
           <button id="btn-labels" class="tog" title="Name the parts of the gun">Part labels</button>
           <button id="btn-slow" class="tog" title="Everything at a fifth of its speed (X)">Slow motion <kbd>X</kbd></button>
-          <button id="btn-nets" data-field class="tog" title="Camouflage nets over the guns, as the guns were hidden from the air. Off by default, so you can see the guns at work.">Nets</button>
+          <button id="btn-nets" data-field class="tog" title="Camouflage nets over the guns, as batteries hid them from the air">Nets</button>
         </div>
         <div class="yg-learn"><span>Step by step:</span>
           <button id="btn-tutorial" class="link">How it is laid</button>
@@ -240,9 +235,9 @@
           <input type="range" id="sl-tod" min="0" max="24" step="0.05" value="7.5" aria-label="Time of day">
         </div>
         <div class="scope" role="radiogroup" aria-label="Clock">
-          <button data-rate="0" role="radio"><b>Stopped</b><small>the sun stands still</small></button>
-          <button data-rate="1" role="radio"><b>Real time</b><small>with the simulation</small></button>
-          <button data-rate="60" role="radio"><b>Fast</b><small>an hour a minute</small></button>
+          <button data-rate="0" role="radio"><b>Stopped</b></button>
+          <button data-rate="1" role="radio"><b>Real time</b></button>
+          <button data-rate="60" role="radio"><b>An hour a minute</b></button>
         </div>
         <p class="hint"><kbd>,</kbd> <kbd>.</kbd> move the clock a quarter of an hour</p>
         <button id="btn-zero" class="wide">Zero hour</button>
@@ -271,7 +266,7 @@
           <div class="slabel"><span>From the</span><span id="v-wdir">WSW</span></div>
           <input type="range" id="sl-wdir" min="0" max="355" step="5" value="250" aria-label="Wind direction (where it blows from)">
         </div>
-        <div class="seg" role="radiogroup" aria-label="Gusts">
+        <div class="seg measure three" role="radiogroup" aria-label="Gusts">
           <span class="seg-label">Gusts</span>
           <button data-gusty="0" role="radio" title="A steady wind, the same strength and direction">Steady</button>
           <button data-gusty="1" role="radio" title="Gusts of a few seconds; strength and direction wander over minutes">Usual</button>
@@ -279,7 +274,7 @@
         </div>
         <button id="btn-correct" class="tog wide on" title="Lay the guns to allow for the wind, the air's temperature and barometer, and each gun's own muzzle velocity, from the weather reports, as batteries did from about 1917">Corrections of the moment</button>
         <p class="scope-note" id="air-note"></p>
-        <p class="hint">Choosing a weather sets these for the season and the time of day; move them to try others.</p>
+        <p class="hint">Choosing a weather sets these for the season and the time of day.</p>
       </section>
     </div>
 
@@ -287,14 +282,14 @@
       <section>
         <div class="grid2">
           <button id="btn-arc" class="tog" title="Draw the arc the next round would fly">Trajectory <kbd>T</kbd></button>
-          <button id="btn-sound" class="tog">Sound: on</button>
+          <button id="btn-sound" class="tog">Sound <kbd>M</kbd></button>
           <button id="btn-crews" class="tog on" title="The six men of each gun's detachment">Gun crews <kbd>K</kbd></button>
           <button id="btn-speech" class="tog on" title="The words of command and the men's replies, over their heads">Words of command <kbd>N</kbd></button>
           <button id="btn-maplabels" class="tog on" title="Names over the batteries, targets and observation posts when you are far off">Map labels <kbd>L</kbd></button>
           <button id="btn-people" class="tog" title="Who each man is and what he is doing: the detachments, command posts, observation posts and brigade H.Q.">Who&rsquo;s who <kbd>J</kbd></button>
           <button id="btn-war" class="tog on" title="The war along the rest of the front: smoke going up on the enemy's side and in the village, and shells bursting well off to either flank. Only seen and heard: nothing the brigade fires.">Fire along the front</button>
           <button id="btn-flares" class="tog" title="Flares going up over the lines at night, as the sentries on both sides watched no man's land (with Fire along the front)">Flares at night</button>
-          <button id="btn-film" class="tog" title="A filter over the whole picture: muted colour, warm highlights, cool shadows, faded blacks, vignette and film grain, like a tinted period photograph">Period film</button>
+          <button id="btn-film" class="tog" title="The picture toned like a period photograph">Period film</button>
         </div>
         <label class="chk hidden-chk"><input type="checkbox" id="chk-arc"> Show the trajectory</label>
         <div class="seg measure" role="radiogroup" aria-label="Units">
@@ -302,7 +297,6 @@
           <button data-units="imperial" role="radio" title="Yards, feet, feet per second and miles an hour, as the Royal Artillery used">Imperial</button>
           <button data-units="metric" role="radio" title="Metres, metres per second and kilometres an hour">Metric</button>
         </div>
-        <p class="hint">Sound <kbd>M</kbd> · frame rate <kbd>P</kbd> · hide the controls <kbd>H</kbd> · all the keys <kbd>?</kbd></p>
       </section>
       <section id="mappick" aria-label="Map">
         <h3>Map</h3>
@@ -384,9 +378,9 @@
     </div>
     <div id="tut-caption" aria-live="polite"></div>
     <div class="tut-nav">
-      <button id="tut-next" class="primary">Continue ▸</button>
+      <button id="tut-next" class="primary">Continue</button>
       <button id="tut-act" hidden></button>
-      <div class="tut-small"><button id="tut-back" title="The step before (←)">◂ Back</button><button id="tut-again" title="Show this step again">↻ Again</button></div>
+      <div class="tut-small"><button id="tut-back" title="The step before (←)">Back</button><button id="tut-again" title="Show this step again">Again</button></div>
       <div class="tut-keys"><kbd>Space</kbd> continue</div>
     </div>
   </div>

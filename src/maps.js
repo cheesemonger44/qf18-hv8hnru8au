@@ -18,21 +18,36 @@ const wave = (c, terms = []) => {
   return f;
 };
 
-// The British rear, behind the guns (+z), the same on both maps (src/rear.js): an ammunition dump behind
-// the batteries at the end of a light railway; the brigade's wagon lines; a reserve battalion's camp;
-// the light railway's yard, where it starts (the standard-gauge railhead that feeds it would be several
-// miles further back, off the map); and an advanced dressing station, about 1½ miles behind the front.
-const REAR = {
-  dump: { x: -700, z: 1000 },
-  wagons: { x: 1000, z: 2350 },
-  camp: { x: -1250, z: 2500 },
-  railhead: { x: -150, z: 3350 },   // (the light railway's yard)
-  ads: { x: -1450, z: 1050 },
-  // the light railway, from the railhead forward to the dump
-  light: [[-520, 3350], [-600, 2900], [-660, 2300], [-720, 1700], [-740, 1300], [-715, 1015]],
-  // the track the wagons take up from their lines to the guns
-  track: [[930, 2310], [820, 1900], [600, 1400], [380, 950], [260, 640], [230, 480]],
-};
+// Each map has its own country behind the British line (src/roadplan.js builds the roads from it; src/rear.js
+// what stands beside them). net:
+//   main      the main road, a pre-war road, from the rear to its road-head: where wheeled traffic stops, and
+//             the old road to the village goes on, unused, across the lines (src/roadplan.js)
+//   lane      a lane behind the guns, z = lane(x) for x in laneX (the field batteries' tracks run back to it);
+//             laneOn: where it goes on beyond laneX
+//   rearRoad  a road further back, z = rearRoad(x) for x in rearX (the heavies' tracks run back to it)
+//   roads     other roads, lanes and tracks: [{ id, name, kind, pts }]
+//   oldFrom   (if the main road does not end where the old road begins) the z the old road starts from
+// heads: where the communication trenches begin, one for each of commTrenchesB; tracks are worn to each from
+// the nearest road (src/roadplan.js). NIOTW p. 21: communication trenches "made to the front system from
+// points on roads which can be reached without too much exposure to view".
+// rear: an ammunition dump behind the batteries (at the end of a light railway, where there is one); the
+// brigade's wagon lines; a reserve battalion's camp; the light railway's yard, where it starts (the
+// standard-gauge railhead that feeds it would be several miles further back, off the map); an advanced
+// dressing station, about 1½ miles behind the front; the track the wagons take up from their lines.
+// None of it is a real place: where each stands is the demonstration's (ASSUMED).
+
+// the farmland: the main road comes up diagonally from the left rear to a road-head about 1,000 yds behind
+// the front line; a lane behind the guns, slanting across, crosses it; a second road goes forward on the right
+const plainLane = (x) => 500 - 0.08 * x + 15 * Math.sin(x / 230);
+const plainRear = (x) => 1800 + 0.12 * x + 30 * Math.sin(x / 380 + 1);
+// the chalk downs: the main road comes up the valley behind the brigade to a road-head behind the crest,
+// where a sunken road runs off along the back of the crest; the lane slants the other way
+const downsLane = (x) => 520 - 0.12 * x + 10 * Math.sin(x / 230);
+const downsRear = (x) => 1900 - 0.15 * x + 30 * Math.sin(x / 380 + 1);
+// the dry hills: tracks only, the main one coming up on the right to the brow; tracks down the dry gullies
+// (wadis) to the outposts on the lower slopes
+const hillsLane = (x) => 500 + 0.1 * x + 12 * Math.sin(x / 210);
+const hillsRear = (x) => 1750 + 0.1 * x + 25 * Math.sin(x / 400);
 
 // ---------------- open farmland in summer: flat, open country ----------------
 // The kit of the earlier part of the period: the PH gas helmet, men in shirtsleeves in the heat; the
@@ -55,9 +70,28 @@ const plain = {
   columnZ: -2470,
   village: { x: 120, z: -2860 },
   farm: { x: -430, z: -1260 },
-  rear: REAR,
-  roadZ: wave(-950, [[25, 400, 0]]),
+  // The history of this ground (docs/battlefield-notes.md). The front set here where the armies met at the end of
+  // September 1914 and hardly moved after; the French held it until the British took it over in the summer of
+  // 1915. So there are no old front lines: the old works are a reserve line far behind the guns, dug and wired in
+  // 1915 and never fought in, grassed over (src/oldline.js); scraps of the first trenches of 1914 between the
+  // support and reserve lines (src/forward.js); and, where the lines were fought over underground, a field of
+  // mine craters in no man's land (mines: src/mines.js), some from 1915 and grown over, some from this spring.
+  oldLines: [{ id: 'old', z: wave(1230, [[25, 300, 0.4], [8, 90, 1.2]]), s: -1, wire: 'british', name: 'Old line' }],
+  mines: { x0: 780, x1: 1030 },
   trackX: wave(120, [[40, 300, 0]]),
+  net: {
+    main: [[-1050, 3700], [-1150, 3200], [-1300, 2700], [-1380, 2200], [-1300, 1650], [-1150, 1050], [-1000, 560], [-780, 140], [-520, -200], [-230, -430], [80, -500]],
+    lane: plainLane, laneX: [-1250, 1450], laneOn: [[1650, 560], [1820, 950], [1950, 1400], [2030, plainRear(2030)]],
+    rearRoad: plainRear, rearX: [-3350, 3350],
+    roads: [{ id: 'right', name: 'The road on the right', kind: 'lane', pts: [[700, plainLane(700)], [820, 250], [960, 0], [1080, -250], [1230, -480]] }],
+  },
+  heads: [[-1500, -640], [-760, -560], [-250, -425], [380, -560], [1236, -492], [1900, -600]],
+  rear: {
+    dump: { x: -700, z: 1000 }, wagons: { x: 1000, z: 2350 }, camp: { x: -950, z: 2450 }, railhead: { x: -150, z: 3350 }, ads: { x: -1450, z: 1050 },
+    // the light railway, from the yard forward to the dump
+    light: [[-520, 3350], [-600, 2900], [-660, 2300], [-720, 1700], [-740, 1300], [-715, 1015]],
+    track: [[930, 2310], [820, 1900], [600, 1400], [380, 950], [260, 640], [230, plainLane(230)]],
+  },
   poplars: true,
   // the corps heavy artillery behind the brigade (src/heavies.js; docs/heavy-artillery-notes.md): x, z is
   // No. 1 (the right-hand howitzer); interval in yards; lay: the target the battery is laid on
@@ -109,10 +143,31 @@ const downs = {
   columnZ: -2420,
   village: { x: 300, z: -2960 },
   farm: { x: -560, z: -1230 },
-  rear: REAR,
-  roadZ: wave(-1150, [[30, 450, 0]]),
-  reserveBack: 250,   // (short of the lateral road, 300 m behind the front line here: src/front.js)
+  reserveBack: 420,   // (on the valley's far slope, 460 yds behind the front line: src/front.js)
+  // The history of this ground (docs/battlefield-notes.md). In October 1914 the front set two miles and more
+  // behind where it is now; the French offensives of May–June and September 1915 carried it forward to the
+  // valley, and the British took it over in March 1916. So behind the guns lie the front lines of early 1915,
+  // two years given up and grassed over (src/oldline.js): the old German front line, facing back the way the
+  // French came (s: +1, its wire on the side towards us), and 200 yds behind it the old French line, with the
+  // old no man's land between them, its shell holes and mine craters grown over (src/main.js, src/mines.js).
+  oldLines: [
+    { id: 'german-1915', z: wave(1390, [[30, 350, 2], [9, 85, 0.3]]), s: 1, wire: 'german', name: 'Old German line, 1915' },
+    { id: 'french-1915', z: wave(1585, [[24, 330, 2.6], [8, 77, 1.1]]), s: -1, wire: 'thin', name: 'Old French line, 1915' },
+  ],
   trackX: wave(300, [[70, 380, 2950 / 380]]),
+  net: {
+    main: [[600, 3700], [420, 3000], [200, 2300], [60, 1700], [20, 1150], [120, 750], [520, 430], [640, 80], [560, -230], [326, -420]],
+    lane: downsLane, laneX: [-1050, 467],
+    rearRoad: downsRear, rearX: [-3350, 3350],
+    // the sunken road: an old lane worn down between chalk banks along the back of the crest (MASEFIELD)
+    roads: [{ id: 'sunken', name: 'The sunken road', kind: 'sunken', pts: [[326, -420], [120, -385], [-150, -340], [-420, -305], [-650, -250]] }],
+  },
+  heads: [[-1150, -520], [-640, -256], [-262, -330], [200, -403], [900, -470], [1700, -560]],   // (three open into the sunken road)
+  rear: {
+    dump: { x: -750, z: 1150 }, wagons: { x: -1400, z: 2300 }, camp: { x: 560, z: 2600 }, railhead: { x: -200, z: 3350, flip: -1 }, ads: { x: 170, z: 980 },
+    light: [[180, 3350], [0, 2900], [-250, 2400], [-500, 1900], [-700, 1500], [-765, 1180]],
+    track: [[-1330, 2260], [-1250, 1900], [-1150, 1400], [-1060, 1000], [-1000, 800], [-960, downsLane(-960)]],
+  },
   poplars: false,
   commTrenchesG: [-2300, -1500, -620, 140, 860, 1700, 2450],
   commTrenchesB: [-1900, -1000, -300, 520, 1300, 2100],
@@ -172,6 +227,12 @@ downs.fold = { depth: 24, width: 115, z0: -2880, z1: -1750 };   // along the tra
 // The heat thins the air and warms the charges, so the guns shoot long until they correct for it; and
 // from the middle of the morning the heat haze over the plain makes the fall of shot hard to see.
 // The enemy is the Ottoman army ("the Turks" to the British of the day).
+// The history of this ground (docs/battlefield-notes.md): the front had stood since April, through six months of
+// stalemate along the Gaza–Beersheba line, after the second battle of Gaza (WP-STALEMATE). In that battle an
+// attack across the open plain was stopped short of the redoubts, the men digging in where they lay, and
+// withdrawn that night to the line held since (as the 54th Division was, back to Sheikh Abbas: WP-GAZA2). Their
+// scrapes are still out on the plain (scrapes), half filled with blown dust: in dry country nothing grows over
+// them. Where, and how many: ASSUMED.
 const hills = {
   id: 'hills',
   name: 'Dry hills, Palestine',
@@ -192,9 +253,25 @@ const hills = {
   columnZ: -2450,
   village: { x: 150, z: -2900 },
   farm: { x: -480, z: -1300 },
-  rear: REAR,
-  roadZ: wave(-980, [[30, 420, 0.8]]),
   trackX: wave(150, [[50, 320, 0.4]]),
+  net: {
+    main: [[1500, 3700], [1300, 3000], [1080, 2300], [920, 1700], [830, 1150], [780, 700], [720, 350], [670, 150], [650, 60]],
+    lane: hillsLane, laneX: [-900, 757],
+    rearRoad: hillsRear, rearX: [-2500, 963],
+    oldFrom: -110,   // (the old track up from the village is lost on the stony ridge just short of the brow)
+    roads: [
+      // down the dry gullies to the outposts at x = 760 and −1040 (src/front.js, OUTPOSTS)
+      { id: 'wadi-r', name: 'The track down the wadi', kind: 'path', pts: [[650, 60], [652, -200], [648, -480], [652, -700], [668, -870], [700, -980], [748, -1019]] },
+      { id: 'wadi-l', name: 'The track down the wadi', kind: 'path', pts: [[-900, hillsLane(-900)], [-880, 100], [-850, -250], [-830, -520], [-822, -720], [-845, -900], [-880, -980], [-1052, -1014]] },
+    ],
+  },
+  heads: [],
+  rear: {
+    dump: { x: 560, z: 980 }, wagons: { x: -700, z: 1950 }, camp: { x: 1420, z: 2620 }, ads: { x: 1150, z: 1600 },
+    // no railway: the Egyptian Camel Transport Corps' lines, and a water point (src/rear.js)
+    camels: { x: 760, z: 2450 }, water: { x: 860, z: 2150 },
+    track: [[-650, 1905], [-600, 1500], [-560, 1000], [-520, 700], [-500, hillsLane(-500)]],
+  },
   poplars: false,
   commTrenchesG: [-2300, -1500, -620, 140, 860, 1700, 2450],
   commTrenchesB: [-1900, -1000, -300, 520, 1300, 2100],
@@ -218,6 +295,8 @@ const hills = {
     outposts: { first: 160, every: 600 },
   },
   op: { x: 40, note: 'Field glasses ×6, from the observation post on the brow of the ridge' },
+  // the scrapes of April's attack: along x0..x1, about `short` m short of the redoubt's front (src/main.js)
+  scrapes: { x0: -430, x1: 300, short: 330 },
   seed: 1915,
   date: { month: 10, day: 30, lat: 31.45, lon: 34.6, utc: 2, label: 'Late October 1917' },   // (the army in Palestine kept Egyptian time)
   startClock: 7.25,

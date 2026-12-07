@@ -385,18 +385,20 @@ export function buildVillage(scene) {
 
   // ---------------- the farm behind our line ----------------
   // A courtyard farm of the country: the house, the barn and the cart shed round a yard, a wall closing
-  // it, the ricks beside it (src/landscape.js). A few hundred yards behind our front line, it has been
-  // shelled: the house's roof holed, the cart shed knocked down. On the farmland the barn's loft is an
-  // observation post (the Farm OP, src/maps.js), looking out over the line through a hole knocked in the
-  // gable end. The barn is plastered over timber and clay and limewashed, the house brick (ASSUMED).
+  // it. A few hundred yards behind our front line, within reach of every gun the enemy has, it has been
+  // shelled to a ruin: the house's roof gone and its walls broken, the cart shed knocked down, the yard wall
+  // down in long stretches, rubble in the yard, the ricks long gone. On the farmland the barn still stands,
+  // its roof holed, for its loft is an observation post (the Farm OP, src/maps.js), looking out over the
+  // line through a hole knocked in the gable end; elsewhere it is broken like the rest. The barn is
+  // plastered over timber and clay and limewashed, the house brick (materials and damage ASSUMED).
   {
     const keepRand = rand;
     rand = mulberry(1913);
     const F = MAP.farm, R = 0.3;
     const front = (cx, cz, rot, d) => [cx + Math.sin(rot) * d / 2, cz + Math.cos(rot) * d / 2];
     const op = (MAP.ops || []).find((o) => o.kind === 'loft');
-    { const [x, z] = front(F.x, F.z, R, 7); house(x, z, 1, 12, 7, 6.5, { rot: R, wall: 'brick', roof: 'tile', damage: 1 }); }
-    { const rb = R + Math.PI / 2, [x, z] = front(F.x + 22, F.z - 14, rb, 10); house(x, z, 1, 22, 10, 7, { rot: rb, wall: 'render', roof: 'tile', damage: op ? 0 : 1, loft: op ? op.eye : null }); }
+    { const [x, z] = front(F.x, F.z, R, 7); house(x, z, 1, 12, 7, 6.5, { rot: R, wall: 'brick', roof: 'tile', damage: 2 }); }
+    { const rb = R + Math.PI / 2, [x, z] = front(F.x + 22, F.z - 14, rb, 10); house(x, z, 1, 22, 10, 7, { rot: rb, wall: 'render', roof: 'tile', damage: op ? 1 : 2, loft: op ? op.eye : null }); }
     { const [x, z] = front(F.x - 6, F.z - 24, R, 6); house(x, z, 1, 14, 6, 4, { rot: R, wall: 'brick', roof: 'tile', damage: 3 }); }
     // the yard's wall, brick, broken down in places; a gateway on the side away from the line
     frame = new THREE.Matrix4();
@@ -405,14 +407,19 @@ export function buildVillage(scene) {
       const [ax, az] = yard[k], [bx, bz] = yard[(k + 1) % yard.length], L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 3);
       for (let i = 0; i < n; i++) {
         if (k === 0 && Math.abs(i - n * 0.55) < 1) continue;   // (the gateway)
-        if (rand() < 0.15) continue;                          // (knocked down)
+        if (rand() < 0.35) continue;                          // (knocked down)
         const t = (i + 0.5) / n, lx = ax + (bx - ax) * t, lz = az + (bz - az) * t;
         const wx = F.x + Math.cos(R) * lx + Math.sin(R) * lz, wz = F.z - Math.sin(R) * lx + Math.cos(R) * lz;
-        const hgt = rand() < 0.2 ? 0.5 + rand() * 0.8 : 2.0;
+        const hgt = rand() < 0.45 ? 0.3 + rand() * 0.9 : 2.0;
         const g = box(L / n + 0.02, hgt + 0.5, 0.35, 0, (hgt - 0.5) / 2, 0);
         g.rotateY(R - Math.atan2(bz - az, bx - ax)); g.translate(wx, H(wx, wz), wz);
         parts.brick.push(g);
       }
+    }
+    // rubble: the fallen walls in heaps in the yard and against the buildings, broken brick and tile
+    for (const [lx, lz, sx, sz] of [[4, -4, 5, 3.5], [-3, -18, 6, 4], [22, -2, 3.5, 2.5], [10, -26, 4, 3], [30, -20, 3, 4], [-11, -8, 3, 2.5]]) {
+      const wx = F.x + Math.cos(R) * lx + Math.sin(R) * lz, wz = F.z - Math.sin(R) * lx + Math.cos(R) * lz;
+      parts.rubble.push(new THREE.SphereGeometry(1, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(sx * (0.8 + rand() * 0.4), 0.6 + rand() * 0.7, sz).rotateY(R + rand()).translate(wx, H(wx, wz) - 0.1, wz));
     }
     rand = keepRand;
   }

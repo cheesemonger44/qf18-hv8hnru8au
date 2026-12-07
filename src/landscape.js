@@ -6,7 +6,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { mulberry } from './environment.js';
 import { inWorks, SHELLED_GLSL, HOSTILE, CAMP, RAILHEAD, ruinAt, nearTrench, zBritish, zGerman, shelledBehind } from './front.js';
 import { MAP } from './maps.js';
-import { nearRoad } from './roadplan.js';
+import { nearRoad, roadPlan, HEAD, laneZ } from './roadplan.js';
 import { H as GH, groundNormal } from './ground.js';
 import { swayInWind } from './wind.js';
 
@@ -32,7 +32,6 @@ const CORN = !!MAP.summer && !MAP.dry, SPRING = !MAP.summer && !MAP.dry, CHALK =
 export const CORN_R = 64;   // (m) how far from the camera the corn stands up in three dimensions (src/corn.js)
 export const VILLAGE = new THREE.Vector2(MAP.village.x, MAP.village.z);
 export const FARM = new THREE.Vector2(MAP.farm.x, MAP.farm.z);
-export const roadZ = MAP.roadZ;
 export const trackX = MAP.trackX;
 
 export const FIELD = { PASTURE: 0, MEADOW: 1, STUBBLE: 2, PLOUGHED: 3, FALLOW: 4, WOOD: 5, VILLAGE: 6 };
@@ -62,7 +61,17 @@ export function buildFields(sites = []) {
     circle(Q.camp.x - CX, Q.camp.z + CZ, 220, FIELD.WOOD); circle(Q.camp.x, Q.camp.z, 120, FIELD.MEADOW);
     circle(Q.dump.x, Q.dump.z, 110, FIELD.PASTURE); circle(Q.ads.x, Q.ads.z, 100, FIELD.PASTURE);
     circle(Q.wagons.x + 60, Q.wagons.z, 200, FIELD.PASTURE);
-    rect(Q.railhead.x, Q.railhead.z, 840, 95, FIELD.PASTURE);
+    if (Q.railhead) rect(Q.railhead.x, Q.railhead.z, 840, 95, FIELD.PASTURE);
+  }
+  // the old battlefield of 1915 behind the guns (the downs: src/oldline.js), never ploughed again for its old wire
+  // and shell holes: run to weeds from the old German line's wire to the old French line's (one stretch, so no seams)
+  {
+    const a = (MAP.oldLines || []).find((l) => l.s > 0), b = (MAP.oldLines || []).find((l) => l.s < 0);
+    if (a && b) {
+      let lo = Infinity, hi = -Infinity;
+      for (let x = -2700; x <= 2700; x += 20) { lo = Math.min(lo, a.z(x) - 45); hi = Math.max(hi, b.z(x) + 45); }
+      rect(0, (lo + hi) / 2, 2700, (hi - lo) / 2, FIELD.FALLOW);
+    }
   }
   // the batteries stand on grass
   circle(0, 0, 150, FIELD.PASTURE);
@@ -71,7 +80,7 @@ export function buildFields(sites = []) {
   rect(VILLAGE.x, VILLAGE.y, 270, 80, FIELD.VILLAGE);
   const closes = [];
   const close = (cx, cz, hx, hz) => {
-    if (Math.abs(cx - trackX(cz)) < hx + 6 || Math.abs(cz - roadZ(cx)) < hz + 8 || inWorks(cx, cz)) return;
+    if (Math.abs(cx - trackX(cz)) < hx + 6 || inWorks(cx, cz)) return;
     closes.push({ x: cx, z: cz, hx, hz });
     rect(cx, cz, hx, hz, rand() < 0.7 ? FIELD.PASTURE : FIELD.MEADOW, true);
   };
@@ -219,7 +228,6 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
     }
     return F;
   }
-  float roadZ(float x) { return ${roadZ.glsl('x')}; }
   float trackX(float z) { return ${trackX.glsl('z')}; }
   float vnoiseG(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -268,10 +276,9 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
       c = mix(c, gc, garden * 0.92);
       gBump += garden * beds * 0.05;
     }
-    float dr = abs(p.y - roadZ(p.x));
-    float road = 1.0 - smoothstep(2.6, 3.6, dr);
+    // the old track to the village, forward of the road-head (the roads behind are built: src/roads.js)
     float dt = abs(p.x - trackX(p.y));
-    road = max(road, (1.0 - smoothstep(1.6, 2.4, dt)) * step(p.y, roadZ(p.x)) * step(${VILLAGE.y.toFixed(1)}, p.y));
+    float road = (1.0 - smoothstep(1.6, 2.4, dt)) * step(p.y, ${HEAD.z.toFixed(1)}) * step(${VILLAGE.y.toFixed(1)}, p.y);
     c = mix(c, vec3(0.26, 0.215, 0.15), road);
     return shelling(p, c);
   }
@@ -470,11 +477,9 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
       col = mix(col, grass, hd * 0.85);
       col = mix(col, vec3(0.028, 0.040, 0.012), (1.0 - smoothstep(2.0, 7.0, F.head)) * 0.85 * F.close);
     }
-    // the road, the track to the village and the village street
-    float dr = abs(p.y - roadZ(p.x));
-    float road = 1.0 - smoothstep(2.6, 3.6, dr);
+    // the old track to the village, forward of the road-head, and the village street (the roads behind are built: src/roads.js)
     float dt = abs(p.x - trackX(p.y));
-    road = max(road, (1.0 - smoothstep(1.6, 2.4, dt)) * step(p.y, roadZ(p.x)) * step(${VILLAGE.y.toFixed(1)}, p.y));
+    float road = (1.0 - smoothstep(1.6, 2.4, dt)) * step(p.y, ${HEAD.z.toFixed(1)}) * step(${VILLAGE.y.toFixed(1)}, p.y);
     float ds = abs(p.y - ${VILLAGE.y.toFixed(1)});
     road = max(road, (1.0 - smoothstep(3.0, 4.0, ds)) * step(${(VILLAGE.x - 380).toFixed(1)}, p.x) * step(p.x, ${(VILLAGE.x + 400).toFixed(1)}));
     // a farm track along the ends of some blocks: bare earth, two wheel ruts, grass down the middle
@@ -487,7 +492,7 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
     }
     // the roads: two wheel ruts worn into them, and loose stones
     {
-      float across = dr < dt ? dr : dt;
+      float across = dt;
       float rut = (1.0 - smoothstep(0.22, 0.42, abs(across - 1.1))) * road;
       col = mix(col, col * 0.72, rut * 0.8);
       col *= 1.0 + (m3 - 0.5) * 0.22 * road * nearK;
@@ -578,7 +583,7 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   const nearOrigin = (x, z) => Math.hypot(x, z - 0) < 170;
   const nearVillage = (x, z) => Math.hypot(x - VILLAGE.x, (z - VILLAGE.y) * 1.3) < 330;
   const nearFarm = (x, z) => Math.hypot(x - FARM.x, z - FARM.y) < 70;
-  const onRoad = (x, z) => Math.abs(z - roadZ(x)) < 7 || (Math.abs(x - trackX(z)) < 5 && z < roadZ(x) && z > VILLAGE.y) || nearRoad(x, z) < 1.5;
+  const onRoad = (x, z) => (Math.abs(x - trackX(z)) < 5 && z < HEAD.z && z > VILLAGE.y) || nearRoad(x, z) < 1.5;
   const nearSite = (x, z) => sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r);
   const blocked = (x, z) => nearOrigin(x, z) || nearSite(x, z) || nearVillage(x, z) || nearFarm(x, z) || onRoad(x, z) || inWorks(x, z);
   // a clear view from the guns to the village: no trees in a narrow wedge along that bearing
@@ -642,14 +647,24 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     if (nearTrench(x, z, 6) || !inWorks(x, z)) continue;
     snags.push({ x, z, s: 0.7 + rand() * 0.5, stump: rand() < 0.6 });
   }
-  // poplar avenue along the road
-  for (let x = -1500; MAP.poplars && x <= 1500; x += 13 + rand() * 4) {
-    if (Math.abs(x - trackX(roadZ(x))) < 8 || inVillageSight(x, roadZ(x) - 6.5)) continue;
-    // (near the line the poplars are shattered: stripped trunks and stumps, a few still in leaf)
-    const w = Math.min(1, shelledBehind(x, roadZ(x)) * 1.4 + 0.15), sz = 0.85 + rand() * 0.3;
-    if (rand() < 0.8 * w) snags.push({ x, z: roadZ(x) - 6.5, s: sz, stump: rand() < 0.45 });
-    else trees.push({ x, z: roadZ(x) - 6.5, s: sz, kind: 1 });
-  }
+  // Poplars along the roads (the farmland): an avenue along one side of the main road, forward of the road
+  // behind; near the line shattered, stripped trunks and stumps, a few still in leaf
+  const plan = roadPlan(), mainRoad = plan.find((r) => r.id === 'main');
+  const alongRoad = (pts, step, fn) => {
+    let s0 = 0, next = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L;
+      while (next < s0 + L) { const d = next - s0; fn(ax + tx * d, az + tz * d, tx, tz); next += step(); }
+      s0 += L;
+    }
+  };
+  if (MAP.poplars) alongRoad(mainRoad.pts, () => 13 + rand() * 4, (x0, z0, tx, tz) => {
+    const x = x0 + tz * 6.5, z = z0 - tx * 6.5;   // (on the road's left going up; the telegraph line on its right)
+    if (z > 2600 || Math.abs(x - trackX(z)) < 8 || inVillageSight(x, z) || nearRoad(x, z) < 0.5) return;
+    const w = Math.min(1, shelledBehind(x, z) * 1.4 + 0.15 * (1 - Math.min(1, Math.max(0, (z - zBritish(x) - 900) / 900)))), sz = 0.85 + rand() * 0.3;
+    if (rand() < 0.8 * w) snags.push({ x, z, s: sz, stump: rand() < 0.45 });
+    else trees.push({ x, z, s: sz, kind: 1 });
+  });
   // orchards round the village: fruit trees in rows in the gardens and closes behind the houses
   for (const side of [-1, 1]) for (let x = VILLAGE.x - 230; x <= VILLAGE.x + 240; x += 8 + rand() * 3) for (let r = 0; r < 3; r++) {
     const z = VILLAGE.y + side * ((side < 0 ? 48 : 22) + r * 8 + rand() * 3), tx = x + (rand() - 0.5) * 2;
@@ -658,8 +673,13 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     if (Math.abs(tx - trackX(VILLAGE.y)) < 10 || (side > 0 && inVillageSight(tx, z)) || rand() < 0.25) continue;
     trees.push({ x: tx, z, s: 0.5 + rand() * 0.25, kind: 0 });
   }
-  // a line of poplars on the road behind the battery position
-  for (let x = -700; x <= 900; x += 15 + rand() * 6) trees.push({ x, z: 470 + Math.sin(x / 200) * 10, s: 0.8 + rand() * 0.4, kind: 1 });
+  // a line of poplars along the lane behind the battery positions, 8 m in front of it (not in dry country;
+  // none where a track or road crosses it)
+  for (let x = -700; !MAP.dry && x <= 900; x += 15 + rand() * 6) {
+    const z = laneZ(x) - 8;
+    if (nearRoad(x, z) < 2) continue;
+    trees.push({ x, z, s: 0.8 + rand() * 0.4, kind: 1 });
+  }
 
   // dry country: no hedges, but scrub scattered over the open ground, none on the roads or in the works
   if (MAP.dry) {
@@ -972,9 +992,9 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   // thatch is greyer than the hay. In July the new ricks of the hay harvest are a fresh, greenish gold; in
   // April last year's are weathered grey-brown, and many have been cut into through the winter for fodder,
   // a slice taken down from top to bottom with the hay knife, the cut face the browner, close-packed hay
-  // inside (colours and proportions ASSUMED). The farm's own ricks stand in its yard.
+  // inside (colours and proportions ASSUMED).
   // (none in dry country, where the straw is heaped by the threshing floors)
-  for (let i = 0; !MAP.dry && i < 4; i++) stacks.push({ x: FARM.x + 26 + i * 6.5, z: FARM.y + 20 + (i % 2) * 2, s: 0.9 + rand() * 0.25 });
+  // (the farm's own ricks are long gone: it stands a few hundred yards behind the front line, src/village.js)
   const rickGeo = (cut) => {
     const prof = [[1.9, -0.2], [2.0, 0.5], [2.12, 1.5], [2.26, 2.5], [2.34, 3.05], [2.6, 3.15], [2.45, 3.35], [1.8, 3.95], [1.0, 4.5], [0.35, 4.92], [0.16, 5.1], [0.0, 5.15]];
     const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 20);
@@ -1023,23 +1043,29 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   // --- buildings: one merged, vertex-coloured mesh ---
   const B = new Batch();
   // (the village itself is built in src/village.js; so is the farm behind our line, with its houses)
-  // The telegraph line along the road: the civil line of before the war, a few hundred yards behind the
-  // British front line, wrecked by two years of shelling and machine-gun fire (the army's own lines were
-  // buried or run on its own poles, and kept clear of roads: NIOTW p. 55). Each pole standing, leaning, snapped
-  // with its top lying by it, or a splintered stump; the wires sagging between poles still standing, and
-  // where one is down, trailing to the ground and lying in loops along the verge. How many of each, by how
-  // near the front the stretch is (src/front.js, shelledBehind), is ASSUMED.
+  // The telegraph line along the main road: the civil line of before the war, coming up from the rear to the
+  // road-head. Far back the poles stand and the wires are up; forward, within reach of the enemy's field guns,
+  // it is wrecked by two years of shelling and machine-gun fire (the army's own lines were buried or run on
+  // its own poles, and kept clear of roads: NIOTW p. 55). Each pole standing, leaning, snapped with its top
+  // lying by it, or a splintered stump; the wires sagging between poles still standing, and where one is
+  // down, trailing to the ground and lying in loops along the verge. How many of each, by how near the front
+  // the stretch is (src/front.js, shelledBehind), is ASSUMED.
   const wire = [];
   {
     const r = mulberry(1914), POLE = col(0.07, 0.055, 0.04), SPLINT = col(0.15, 0.12, 0.085);
     const poles = [];
-    for (let x = -3000; x <= 3000; x += 55) {
-      const z = roadZ(x) + 6, g = GH(x, z), w = Math.min(1, shelledBehind(x, z) * 1.4 + 0.15), u = r();
-      const state = u < 0.12 * (1 - w) + 0.04 ? 'up' : u < 0.12 * (1 - w) + 0.04 + 0.22 ? 'lean' : u < 0.7 ? 'snapped' : 'stump';
+    const sites = [];
+    alongRoad(mainRoad.pts, () => 55, (x0, z0, tx, tz) => sites.push({ x: x0 - tz * 7, z: z0 + tx * 7, nx: -tz, nz: tx }));
+    for (const { x, z, nx, nz } of sites) {
+      if (nearRoad(x, z) < 0.5) continue;   // (where another road comes in)
+      const back = z - zBritish(x), wreck = Math.min(1, shelledBehind(x, z) * 1.4 + 0.15 * (1 - Math.min(1, Math.max(0, (back - 1000) / 900))));
+      const g = GH(x, z), u = r(), pUp = 0.95 - 0.91 * wreck, pLean = pUp + 0.03 + 0.22 * wreck;
+      const state = u < pUp ? 'up' : u < pLean ? 'lean' : u < pLean + (1 - pLean) * 0.55 ? 'snapped' : 'stump';
       const lean = state === 'lean' ? 0.18 + r() * 0.45 : (r() - 0.5) * 0.05, dir = r() * Math.PI * 2;
       const h = state === 'snapped' ? 1.2 + r() * 2.6 : state === 'stump' ? 0.3 + r() * 0.7 : 7.5;
       const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(dir) * lean, 0, Math.cos(dir) * lean));
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(tilt);
+      const armYaw = Math.atan2(nx, nz);   // (the crossarm across the line)
       // the pole (a splintered top where it has broken)
       const pg = new THREE.CylinderGeometry(state === 'up' || state === 'lean' ? 0.11 : 0.12, 0.14, h, 6).translate(0, h / 2, 0).applyQuaternion(tilt);
       B.add(pg, new THREE.Vector3(x, g, z), 0, POLE);
@@ -1054,8 +1080,8 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
         B.add(new THREE.BoxGeometry(0.12, 0.12, 1.6).rotateY(-a + Math.PI / 2 + (r() - 0.5) * 0.6), new THREE.Vector3(ex, GH(ex, ez) + 0.2, ez), 0, POLE);
       }
       const top = new THREE.Vector3(x, g, z).addScaledVector(up, h);
-      if (state === 'up' || state === 'lean') B.add(new THREE.BoxGeometry(0.12, 0.12, 1.6).applyQuaternion(tilt), top.clone().addScaledVector(up, -0.5), 0, POLE);
-      poles.push({ x, z, g, state, top: top.clone().addScaledVector(up, -0.45) });
+      if (state === 'up' || state === 'lean') B.add(new THREE.BoxGeometry(0.12, 0.12, 1.6).rotateY(armYaw).applyQuaternion(tilt), top.clone().addScaledVector(up, -0.5), 0, POLE);
+      poles.push({ x, z, g, nx, nz, wreck, state, top: top.clone().addScaledVector(up, -0.45) });
     }
     // the wires: two on each side of the crossarm
     const seg = (a, b) => wire.push(a.x, a.y, a.z, b.x, b.y, b.z);
@@ -1070,11 +1096,13 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     };
     for (let i = 0; i + 1 < poles.length; i++) {
       const A = poles[i], Bp = poles[i + 1];
-      for (const [dz, k] of [[-0.65, 0], [-0.35, 1], [0.35, 2], [0.65, 3]]) {
+      if (Math.hypot(Bp.x - A.x, Bp.z - A.z) > 80) continue;   // (a gap where a road came in)
+      for (const [o, k] of [[-0.65, 0], [-0.35, 1], [0.35, 2], [0.65, 3]]) {
         const aUp = A.state === 'up' || A.state === 'lean', bUp = Bp.state === 'up' || Bp.state === 'lean';
-        const a = aUp ? A.top.clone().add(new THREE.Vector3(0, 0, dz)) : new THREE.Vector3(A.x, GH(A.x, A.z + dz) + 0.05, A.z + dz);
-        const b = bUp ? Bp.top.clone().add(new THREE.Vector3(0, 0, dz)) : new THREE.Vector3(Bp.x, GH(Bp.x, Bp.z + dz) + 0.05, Bp.z + dz);
-        if (aUp && bUp && r() < 0.6) {
+        const ax = A.x + A.nx * o, az = A.z + A.nz * o, bx = Bp.x + Bp.nx * o, bz = Bp.z + Bp.nz * o;
+        const a = aUp ? A.top.clone().add(new THREE.Vector3(A.nx * o, 0, A.nz * o)) : new THREE.Vector3(ax, GH(ax, az) + 0.05, az);
+        const b = bUp ? Bp.top.clone().add(new THREE.Vector3(Bp.nx * o, 0, Bp.nz * o)) : new THREE.Vector3(bx, GH(bx, bz) + 0.05, bz);
+        if (aUp && bUp && r() < 0.6 + 0.4 * (1 - Math.max(A.wreck, Bp.wreck))) {
           // still strung: sagging between the poles
           for (let s2 = 0; s2 < 6; s2++) {
             const t0 = s2 / 6, t1 = (s2 + 1) / 6, sag = (t) => -0.45 * 4 * t * (1 - t);

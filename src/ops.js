@@ -5,46 +5,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './maps.js';
-import { H, crest } from './ground.js';
-import { zBritish, zGerman } from './front.js';
-import { BATTERIES, BATTERY_IDS } from './positions.js';
+import { H } from './ground.js';
 import { sandbagTexture, spoilTexture } from './trenches.js';
+import { nearRoad, sunkenAt, COUNTRY } from './roadplan.js';
+import { inRear } from './front.js';
+import { onEmplacement } from './emplacements.js';
+import { footpaths } from './footpaths.js';
+import { nearOldLine } from './oldline.js';
 
-// the highest ground within r of (x, z)
-function summit(x, z, r) {
-  let best = { x, z, h: -Infinity };
-  for (let dz = -r; dz <= r; dz += 5) for (let dx = -r; dx <= r; dx += 5) {
-    if (dx * dx + dz * dz > r * r) continue;
-    const h = H(x + dx, z + dz);
-    if (h > best.h) best = { x: x + dx, z: z + dz, h };
-  }
-  return best;
-}
-
-// Where each OP stands, and the observer's eye.
-export const OPS = (MAP.ops || []).map((o) => {
-  let x = o.x, z = o.z;
-  if (o.kind === 'crest') z = o.z ?? crest(o.x, -250, -1000).z;   // (or where the map puts it: on a convex slope, forward of the crest)
-  else if (o.kind === 'summit') ({ x, z } = summit(o.x, o.z, o.r || 80));
-  else if (o.kind === 'trench') z = zBritish(o.x) - 0.9;   // on the fire step, against the parapet
-  const y = H(x, z);
-  const serves = o.serves === 'all' ? BATTERY_IDS.slice() : o.serves;
-  return { ...o, x, z, y, serves, eyeH: o.eye, pos: new THREE.Vector3(x, y, z), eye: new THREE.Vector3(x, y + o.eye, z), log: [] };
-});
-
-// Each battery's command post, where the telephones from its OPs come in: a sandbagged dug-out to the
-// right of the guns.
-export const commandPost = (b) => { const B = BATTERIES[b], x = B.x + 26, z = B.z + 16; return new THREE.Vector3(x, H(x, z), z); };
-
-// Brigade headquarters: where the lieutenant-colonel commanding the brigade worked, in a dug-out some way
-// behind the batteries, wired to each battery's command post (and through them to the posts) and back to
-// the divisional artillery. Behind the middle of the gun line unless the map says otherwise.
-export const BRIGADE_HQ = (() => {
-  const h = MAP.hq || { x: 110, z: 660 };
-  return new THREE.Vector3(h.x, H(h.x, h.z), h.z);
-})();
-// which way a post faces: towards the stretch of the German line in front of the brigade
-export const opFace = (o) => { const fx = THREE.MathUtils.clamp(o.x, -400, 400); return Math.atan2(-(fx - o.x), -(zGerman(fx) - o.z)); };
+export { OPS, commandPost, BRIGADE_HQ, opFace } from './opsites.js';
+import { OPS, commandPost, BRIGADE_HQ, opFace } from './opsites.js';
 
 // Can the observer at `eye` see the point p? The ground between must not rise above the line of sight.
 // Returns '' if seen, or why not.
@@ -192,6 +162,9 @@ function hqPost() {
   return parts;
 }
 
+// the buried cable's route and its test points (the downs), once built: for the fire plan's map (src/fireplan.js)
+export const CABLE = { route: [], tps: [] };
+
 export function buildOPs(scene) {
   const geos = [];
   const place = (parts, x, z, yaw = 0) => {
@@ -208,6 +181,192 @@ export function buildOPs(scene) {
   const served = new Set(OPS.flatMap((o) => o.serves));
   for (const b of served) { const c = commandPost(b); place(cpPost(), c.x, c.z); }
   if (served.size) place(hqPost(), BRIGADE_HQ.x, BRIGADE_HQ.z);
+
+  let seed = 4417;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const boards = [];   // (the buried cable's marker boards, each with its own lettering)
+
+  // ---------------- the footpaths up to the posts (laid out in src/footpaths.js) ----------------
+  // trodden through the grass to the earth: a strip over the ground, its edges fading into the grass
+  const ribbons = [];
+  const strip = (run, w, c, a) => {
+    const pos = [], cl = [], idx = [], X = [-w, -w * 0.35, w * 0.35, w], A = [0, a, a, 0];
+    run.forEach(([x, z], i) => {
+      const [px, pz] = run[Math.max(0, i - 1)], [qx, qz] = run[Math.min(run.length - 1, i + 1)];
+      let tx = qx - px, tz = qz - pz; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+      // (worn bare in patches, grassed over between them, wider where it was wet and men walked round)
+      const patch = 0.62 + 0.38 * Math.sin(i * 0.37 + x * 0.01) * Math.sin(i * 0.13 + z * 0.01);
+      const k = 0.8 + rand() * 0.35, wk = 0.7 + rand() * 0.45 + 0.25 * patch;
+      X.forEach((o, j) => {
+        const xx = x - tz * o * wk, zz = z + tx * o * wk;
+        pos.push(xx, H(xx, zz) + 0.05, zz);
+        cl.push(c.r * k, c.g * k, c.b * k, A[j] * patch * (0.8 + rand() * 0.2));
+      });
+      // (wound so that each face looks up)
+      if (i < run.length - 1) for (let j = 0; j < 3; j++) { const a0 = i * 4 + j, b0 = a0 + 4; idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 4));
+    g.setIndex(idx); g.computeVertexNormals();
+    ribbons.push(g.toNonIndexed());
+  };
+  const ribbon = (pts, keep, w, c, a) => {
+    let run = [];
+    const flush = () => { if (run.length > 1) strip(run, w, c, a); run = []; };
+    pts.forEach((p, i) => { if (keep[i] && !onEmplacement(p[0], p[1])) run.push(p); else flush(); });
+    flush();
+  };
+  const TROD = COUNTRY === 'dry' ? [col(0.24, 0.2, 0.15), 0.5] : COUNTRY === 'summer' ? [col(0.16, 0.12, 0.07), 0.9] : [col(0.19, 0.175, 0.15), 0.8];   // (dust in summer, chalky mud in spring)
+  const PATHS = footpaths();
+  for (const fp of PATHS) ribbon(fp.pts, fp.keep, 0.45, ...TROD);
+
+  // ---------------- the telephone lines ----------------
+  // Laid over the ground from each OP back to the command posts it reports to, beside the footpath where
+  // there is one; from brigade headquarters' exchange to each battery's command post. A line cut by shell
+  // fire was the observer's constant trouble; lines were buried, laddered (doubled) or run along trenches
+  // where they could be. Where a line crosses a road it is carried over on a pole either side, high
+  // enough for a loaded wagon (about 15 ft: ASSUMED), not left on the road to be cut by the wheels.
+  const pts = [], poles = [];
+  const string = (P) => {
+    const on = P.map(([x, z]) => nearRoad(x, z) < 1.2);
+    let prev = null;
+    const to = (p) => { if (prev) pts.push(...prev, ...p); prev = p; };
+    for (let i = 0; i < P.length;) {
+      if (!on[i]) { to([P[i][0], H(P[i][0], P[i][1]) + 0.1, P[i][1]]); i++; continue; }
+      let j = i; while (j < P.length && on[j]) j++;
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, j)], ya = H(a[0], a[1]) + 4.6, yb = H(b[0], b[1]) + 4.6;
+      poles.push(a, b);
+      to([a[0], ya, a[1]]);
+      for (let k = 1; k < 8; k++) { const t = k / 8; to([a[0] + (b[0] - a[0]) * t, ya + (yb - ya) * t - 0.3 * Math.sin(t * Math.PI), a[1] + (b[1] - a[1]) * t]); }
+      to([b[0], yb, b[1]]);
+      i = j;
+    }
+  };
+  // a line wandering over the ground from A to B
+  const wander = (ax, az, bx, bz, sd) => {
+    const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 6), nx = -(bz - az) / d, nz = (bx - ax) / d, P = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, w = Math.sin(t * Math.PI) * (4 * Math.sin(t * 9 + sd) + 2 * Math.sin(t * 23 + sd * 2));
+      P.push([ax + (bx - ax) * t + nx * w, az + (bz - az) * t + nz * w]);
+    }
+    return P;
+  };
+  for (const o of OPS) for (const b of o.serves) {
+    const fp = PATHS.find((q) => q.op === o.id && q.battery === b), c = commandPost(b);
+    if (!fp) { string(wander(o.x, o.z, c.x, c.z, b.charCodeAt(0) * 0.37 + o.x * 0.001)); continue; }
+    // beside the path, a pace or so to its right (going up)
+    string(fp.pts.map(([x, z], i) => {
+      const [px, pz] = fp.pts[Math.max(0, i - 1)], [qx, qz] = fp.pts[Math.min(fp.pts.length - 1, i + 1)], L = Math.hypot(qx - px, qz - pz) || 1;
+      const o2 = 1.3 + 0.3 * Math.sin(i * 0.7);
+      return [x + (qz - pz) / L * o2, z - (qx - px) / L * o2];
+    }));
+  }
+
+  // ---------------- the buried cable (the downs) ----------------
+  // By 1917 the main lines forward were buried: in 1915 two or three feet down, from 1916 six feet, deep
+  // enough to be proof against a 5.9-in. shell (GWF-CABLE). In chalk the trench, filled in again, shows as
+  // a white scar across the grass. Here one route: from brigade headquarters forward past the batteries'
+  // command posts to the crest, with test points (pits where the cable comes up to be tested and teed in)
+  // at the corners and every 400 yds or so, and a marker post every 100 yds. Its route, the marker boards'
+  // lettering and the test pits' make are ASSUMED. The batteries are wired to the nearest test point.
+  const tps = [];
+  if (COUNTRY === 'wet' && served.size) {
+    const cps = [...served].map(commandPost), mx = cps.reduce((s, c) => s + c.x, 0) / cps.length, mz = cps.reduce((s, c) => s + c.z, 0) / cps.length;
+    const crestOP = OPS.find((o) => o.kind === 'crest') || OPS.filter((o) => o.kind === 'summit').sort((p, q) => Math.abs(p.x) - Math.abs(q.x))[0];
+    const corners = [[BRIGADE_HQ.x + 6, BRIGADE_HQ.z - 14], [mx - 40, mz + 45], [mx + 30, mz - 60]];
+    if (crestOP) corners.push([crestOP.x + 8, crestOP.z + 30]);
+    const route = [], keep = [];
+    for (let k = 0; k + 1 < corners.length; k++) {
+      const [ax, az] = corners[k], [bx, bz] = corners[k + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4);
+      for (let i = k ? 1 : 0; i <= n; i++) {
+        const t = i / n, x = ax + (bx - ax) * t + (rand() - 0.5) * 0.4, z = az + (bz - az) * t + (rand() - 0.5) * 0.4;
+        route.push([x, z]); keep.push(!(nearRoad(x, z) < 1.5 || (sunkenAt(x, z) || { d: 99 }).d < 19));
+      }
+    }
+    ribbon(route, keep, 0.75, col(0.2, 0.185, 0.155), 0.5);
+    CABLE.route = corners.slice();
+    // marker posts every 100 yds, test points at the corners and every fourth post
+    let along = 0, next = 0, num = 0;
+    const isCorner = (x, z) => corners.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 2);
+    for (let i = 0; i < route.length; i++) {
+      if (i) along += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]);
+      const [x, z] = route[i];
+      if (!keep[i]) continue;
+      if (isCorner(x, z) || (along >= next && num % 4 === 3)) { tps.push([x, z]); if (!isCorner(x, z)) { next += 91.44; num++; } continue; }
+      if (along < next) continue;
+      next += 91.44; num++;
+      const ox = x + 1.6, oz = z;   // (beside the scar, not on it)
+      geos.push(piece(new THREE.BoxGeometry(0.08, 1.15, 0.08), WOOD, ox, H(ox, oz) + 0.55, oz, 0, rand() * 0.3, (rand() - 0.5) * 0.06));
+      boards.push({ text: `B ${num}`, x: ox, y: H(ox, oz) + 1.0, z: oz + 0.045 });
+    }
+    // the test points: a small pit walled with sandbags, a plank lid over it, a board on a stake
+    for (const [x, z] of tps) {
+      const g = H(x, z);
+      for (const [dx, dz, w, d] of [[0, -0.75, 1.7, 0.36], [0, 0.75, 1.7, 0.36], [-0.75, 0, 0.36, 1.1], [0.75, 0, 0.36, 1.1]]) geos.push(piece(new THREE.BoxGeometry(w, 0.4, d), BAGS, x + dx, g + 0.2, z + dz, 0, (rand() - 0.5) * 0.06));
+      geos.push(piece(new THREE.BoxGeometry(1.25, 0.05, 1.2), TIMBER, x + 0.05, g + 0.42, z, (rand() - 0.5) * 0.1, (rand() - 0.5) * 0.2));
+      geos.push(piece(new THREE.BoxGeometry(0.08, 1.2, 0.08), WOOD, x + 1.3, g + 0.6, z - 0.9));
+      boards.push({ text: 'T.P.', x: x + 1.3, y: g + 1.05, z: z - 0.855 });
+      for (const g2 of geos.slice(-6)) g2.userData.ground = g;
+    }
+  }
+  CABLE.tps = tps.slice();
+  // brigade headquarters to each command post: on the downs from the nearest test point, elsewhere over the ground
+  if (served.size) {
+    const e = new THREE.Vector3(HQ_LOCAL.exch[0], 0, HQ_LOCAL.exch[1]).add(BRIGADE_HQ);
+    for (const b of served) {
+      const c = commandPost(b);
+      const t = tps.length ? tps.reduce((p, q) => (Math.hypot(q[0] - c.x, q[1] - c.z) < Math.hypot(p[0] - c.x, p[1] - c.z) ? q : p)) : [e.x, e.z];
+      string(wander(t[0], t[1], c.x, c.z, b.charCodeAt(0) * 1.3));
+    }
+  }
+  // the poles carrying the lines over the roads: a light pole, a short arm with the insulator
+  for (const [x, z] of poles) {
+    const g = H(x, z), lean = (rand() - 0.5) * 0.05;
+    geos.push(piece(new THREE.CylinderGeometry(0.05, 0.07, 5.0, 6), WOOD, x, g + 2.5, z, lean, 0, lean));
+    geos.push(piece(new THREE.BoxGeometry(0.5, 0.06, 0.06), WOOD, x, g + 4.62, z, 0, rand() * 3));
+  }
+
+  // ---------------- the air line back to the division ----------------
+  // From brigade headquarters back to the divisional artillery the line went on poles: out of the enemy's
+  // view, where it was quicker to put up and to mend than a line laid over the ground. Light poles about
+  // 18 ft high every 50 yds or so, an arm with four wires (heights, spacing and route ASSUMED).
+  const wires = [];
+  if (served.size) {
+    const x0 = BRIGADE_HQ.x, z0 = BRIGADE_HQ.z + 20, len = Math.min(2600, 3450 - z0), sway = rand() < 0.5 ? -1 : 1;
+    const route = [];
+    for (let d = 0; d <= len; d += 46) {
+      const t = d / len;
+      let x = x0 + sway * (180 * t + 70 * Math.sin(t * 5.3)), z = z0 + d;
+      const bad = () => nearRoad(x, z) < 2.5 || inRear(x, z) || nearOldLine(x, z) < 9;
+      for (let k = 0; k < 6 && bad(); k++) z += 5;   // (not on a road, nor in a camp, nor in the old trench)
+      if (bad()) continue;
+      route.push([x, z]);
+    }
+    const tops = [];
+    route.forEach(([x, z], i) => {
+      const [px, pz] = route[Math.max(0, i - 1)], [qx, qz] = route[Math.min(route.length - 1, i + 1)], yaw = Math.atan2(qx - px, qz - pz);
+      const g = H(x, z), lean = (rand() - 0.5) * 0.04;
+      geos.push(piece(new THREE.CylinderGeometry(0.07, 0.1, 5.6, 7), WOOD, x, g + 2.8, z, lean, 0, lean));
+      geos.push(piece(new THREE.BoxGeometry(1.3, 0.09, 0.09), WOOD, x, g + 5.25, z, 0, yaw));
+      const cs = Math.cos(yaw), sn = Math.sin(yaw), row = [];
+      for (const u of [-0.55, -0.2, 0.2, 0.55]) {
+        const ix = x + u * cs, iz = z - u * sn;
+        geos.push(piece(new THREE.CylinderGeometry(0.03, 0.035, 0.1, 6), col(0.5, 0.48, 0.44), ix, g + 5.35, iz));
+        row.push([ix, g + 5.4, iz]);
+      }
+      tops.push(row);
+    });
+    for (let i = 0; i + 1 < tops.length; i++) for (let w = 0; w < 4; w++) {
+      const [ax, ay, az] = tops[i][w], [bx, by, bz] = tops[i + 1][w];
+      if (Math.hypot(bx - ax, bz - az) > 80) continue;
+      let prev = [ax, ay, az];
+      for (let k = 1; k <= 8; k++) { const t = k / 8, p = [ax + (bx - ax) * t, ay + (by - ay) * t - 0.45 * Math.sin(t * Math.PI), az + (bz - az) * t]; wires.push(...prev, ...p); prev = p; }
+    }
+    // and in from the HQ's exchange to the first pole
+    if (tops.length) { const [fx, fy, fz] = tops[0][1]; const e = BRIGADE_HQ; wires.push(e.x - 1.75, e.y + 1.2, e.z + 2.05, fx, fy, fz); }
+  }
+
   const group = new THREE.Group();
   if (geos.length) {
     // one mesh for each kind of material: sandbags and earth textured, the rest plain
@@ -228,40 +387,42 @@ export function buildOPs(scene) {
       group.add(mesh);
     }
   }
-  // The telephone lines, laid over the ground from each OP back to the command posts it reports to.
-  // A line cut by shell fire was the observer's constant trouble; lines were buried, laddered (doubled)
-  // or run along trenches where they could be.
-  const pts = [];
-  const lay = (ax, az, bx, bz, seed) => {
-    const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 6);
-    const nx = -(bz - az) / d, nz = (bx - ax) / d;
-    let prev = null;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, w = Math.sin(t * Math.PI) * (4 * Math.sin(t * 9 + seed) + 2 * Math.sin(t * 23 + seed * 2));
-      const x = ax + (bx - ax) * t + nx * w, z = az + (bz - az) * t + nz * w;
-      const p = [x, H(x, z) + 0.12, z];
-      if (prev) pts.push(...prev, ...p);
-      prev = p;
-    }
-  };
-  for (const o of OPS) for (const b of o.serves) { const c = commandPost(b); lay(o.x, o.z, c.x, c.z, b.charCodeAt(0) * 0.37 + o.x * 0.001); }
-  // from brigade headquarters' exchange to each battery's command post
-  if (served.size) {
-    const e = new THREE.Vector3(HQ_LOCAL.exch[0], 0, HQ_LOCAL.exch[1]).add(BRIGADE_HQ);
-    for (const b of served) { const c = commandPost(b); lay(e.x, e.z, c.x, c.z, b.charCodeAt(0) * 1.3); }
+  if (ribbons.length) {
+    const g = mergeGeometries(ribbons, false); g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    mesh.receiveShadow = true; mesh.renderOrder = -5; mesh.name = 'footpaths';
+    group.add(mesh);
   }
+  // the marker boards: white-painted, lettered in black
+  for (const bd of boards) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const k = c.getContext('2d'); k.fillStyle = '#d8d3c4'; k.fillRect(0, 0, 128, 64);
+    k.fillStyle = '#16130e'; k.font = 'bold 34px Georgia, serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(bd.text, 64, 34, 118);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, side: THREE.DoubleSide }));
+    m.position.set(bd.x, bd.y, bd.z); m.castShadow = true;
+    group.add(m);
+  }
+  const fade = (mat, near, far) => {
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCamD;').replace('#include <project_vertex>', '#include <project_vertex>\nvCamD = -mvPosition.z;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCamD;').replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a *= 1.0 - smoothstep(${near.toFixed(1)}, ${far.toFixed(1)}, vCamD);`);
+    };
+    mat.customProgramCacheKey = () => `fade${near}-${far}`;
+    return mat;
+  };
   if (pts.length) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     // (a cable is a few millimetres thick: drawn a pixel wide it would show as a black line kilometres off,
     // so it fades out from about 40 m, as the real thing is lost against the grass)
-    const mat = new THREE.LineBasicMaterial({ color: 0x1e1b15, transparent: true, depthWrite: false });
-    mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCamD;').replace('#include <project_vertex>', '#include <project_vertex>\nvCamD = -mvPosition.z;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCamD;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= 1.0 - smoothstep(35.0, 110.0, vCamD);');
-    };
-    const lines = new THREE.LineSegments(g, mat);
-    group.add(lines);
+    group.add(new THREE.LineSegments(g, fade(new THREE.LineBasicMaterial({ color: 0x1e1b15, transparent: true, depthWrite: false }), 35, 110)));
+  }
+  if (wires.length) {
+    // (the air line's wires against the sky: lost from a hundred yards or so)
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
+    group.add(new THREE.LineSegments(g, fade(new THREE.LineBasicMaterial({ color: 0x24221e, transparent: true, depthWrite: false }), 50, 170)));
   }
   group.traverse((c) => { c.matrixAutoUpdate = false; c.updateMatrix(); });
   scene.add(group);

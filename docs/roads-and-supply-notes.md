@@ -38,10 +38,26 @@ east as the Beersheba front.
 
 Where each road runs is the demonstration's (ASSUMED); the kinds of road are those the sources describe.
 
-- **The country's own roads**, used by the army: a main road up from the rear to the lateral road behind the
-  British front line; that lateral road (with its telegraph poles, and on the farmland its poplars); a lane
-  behind the batteries (the poplars there were already standing with no road beside them); a second
-  lateral road further back.
+Since 7 Dec 2026 each map has its own roads (MAP.net, src/maps.js), and **no road runs along close behind the
+front line**: the user did not like the lateral road a few hundred yards behind it, the same on every map.
+The communication trenches begin where a road or a track can reach them "without too much exposure to view"
+(NIOTW p. 21), at trench heads set for each map (MAP.heads), not along one road. See also
+docs/battlefield-notes.md.
+
+- **The country's own roads**, used by the army: a main road up from the rear to a **road-head**, where
+  wheeled traffic stops and the old road to the village goes on, unused, across the lines; a lane behind
+  the batteries; a road further back. By map:
+  - **Farmland**: the main road comes up diagonally from the left rear to a road-head about 1,000 yds behind
+    the front line, poplars along it and the civil telegraph line beside it; the lane behind the guns
+    slants across it; a second road goes forward on the right.
+  - **Downs**: the main road comes up the valley behind the brigade to a road-head behind the crest, where
+    a **sunken road** runs off along the back of the crest (docs/battlefield-notes.md); the lane slants the
+    other way.
+  - **Dry hills**: tracks only, the main one coming up on the right to the brow; tracks down the dry gullies
+    (wadis) to the outposts; the old track to the village lost on the stony ridge short of the brow. No
+    railway: camels instead (docs/battlefield-notes.md).
+- The rear (the dump, the wagon lines, the camp, the yard, the dressing station) stands in different places
+  on each map, beside its own roads.
 - **What the army added**: made roads to the light railway's yard (where the lorries unload), the camp, the
   dressing station and the dump; an earth track from the dump to the lane; the wagons' track from the wagon
   lines; and each battery's own track.
@@ -59,17 +75,18 @@ Solid, not painted: each a cambered carriageway with its own cross-section, on t
   cobblestone" (SHOE-2023, p. 98).
 - **Lateral road and lanes**: broken stone, two wheel ruts worn in, ditched. Widths ASSUMED.
 - **Made roads**: rubble and gravel, and on the chalk downs chalk, as gravel ran short (SHOE-2023, p. 98).
-- **Tracks**: two ruts with the grass worn off between them.
+- **Tracks**: two ruts with the grass worn off between them. Those worn to the trench heads are marked for
+  the night with white-topped posts, on the dry hills small cairns (docs/battlefield-notes.md).
 - **Where roads cross**, the lesser goes under the greater's surface, and the greater's ditch is filled
   where the lesser crosses it (as a culvert would carry it; SHOE-2023 names culverts as part of a road).
 - **Heaps of road metal** beside the metalled roads about every 120 m, for the repairs that never stopped
   (UOL-9). The spacing is ASSUMED.
-- **The shelled crossroads**, where the main road meets the lateral road: holes in the road filled with
-  rubble, craters on the verges, a wrecked G.S. wagon in the ditch (SHOE-2023: crossroads shelled by both
-  sides; drivers dumping loads at the roadside under fire).
+- **The shelled road-head**, which the enemy knows: holes in the road filled with rubble, craters on the
+  verges, a wrecked G.S. wagon in the ditch (SHOE-2023: crossroads shelled by both sides; drivers dumping
+  loads at the roadside under fire). (Until 7 Dec 2026, the crossroads of the main road and the lateral road.)
 - **Screens of hessian on poles**, 3 m high, where a road the traffic uses can be seen by the enemy:
-  - the main road forward of the lane, both sides (SI-SCREENS);
-  - the lateral road for 250 m either side of the crossroads, on the enemy's side (AWM-E01889, BRIT-1922);
+  - the main road forward of the lane, both sides (SI-SCREENS; AWM-E01889, BRIT-1922);
+  - on the farmland, the road on the right forward of the lane;
   - the lane where a battery's track turns off it, on the enemy's side.
   - "Seen" means a line of sight clear of the ground from an observer 6 m up along the enemy's support
     line, or in the village church tower, to a point 2.5 m above the road (a loaded wagon), within
@@ -83,8 +100,8 @@ Solid, not painted: each a cambered carriageway with its own cross-section, on t
     is a **plank road** over the broken old road: planks 10 ft long, 9–12 in wide, 2–2½ in thick, laid
     close across five sleepers, with half-round edging along each side (BEAN-1917), some missing or
     sprung, many muddy, and water standing in the holes beside them. Plank roads were built at Vimy in
-    April 1917 (SHOE-2023); which stretch is planked here is ASSUMED. (The duckboard tracks from the lateral road to the communication trenches were removed on 2 Dec 2026: the
-    trenches now run back to the road themselves; docs/wire-and-ruin-notes.md.)
+    April 1917 (SHOE-2023); which stretch is planked here is ASSUMED. (The duckboard tracks from the lateral road to the
+    communication trenches were removed on 2 Dec 2026, and the lateral road itself on 7 Dec.)
   - **Dry hills, Palestine 1917**: made tracks of beaten earth with the stones thrown to the sides; no
     ditches, metalling or plank roads. Wire-netting roads (1914-1918-MURRAY) were laid on sand; this ground
     is stony, so none is shown.
@@ -101,6 +118,9 @@ roads moves: the user asked to leave moving men and horses for later.
    railway's yard, the lorries no closer than two miles or so to the front (SHOE-2023, p. 96).
 2. **By light railway**: 60 cm, petrol tractors or mules (IWM-TS, UOL-9), kept out of the enemy's sight
    (SHOE-2023, pp. 100–1); built up fast from the end of 1916 (IWM-TS), so on the 1916 map more went by road.
+
+   In Palestine steps 1 and 2 are the camel lines of the Egyptian Camel Transport Corps and the camel convoy
+   up the main track, with the water point and the fanatis (docs/battlefield-notes.md: ECTC, BLUETT).
 3. **The dump**: the refilling point where the divisional ammunition column and the batteries' own wagons
    filled up; the brigade ammunition columns abolished in 1916 (SHOE-2023, p. 95; GWF-DAC).
 4. **Up by night**: forward of the dump in the enemy's view; ammunition up "largely at night" (IWM-TS); the

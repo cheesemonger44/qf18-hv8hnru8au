@@ -138,11 +138,11 @@ Palestine, where the straw is heaped by the threshing floors.
 
 ## Not done
 
-- **Lynchets and sunken roads** (MASEFIELD): the steep banks between the strips on the chalk slopes, and
-  the roads sunk between two such banks, which gave cover and were fought over. They need the ground's
-  height to step along the strips' edges.
+- **Lynchets** (MASEFIELD): the steep banks between the strips on the chalk slopes. They need the ground's
+  height to step along the strips' edges. (One sunken road, on the downs, was built on 7 Dec 2026:
+  docs/battlefield-notes.md.)
 - **Beet in three dimensions**: the beet is painted on the ground, not stood up in the round.
 - **People in the fields**: French farmers went on working land a few miles behind the line; none are
   shown (not researched here).
-- **The farm's interior**, and the farm and village damaged by season (more knocked about later in the
-  war).
+- **The farm's interior**, and the village damaged by season (more knocked about later in the war). (The
+  farm is shelled to a ruin on every map since 7 Dec 2026: docs/battlefield-notes.md.)

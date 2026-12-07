@@ -2,13 +2,15 @@
 // support line, a company of infantry in the open (src/infantry.js), a hostile field battery at the edge of a wood, and the village (built with the landscape).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { zBritishReserve, commEndZ, oldRoadCrossings, GERMAN_MG, zGermanWire, zBritish, zBritishSupport, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, HOSTILE, COLUMN, CAMP, RAILHEAD, RAIL_HALF, OPEN, REDOUBTS, OUTPOSTS } from './front.js';
+import { zBritishReserve, oldRoadCrossings, GERMAN_MG, zGermanWire, zBritish, zBritishSupport, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, HOSTILE, COLUMN, CAMP, RAILHEAD, RAIL_HALF, OPEN, REDOUBTS, OUTPOSTS } from './front.js';
 import { VILLAGE, prism } from './landscape.js';
 import { mulberry } from './environment.js';
 import { buildTrenches, buildPillbox, buildSangar } from './trenches.js';
+import { OLD_LINES, OLD_X0, OLD_X1, oldLineLanes } from './oldline.js';
 import { buildWire } from './wire.js';
 import { MAP, ENEMY } from './maps.js';
 import { H } from './ground.js';
+import { TRENCH_HEADS } from './roadplan.js';
 
 // group: how they are listed in the Target box
 const FRONT = 'Their front system', BEHIND = 'Behind their front', DEEP = 'Their second line and beyond';
@@ -143,9 +145,12 @@ export function buildTargets(scene) {
     if (end) leg(a, end, [false, true], [5, 3]);
   };
   for (const x of OPEN ? [] : MAP.commTrenchesG) commThrough([[zGerman, 'zGerman'], [zSupport, 'zSupport']], x, x + 40, -1);
-  // ours: from the front line back past the support and reserve lines to the lateral road, where the
-  // infantry go in (src/front.js, commEndZ)
-  for (const x of OPEN ? [] : MAP.commTrenchesB) commThrough([[zBritish, 'zBritish'], [zBritishSupport, 'zBritishSupport'], [zBritishReserve, 'zBritishReserve']], x, x - 30, 1, [x - 30, commEndZ(x - 30)]);
+  // ours: from the front line back past the support and reserve lines to where each begins, by a road or at
+  // the end of a track worn to it (src/roadplan.js, TRENCH_HEADS), running obliquely back to it
+  if (!OPEN) MAP.commTrenchesB.forEach((x, i) => {
+    const h = TRENCH_HEADS[i] || { x: x - 30, z: zBritishReserve(x - 30) + 120 };
+    commThrough([[zBritish, 'zBritish'], [zBritishSupport, 'zBritishSupport'], [zBritishReserve, 'zBritishReserve']], x, h.x, 1, [h.x, h.z]);
+  });
   // the old road's bridges over our support and reserve lines (src/front.js; built in src/roads.js)
   for (const c of oldRoadCrossings()) addGap(c.id === 'support' ? 'zBritishSupport' : 'zBritishReserve', { x: c.x, kind: 'bridge' });
   // (each fire line gets its junctions and bridges)
@@ -282,6 +287,10 @@ export function buildTargets(scene) {
     for (let x = FRONT_X0; x < FRONT_X1; x += 700) if (rand() < 0.6) belt(zBritish, -38, 6, 'british', 1, { x0: x, x1: x + 300 + rand() * 300, height: 0.8, state: { cut: 0.25, patched: 0.1 } });
     belt(zBritishSupport, -16, 5.5, 'british', 1, { height: 0.8, state: { cut: 0.1, patched: 0.1 } });
     belt(zBritishReserve, -14, 4, 'thin', 1, { height: 0.75, state: { cut: 0.06, patched: 0.05 } });
+    // the old lines behind the guns (src/oldline.js): their wire long neglected, many pickets leaning or down,
+    // lanes cut through it where the roads and tracks cross (ASSUMED); in front of each line, on the side its
+    // enemy was. Ours galvanised, so still grey; the old German wire rusted black.
+    for (const l of OLD_LINES) belt(l.z, 15 * l.s, 6, l.wire, -l.s, { x0: OLD_X0, x1: OLD_X1, height: 0.85, lanes: oldLineLanes(l), state: { cut: l.wire === 'german' ? 0.65 : 0.55, patched: 0 } });
   }
   const wire = buildWire(scene, specs);
 

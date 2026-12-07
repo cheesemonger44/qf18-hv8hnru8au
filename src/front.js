@@ -4,7 +4,7 @@
 // behind their front line: typical of the middle years of the war, when field batteries stood 1,500–2,500 yds
 // behind the infantry.
 import { MAP } from './maps.js';
-import { nearRoad } from './roadplan.js';
+import { nearRoad, HEAD } from './roadplan.js';
 export const zBritish = MAP.zBritish;
 export const zGerman = MAP.zGerman;
 export const zSupport = MAP.zSupport;
@@ -26,14 +26,11 @@ export const REAR = MAP.rear;
 // the British support trench, about 175 yds behind their front line
 export const zBritishSupport = (x) => zBritish(x) + 160;
 // the British reserve line, "from 400 to 600 yards in rear of the front line" (Notes for Infantry Officers
-// on Trench Warfare, 1916, p. 20): 500 yds on the farmland; on the downs, where the lateral road runs only
-// 330 yds behind the front line, short of the road, 270 yds back (ASSUMED)
+// on Trench Warfare, 1916, p. 20): 500 yds on the farmland; on the downs 460 yds, on the valley's far slope (MAP.reserveBack)
 export const RESERVE_BACK = MAP.reserveBack || 460;
 export const zBritishReserve = (x) => zBritish(x) + RESERVE_BACK;
-// the British communication trenches run back to the lateral road: "made to the front system from points
-// on roads which can be reached without too much exposure to view" (the same, p. 21)
-export const commEndZ = (x) => MAP.roadZ(x) - 5.3;
-  // (the road's edge: src/roadplan.js, HALF.route)
+// (the British communication trenches run back past the reserve line to where they begin, by a road or at the
+// end of a track worn to them: MAP.heads, src/roadplan.js TRENCH_HEADS)
 // Where the old road to the village crosses our support and reserve lines: bridged, so that the guns could
 // go forward over them ("Bridges will have to be made over our trenches at certain points to provide for
 // the advance of the artillery": NIOTW p. 67). The front lines on both sides simply cut it, their parapets
@@ -45,7 +42,7 @@ export function oldRoadCrossings() {
     let z = zf(MAP.trackX(zf(0)));
     for (let k = 0; k < 8; k++) z = zf(MAP.trackX(z));
     const x = MAP.trackX(z);
-    if (z < MAP.roadZ(x) - 8) out.push({ id, x, z, zf });   // (only where the old road runs: forward of the lateral road)
+    if (z < HEAD.z - 8) out.push({ id, x, z, zf });   // (only where the old road runs: forward of the road-head)
   }
   return out;
 }
@@ -97,15 +94,17 @@ const nearLine = (pts, x, z) => {
   }
   return best;
 };
-function inRear(x, z) {
+export function inRear(x, z) {
   const Q = REAR;
   if (!Q || z < Math.min(Q.dump.z, Q.ads.z) - 200) return false;
   if (Math.hypot(x - Q.dump.x, z - Q.dump.z) < 70) return true;
-  if (Math.hypot(x - Q.ads.x, z - Q.ads.z) < 55) return true;
+  if (Math.hypot(x - Q.ads.x, z - Q.ads.z) < 70) return true;   // (and its cemetery: src/rear.js)
   if (Math.abs(x - Q.wagons.x) < 150 && Math.abs(z - Q.wagons.z) < 95) return true;
   if (Math.abs(x - Q.camp.x) < 130 && Math.abs(z - Q.camp.z) < 95) return true;
-  if (Math.abs(x - Q.railhead.x) < 660 && Math.abs(z - Q.railhead.z) < 60) return true;
-  return nearLine(Q.light, x, z) < 5 || nearRoad(x, z) < 1.5;
+  if (Q.railhead && Math.abs(x - Q.railhead.x) < 660 && Math.abs(z - Q.railhead.z) < 60) return true;
+  if (Q.camels && Math.abs(x - Q.camels.x) < 90 && Math.abs(z - Q.camels.z) < 60) return true;
+  if (Q.water && Math.hypot(x - Q.water.x, z - Q.water.z) < 45) return true;
+  return (Q.light && nearLine(Q.light, x, z) < 5) || nearRoad(x, z) < 1.5;
 }
 
 // Beyond the shelled belt the ground is wrecked for a long way back on both sides: the crops long gone

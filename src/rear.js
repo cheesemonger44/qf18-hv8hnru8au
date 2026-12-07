@@ -9,7 +9,14 @@
 //   · a reserve battalion's camp: bell tents in summer, Nissen huts on the spring map
 //   · the light railway's yard, where its trains are made up from what the lorries and the standard-gauge
 //     railhead (several miles further back, off the map) bring forward: sidings, trains of trucks, a stores
-//     shed, a water tower for the engines, and dumps
+//     shed, a water tower for the engines, and dumps (not in Palestine, where there is no railway on the map)
+//   · in Palestine, the lines of a company of the Egyptian Camel Transport Corps, which carried the army's
+//     stores, water and ammunition forward from the railhead (ECTC), the camels "barracked" (couched) in rows, their loads beside them,
+//     and a water point where the water came up by pipe and was filled into the tanks (fanatis) the camels
+//     carried, two to a camel, of 12½ or 15 gallons (BLUETT: pipe-lines, stand-pipes and cisterns along the
+//     railway; the pipeline from the Sweet Water Canal: ECTC). The fanatis' shape, and the layout, ASSUMED.
+//   · by each dressing station, a small cemetery of wooden crosses, as grew up beside the dressing stations
+//     (Essex Farm, begun by the dressing station there in 1915: WW1B-EF). Its size and layout ASSUMED.
 // All static, merged into one vertex-coloured mesh (as the German works are). Positions: MAP.rear.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -19,6 +26,7 @@ import { mulberry } from './environment.js';
 import { prism } from './landscape.js';
 import { profileStrip, coloured, M } from './targets.js';
 import { zBritishSupport, OPEN } from './front.js';
+import { roadPlan } from './roadplan.js';
 
 const col = (r, g, b) => new THREE.Color(r, g, b);
 // (dark, as the German works are: these are lit by a bright sun and read much lighter than the numbers)
@@ -35,10 +43,12 @@ export function rearSites() {
   return [
     ...(OPEN ? [] : [{ id: 'support', name: 'Support trench', sub: 'part of the British front system, 175 yds behind the front line', x: 560, z: zBritishSupport(560), view: [40, 25, 90] }]),   // (an open front has none)
     { id: 'ads', name: 'Advanced dressing station', sub: 'R.A.M.C.: the wounded brought back from the aid posts in the line', x: Q.ads.x, z: Q.ads.z, view: [26, 14, 34] },
-    { id: 'dump', name: 'Ammunition dump', sub: 'shells and cartridges for the guns, at the end of the light railway', x: Q.dump.x, z: Q.dump.z, view: [40, 18, 46] },
+    { id: 'dump', name: 'Ammunition dump', sub: Q.light ? 'shells and cartridges for the guns, at the end of the light railway' : 'shells and cartridges for the guns, brought up by camel convoy and wagon', x: Q.dump.x, z: Q.dump.z, view: [40, 18, 46] },
     { id: 'wagons', name: 'Wagon lines', sub: 'the brigade’s horses, limbers and wagons', x: Q.wagons.x, z: Q.wagons.z, view: [90, 32, 120] },
     { id: 'camp', name: 'Reserve camp', sub: !MAP.summer ? 'a reserve battalion in Nissen huts' : 'a reserve battalion under canvas', x: Q.camp.x, z: Q.camp.z, view: [90, 34, 120] },
-    { id: 'railhead', name: 'Light railway yard', sub: 'stores come up by lorry and rail from the railhead, miles back, and go forward from here', x: R.x, z: R.z, view: [110, 40, 150] },
+    ...(R ? [{ id: 'railhead', name: 'Light railway yard', sub: 'stores come up by lorry and rail from the railhead, miles back, and go forward from here', x: R.x, z: R.z, view: [110, 40, 150] }] : []),
+    ...(Q.camels ? [{ id: 'camels', name: 'Camel lines', sub: 'Egyptian Camel Transport Corps: stores, water and ammunition up from the railhead, miles back', x: Q.camels.x, z: Q.camels.z, view: [70, 26, 90] }] : []),
+    ...(Q.water ? [{ id: 'water', name: 'Water point', sub: 'water by pipe-line from the rear, filled into the fanatis, the tanks the camels carry', x: Q.water.x, z: Q.water.z, view: [36, 14, 44] }] : []),
   ].map((s) => ({ ...s, y: H(s.x, s.z) }));
 }
 
@@ -171,13 +181,15 @@ export function buildRear(scene) {
       stack(cx, cz, (rand() - 0.5) * 0.1, 5 + rand() * 2, 2.4 + rand() * 0.8, 1.0 + rand() * 0.7, rand() < 0.3);
       if (i % 4 < 3) bagWall(cx + 8, cz, Math.PI / 2, 3.2, 1.3);   // traverses, so one hit does not set off the rest
     }
-    // the checker's hut, and the end of the light railway with trucks being unloaded
+    // the checker's hut, and the end of the light railway with trucks being unloaded (where there is no
+    // railway, wagons standing to be loaded)
     marquee(D.x + 36, D.z - 6, 0, 4, 3, CANVAS_DK);
-    for (let i = 0; i < 4; i++) truck(D.x - 16 + i * 3.1, D.z + 28, 0.05, i !== 1);
+    if (Q.light) for (let i = 0; i < 4; i++) truck(D.x - 16 + i * 3.1, D.z + 28, 0.05, i !== 1);
+    else for (let i = 0; i < 3; i++) gsWagon(D.x - 14 + i * 7, D.z + 30, Math.PI / 2 + (rand() - 0.5) * 0.1, false);
   }
 
   // ---------------- the light railway, from the railhead to the dump ----------------
-  {
+  if (Q.light) {
     const pts = smoothLine(Q.light, 6);
     railway(pts, 0.3, 0.75);
     // trucks standing on it here and there, and a petrol tractor
@@ -240,22 +252,25 @@ export function buildRear(scene) {
 
   // ---------------- the light railway's yard ----------------
   // (The standard-gauge railhead that feeds it was normally five miles or more behind the front, out of
-  // reach of all but the heaviest guns: off this map.)
-  {
-    const R = Q.railhead;
+  // reach of all but the heaviest guns: off this map.) (flip: the yard laid out the other way round, its
+  // lorry park at the east end, by the main road)
+  if (Q.railhead) {
+    const R0 = Q.railhead, fx = R0.flip || 1;
+    // (x offsets from the yard's middle mirrored; each thing's own frame turned round with it)
+    const R = { x: R0.x, z: R0.z }, X = (dx) => R.x + dx * fx, atY = (x, z, ry = 0) => at(x, z, fx < 0 ? Math.PI - ry : ry);
     const line = (z0, x0, x1) => { const pts = []; for (let x = x0; x <= x1; x += 8) pts.push([x, z0]); return pts; };
-    for (const [dz, x0, x1] of [[0, -620, 620], [-7, -320, 280], [-14, -240, 160]]) railway(line(R.z + dz, R.x + x0, R.x + x1), 0.3, 0.75);
+    for (const [dz, x0, x1] of [[0, -620, 620], [-7, -320, 280], [-14, -240, 160]]) railway(line(R.z + dz, Math.min(X(x0), X(x1)), Math.max(X(x0), X(x1))), 0.3, 0.75);
     // trains made up on the sidings: a small tank engine and its rake of bogie trucks, loaded with boxes
     const black = col(0.035, 0.035, 0.035);
-    for (const [dz, x0, n] of [[-7, R.x - 140, 14], [-14, R.x - 60, 9]]) {
-      const z = R.z + dz, p = at(x0, z, 0);
+    for (const [dz, x0, n] of [[-7, X(-140), 14], [-14, X(-60), 9]]) {
+      const z = R.z + dz, p = atY(x0, z, 0);
       p(new THREE.CylinderGeometry(0.45, 0.45, 3.2, 12).rotateZ(Math.PI / 2), black, 0, 1.25, 0);
       p(new THREE.CylinderGeometry(0.13, 0.16, 0.7, 8), black, -1.3, 1.95, 0);
       p(new THREE.BoxGeometry(1.5, 1.9, 1.7), black, 2.2, 1.45, 0);
       p(new THREE.BoxGeometry(4.6, 0.3, 1.6), black, 0.6, 0.55, 0);
       for (const lx of [-1.0, 0, 1.0]) for (const sd of [-1, 1]) p(wheelGeo(0.3), IRON, lx, 0.3, sd * 0.3, Math.PI / 2);
       for (let i = 0; i < n; i++) {
-        const q = at(x0 + 5.5 + i * 5, z, 0);
+        const q = atY(x0 + (5.5 + i * 5) * fx, z, 0);
         q(new THREE.BoxGeometry(4.4, 0.2, 1.4), IRON, 0, 0.6, 0);
         if (i % 4 !== 3) q(new THREE.BoxGeometry(4.0, 0.7, 1.3), vary(BOXES, 0.12), 0, 1.05, 0);
         for (const lx of [-1.5, -1.1, 1.1, 1.5]) for (const sd of [-1, 1]) q(wheelGeo(0.2), IRON, lx, 0.2, sd * 0.3, Math.PI / 2);
@@ -263,28 +278,147 @@ export function buildRear(scene) {
     }
     // lorries come in from the rear with stores and unload by the shed
     for (let i = 0; i < 4; i++) {
-      const p = at(R.x - 520 + i * 9, R.z + 48, Math.PI / 2);
+      const p = atY(X(-520 + i * 9), R.z + 48, Math.PI / 2);
       p(new THREE.BoxGeometry(6.2, 0.35, 1.9), IRON, 0, 0.85, 0);
       p(new THREE.BoxGeometry(1.5, 1.6, 1.9), vary(PAINT, 0.06), 2.3, 1.75, 0);
       p(new THREE.CylinderGeometry(1.0, 1.0, 4.2, 10, 1, false, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), vary(CANVAS_DK, 0.06), -0.8, 1.6, 0, 0, 0, [1, 1.1, 0.95]);
       for (const lx of [-2.0, 2.3]) for (const sd of [-1, 1]) p(wheelGeo(0.5), IRON, lx, 0.5, sd * 0.85, Math.PI / 2);
     }
     // the stores shed, the water tower for the engines, and the dumps: shell boxes in long stacks between traverses
-    marquee(R.x - 470, R.z + 24, 0, 40, 10, TIN);   // (corrugated iron)
+    marquee(X(-470), R.z + 24, 0, 40, 10, TIN);   // (corrugated iron)
     {
-      const p = at(R.x + 140, R.z + 20, 0);
+      const p = at(X(140), R.z + 20, 0);
       for (const [lx, lz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) p(new THREE.BoxGeometry(0.25, 6, 0.25), WOOD, lx, 3, lz);
       p(new THREE.BoxGeometry(3.4, 2.4, 3.4), col(0.12, 0.12, 0.11), 0, 7.2, 0);
     }
     for (let r = 0; r < 3; r++) for (let i = 0; i < 14; i++) {
-      const x = R.x - 420 + i * 40 + (rand() - 0.5) * 4, z = R.z + 16 + r * 14 + (rand() - 0.5) * 2;
-      if (Math.abs(x - (R.x + 140)) < 12) continue;   // (the water tower)
+      const x = X(-420 + i * 40) + (rand() - 0.5) * 4, z = R.z + 16 + r * 14 + (rand() - 0.5) * 2;
+      if (Math.abs(x - X(140)) < 12) continue;   // (the water tower)
       stack(x, z, (rand() - 0.5) * 0.06, 10 + rand() * 8, 3 + rand(), 1.2 + rand() * 0.9, rand() < 0.35);
-      if (r < 2 && i < 13) bagWall(x + 20, z, Math.PI / 2, 3.5);
+      if (r < 2 && i < 13) bagWall(x + 20 * fx, z, Math.PI / 2, 3.5);
     }
     // the loading platform, where boxes go onto the trucks
-    bagWall(R.x - 380, R.z - 4, 0, 30, 1.0);
-    for (let i = 0; i < 5; i++) truck(R.x - 395 + i * 3.1, R.z - 0.5, 0, i % 2 === 0);
+    bagWall(X(-380), R.z - 4, 0, 30, 1.0);
+    for (let i = 0; i < 5; i++) truck(X(-395 + i * 3.1), R.z - 0.5, 0, i % 2 === 0);
+  }
+
+  // ---------------- the cemetery by the dressing station ----------------
+  // Rows of graves, each a low mound with a wooden cross at its head (on the dry hills edged with stones),
+  // the rows facing east; a few fresh, the earth still bare; a rough fence of posts and wire round it, and a
+  // larger cross. On the side of the dressing station away from its road.
+  {
+    const A = Q.ads, sp = roadPlan().find((r) => r.id === 'ads');
+    const [jx, jz] = sp ? sp.pts[0] : [A.x + 50, A.z];
+    const ux = (A.x - jx) / Math.hypot(A.x - jx, A.z - jz), uz = (A.z - jz) / Math.hypot(A.x - jx, A.z - jz);
+    const cx = A.x + ux * 44, cz = A.z + uz * 44;
+    const EARTHC = MAP.dry ? col(0.26, 0.21, 0.15) : col(0.11, 0.085, 0.06), TURF = MAP.dry ? col(0.24, 0.2, 0.14) : MAP.summer ? col(0.075, 0.08, 0.035) : col(0.065, 0.07, 0.04);
+    const CROSS = col(0.2, 0.17, 0.12), PALE = col(0.3, 0.28, 0.24);
+    const rows = 4 + Math.floor(rand() * 2), per = 9;
+    for (let r = 0; r < rows; r++) for (let i = 0; i < per; i++) {
+      if (r === rows - 1 && i > 4 + rand() * 3) continue;   // (the last row not yet full)
+      const x = cx - 12 + i * 2.6 + (rand() - 0.5) * 0.2, z = cz - 10 + r * 4.4 + (rand() - 0.5) * 0.2, p = at(x, z, Math.PI / 2 + (rand() - 0.5) * 0.04);
+      const fresh = r === rows - 1 || rand() < 0.12;
+      p(new THREE.BoxGeometry(1.95, 0.22, 0.85), fresh ? EARTHC : TURF.clone().lerp(EARTHC, rand() * 0.4), 0, 0.06, 0);
+      if (MAP.dry) for (let k = 0; k < 8; k++) p(new THREE.DodecahedronGeometry(0.09, 0), PALE, -0.9 + (k % 4) * 0.6, 0.12, k < 4 ? -0.45 : 0.45);
+      // the cross at the head (west), a little out of true
+      const lean = (rand() - 0.5) * 0.08, c = (rand() < 0.3 ? PALE : CROSS).clone().multiplyScalar(0.85 + rand() * 0.3);
+      p(new THREE.BoxGeometry(0.07, 1.05, 0.04), c, -1.05, 0.5, 0, 0, lean);
+      p(new THREE.BoxGeometry(0.07, 0.04, 0.5), c, -1.05, 0.78, 0, 0, lean);
+    }
+    // the larger cross, and the fence of posts and wire
+    { const p = at(cx - 16, cz + 2, 0); p(new THREE.BoxGeometry(0.15, 2.6, 0.15), CROSS, 0, 1.3, 0); p(new THREE.BoxGeometry(1.1, 0.13, 0.13), CROSS, 0, 1.95, 0); }
+    const fence = [[cx - 19, cz - 13], [cx + 13, cz - 13], [cx + 13, cz - 10 + rows * 4.4], [cx - 19, cz - 10 + rows * 4.4], [cx - 19, cz - 13]];
+    for (let k = 0; k + 1 < fence.length; k++) {
+      const [ax, az] = fence[k], [bx, bz] = fence[k + 1], L = Math.hypot(bx - ax, bz - az);
+      for (let d = 0; d < L; d += 3) { const x = ax + (bx - ax) * d / L, z = az + (bz - az) * d / L; add(new THREE.BoxGeometry(0.07, 1.0, 0.07), WOOD, x, H(x, z) + 0.5, z); }
+      for (const y of [0.45, 0.85]) geos.push(profileStrip([[ax, az], [bx, bz]], [[-0.01, y], [0.01, y + 0.015]], IRON, rand, 0.02));
+    }
+  }
+
+  // ---------------- Palestine: the camel lines, and the water point ----------------
+  // a camel, facing +x in its own frame: couched (lying, its legs folded under it, as they rest in the
+  // lines and are loaded), or standing
+  const CAMEL = [col(0.12, 0.075, 0.036), col(0.15, 0.095, 0.045), col(0.09, 0.055, 0.028), col(0.17, 0.11, 0.055)];
+  const camel = (x, z, ry, standing = false) => {
+    const p = at(x, z, ry), c = CAMEL[Math.floor(rand() * CAMEL.length)].clone().multiplyScalar(0.9 + rand() * 0.2), dk = c.clone().multiplyScalar(0.72);
+    const y0 = standing ? 1.0 : 0;
+    // a limb or the neck: a tapering round from P to Q, [x, y] in the camel's side view
+    const seg = (P, Q, r0, r1, cc = c, z = 0) => {
+      const dx = Q[0] - P[0], dy = Q[1] - P[1];
+      p(new THREE.CylinderGeometry(r1, r0, Math.hypot(dx, dy), 7).rotateZ(-Math.atan2(dx, dy)), cc, (P[0] + Q[0]) / 2, y0 + (P[1] + Q[1]) / 2, z);
+    };
+    const blob = (lx, ly, lz, sx, sy, sz, cc = c) => p(new THREE.SphereGeometry(1, 9, 6), cc, lx, ly, lz, 0, 0, [sx, sy, sz]);
+    if (standing) {
+      // long legs, the thighs thick, the knees knobbed
+      for (const lz of [0.24, -0.24]) {
+        seg([0.62, 0.0 - 1.0], [0.6, 0.55 - 1.0], 0.06, 0.07, dk, lz); seg([0.6, 0.55 - 1.0], [0.66, 0.15], 0.08, 0.12, c, lz);
+        seg([-0.7, 0.0 - 1.0], [-0.78, 0.5 - 1.0], 0.06, 0.07, dk, lz); seg([-0.78, 0.5 - 1.0], [-0.6, 0.2], 0.08, 0.17, c, lz);
+      }
+    } else {
+      // couched: the legs folded under, the forelegs' knees out in front, the hind legs along the flanks
+      for (const lz of [0.26, -0.26]) blob(0.95, 0.12, lz, 0.32, 0.12, 0.13, dk);
+      for (const lz of [0.46, -0.46]) blob(-0.5, 0.24, lz, 0.6, 0.2, 0.14, c);
+      blob(0.05, 0.1, 0, 1.05, 0.12, 0.5, dk);
+    }
+    blob(0, y0 + 0.62, 0, 1.0, 0.44, 0.46);                 // the body
+    blob(-0.12, y0 + 0.98, 0, 0.52, 0.36, 0.34);            // the hump
+    blob(0.72, y0 + 0.55, 0, 0.42, 0.36, 0.36);             // the shoulders and chest
+    // the neck: forward and down from the shoulders, then up to the head held high
+    seg([0.85, 0.82], [1.42, 0.98], 0.2, 0.13);
+    blob(1.44, y0 + 1.0, 0, 0.14, 0.14, 0.13);
+    seg([1.44, 0.98], [1.58, 1.62], 0.13, 0.1);
+    blob(1.74, y0 + 1.66, 0, 0.27, 0.12, 0.11);              // the head, the long muzzle
+    blob(1.94, y0 + 1.6, 0, 0.12, 0.08, 0.08, dk);
+    for (const lz of [0.07, -0.07]) p(new THREE.ConeGeometry(0.03, 0.09, 4), dk, 1.58, y0 + 1.77, lz);   // the ears
+    seg([-0.95, 0.75], [-1.08, 0.3], 0.04, 0.02, dk);       // the tail
+    // the pack saddle: a pad over the hump, a wooden frame on it
+    blob(-0.12, y0 + 1.1, 0, 0.5, 0.16, 0.44, col(0.16, 0.12, 0.08));
+    for (const sx of [-0.45, 0.25]) p(new THREE.BoxGeometry(0.07, 0.42, 0.95), WOOD, sx, y0 + 1.28, 0);
+    p(new THREE.BoxGeometry(0.85, 0.06, 0.06), WOOD, -0.1, y0 + 1.46, 0);
+  };
+  // a fantas (pl. fanatis): the water tank the camels carried, two to a camel, "twelve-and-a-half-or
+  // fifteen-gallon" (BLUETT); here a flat tin of 12½ gallons, 26 × 17 × 8 in (the shape ASSUMED)
+  const fantas = (x, z, ry, y = 0) => { const p = at(x, z, ry); p(new THREE.BoxGeometry(0.66, 0.43, 0.2), vary(TIN, 0.12), 0, y + 0.215, 0); };
+  if (Q.camels) {
+    const C = Q.camels;
+    // the camels barracked (couched) in four lines, heads to a rope along the ground; each one's load set down beside it:
+    // boxes of shells or stores, sacks, or a pair of fanatis
+    for (let r = 0; r < 4; r++) {
+      const z = C.z - 33 + r * 22;
+      geos.push(profileStrip([[C.x - 66, z], [C.x + 66, z]], [[-0.02, 0.05], [0.02, 0.07]], col(0.09, 0.075, 0.05), rand, 0.02));
+      for (let i = 0; i < 18; i++) {
+        if (rand() < 0.1) continue;   // (out with a convoy)
+        const x = C.x - 64 + i * 7.5 + (rand() - 0.5) * 1.2, side = r % 2 ? 1 : -1;
+        camel(x, z + side * 2.4, side > 0 ? -Math.PI / 2 : Math.PI / 2, rand() < 0.08);
+        const lz = z + side * 5.6, u = rand();
+        if (u < 0.4) { fantas(x - 0.35, lz, 0); fantas(x + 0.35, lz, 0); }
+        else if (u < 0.75) { stack(x, lz, (rand() - 0.5) * 0.2, 1.1, 0.5, 0.6); }
+        else for (let k = 0; k < 3; k++) add(new THREE.CylinderGeometry(0.22, 0.26, 0.75, 7).rotateZ(Math.PI / 2), vary(CANVAS, 0.1), x - 0.5 + k * 0.5, H(x, lz) + 0.24, lz);
+      }
+    }
+    // the drivers' bivouacs along one side, and the company's stores tent
+    for (let i = 0; i < 12; i++) { const p = at(C.x - 60 + i * 11 + (rand() - 0.5) * 2, C.z + 58, (rand() - 0.5) * 0.15); p(prism(2.4, 2.0, 1.1), vary(CANVAS, 0.08), 0, 0, 0); }
+    marquee(C.x + 80, C.z - 10, 0, 9, 5, CANVAS_DK);
+  }
+  if (Q.water) {
+    const W = Q.water;
+    // the pipe coming up from the rear on low trestles, and the standpipes where it ends
+    const pipe = [[W.x + 40, W.z + 420], [W.x + 25, W.z + 200], [W.x + 8, W.z + 40], [W.x, W.z + 8]];
+    geos.push(profileStrip(pipe, [[-0.11, 0.25], [0, 0.36], [0.11, 0.25]], IRON, rand, 0.03));
+    for (let k = 0; k + 1 < pipe.length; k++) { const [ax, az] = pipe[k], [bx, bz] = pipe[k + 1], L = Math.hypot(bx - ax, bz - az); for (let d = 0; d < L; d += 12) { const x = ax + (bx - ax) * d / L, z = az + (bz - az) * d / L; add(new THREE.BoxGeometry(0.5, 0.25, 0.1), WOOD, x, H(x, z) + 0.12, z); } }
+    for (let i = 0; i < 6; i++) { const x = W.x - 7 + i * 2.8, z = W.z + 6; add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 5), IRON, x, H(x, z) + 0.55, z); add(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 5).rotateX(Math.PI / 2), IRON, x, H(x, z) + 1.05, z - 0.15); }
+    // canvas tanks on their frames, holding the water; troughs for the animals
+    for (let i = 0; i < 3; i++) {
+      const x = W.x - 14 + i * 9, z = W.z - 6, g = H(x, z);
+      add(new THREE.CylinderGeometry(2.0, 2.0, 1.1, 16, 1, true), vary(CANVAS, 0.08), x, g + 0.55, z);
+      add(new THREE.CircleGeometry(1.95, 16).rotateX(-Math.PI / 2), col(0.05, 0.06, 0.06), x, g + 0.95, z);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; add(new THREE.BoxGeometry(0.07, 1.2, 0.07), WOOD, x + Math.cos(a) * 2.05, g + 0.6, z + Math.sin(a) * 2.05); }
+    }
+    for (let i = 0; i < 2; i++) { const p = at(W.x - 10 + i * 22, W.z - 18, 0); p(new THREE.BoxGeometry(9, 0.5, 0.8), vary(TIN, 0.1), 0, 0.3, 0); p(new THREE.BoxGeometry(8.6, 0.04, 0.6), col(0.05, 0.06, 0.06), 0, 0.53, 0); }
+    // the fanatis in rows, filled and waiting for the camels, and empties returned
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 16; i++) fantas(W.x - 16 + i * 0.7 + (rand() - 0.5) * 0.05, W.z + 14 + r * 1.2, (rand() - 0.5) * 0.06);
+    for (let i = 0; i < 14; i++) fantas(W.x + 12 + (i % 7) * 0.7, W.z + 14 + Math.floor(i / 7) * 0.5, (rand() - 0.5) * 0.4, 0.43 * Math.floor(i / 7));
+    for (let i = 0; i < 3; i++) camel(W.x - 26 + i * 3.4, W.z - 2, Math.PI / 2 + (rand() - 0.5) * 0.3, i === 1);
   }
 
   const merged = mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g)), false);

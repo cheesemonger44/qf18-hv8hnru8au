@@ -43,7 +43,10 @@ import { fireMissionSteps } from './firemission.js';
 import { buildAmmoDisplay, ammunitionSteps, buildBurstDemo } from './ammunition.js';
 import { nightSteps } from './night.js';
 import { buildSupplyRoute, supplySteps } from './supply.js';
-import { zBritish, zGerman, zSupport, nearTrench, worksMask, shelledBehind } from './front.js';
+import { zBritish, zGerman, zSupport, nearTrench, worksMask, shelledBehind, inRear } from './front.js';
+import { buildStoves } from './stoves.js';
+import { buildOldLine, OLD_NML, OLD_X0, OLD_X1, nearOldLine } from './oldline.js';
+import { MINES } from './mines.js';
 import { nearRoad } from './roadplan.js';
 import { AIR, setAir, weatherAir } from './air.js';
 import { buildFirePlan, COLOURS as FP_COLOURS } from './fireplan.js';
@@ -257,8 +260,18 @@ async function main() {
   const trenchLife = buildTrenchLife(scene, targetWorks.trenchLines);   // what is in each trench, near the camera (src/trenchlife.js)
   const corn = buildCorn(scene, env.fields, env);   // the standing corn round the camera, on the summer map (src/corn.js)
   const rear = buildRear(scene);
-  const roads = buildRoads(scene);   // the roads behind the line, and the old one across it (src/roads.js)
-  buildForward(scene);   // between the guns and the front line: trench boards, headquarters, a dump, old trenches (src/forward.js)
+  const roads = buildRoads(scene, { groundMat: env.ground.material });   // the roads behind the line, and the old one across it (src/roads.js)
+  buildOldLine(scene, { groundMat: env.ground.material });   // old lines of trenches far behind the guns (src/oldline.js)
+  const forward = buildForward(scene, { groundMat: env.ground.material });   // between the guns and the front line: trench boards, headquarters, dumps, old trenches (src/forward.js)
+  // smoke from the dug-outs' stoves and the trenches' braziers at dawn and dusk, and from the cookhouses
+  // in the camps behind (src/stoves.js; the cookhouses' places ASSUMED)
+  const stoves = buildStoves(scene, [
+    ...roads.stoves, ...(forward.userData.stoves || []),
+    ...['camp', 'wagons', 'camels'].filter((k) => MAP.rear && MAP.rear[k]).flatMap((k, i) => [0, 1].map((n) => {
+      const s = MAP.rear[k], x = s.x + (n ? 40 : -30) + i * 7, z = s.z + (n ? 25 : -20);
+      return { x, y: H(x, z) + 3, z, k: 1 };
+    })),
+  ]);
   const supplyRoute = buildSupplyRoute(scene);   // the way a shell comes up to the guns, for the supply tour (src/supply.js)
   const heavies = buildHeavies(scene, m, TARGETS);   // the corps heavy artillery behind the brigade (src/heavies.js)
   buildHeavyStores(scene, heavies, m);   // and their ammunition, by their wagons' tracks (src/batterystore.js)
@@ -320,8 +333,51 @@ async function main() {
     }
   }
 
+  // The old no man's land of 1915 behind the guns, on the downs (src/oldline.js): the shell holes of the French
+  // offensive's bombardment and of the months of trench war before it, two years grown over, softened to green
+  // hollows, thickest by the old lines. Off the roads, the rear's sites and the batteries. How many: ASSUMED.
+  if (OLD_NML) {
+    let k = 1915;
+    const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+    const sites = [...layout.sites, ...heavySites()], recent = [];
+    for (let tries = 0, placed = 0; tries < 20000 && placed < 850; tries++) {
+      let x, z;
+      if (recent.length && rand() < 0.4) {   // (shells fall where others fell: in clusters, their lips running together)
+        const o = recent[Math.floor(rand() * recent.length)], ang = rand() * Math.PI * 2, d = o.r * (1.4 + rand() * 1.4);
+        x = o.x + Math.cos(ang) * d; z = o.z + Math.sin(ang) * d;
+      } else {
+        x = OLD_X0 + 40 + rand() * (OLD_X1 - OLD_X0 - 80);
+        const a = OLD_NML.near(x), b = OLD_NML.far(x), u = rand();
+        z = u < 0.75 ? a + (b - a) * (0.08 + 0.84 * rand()) : u < 0.88 ? a - 10 - rand() * 60 : b + 10 + rand() * 60;
+      }
+      if (nearOldLine(x, z) < 5 || nearRoad(x, z) < 3 || inRear(x, z) || sites.some((st) => Math.hypot(st.x - x, st.z - z) < (st.r || 40) + 10)) continue;
+      if (MINES.some((m) => Math.hypot(m.x - x, m.z - z) < m.r * 1.9)) continue;
+      const r = 1.3 * Math.exp(Math.pow(rand(), 2) * Math.log(4.5));
+      craters.add(new THREE.Vector3(x, H(x, z), z), { r, d: r * (0.3 + 0.08 * rand()) }, { old: true, age: 0.9 + 0.1 * rand(), water: rand() < 0.06, turf: true });
+      recent.push({ x, z, r }); if (recent.length > 30) recent.shift();
+      placed++;
+    }
+  }
+  // Palestine: the scrapes of an attack in April, stopped short of the redoubts (src/maps.js): each a man's
+  // scrape, about 6 ft by 2, half filled since with blown dust, lying front to back as the man lay, in a ragged line by sections,
+  // with gaps; weathered to the colour of the dust. Sizes and spacing ASSUMED.
+  if (MAP.scrapes) {
+    let k = 1917;
+    const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+    const { x0, x1, short } = MAP.scrapes;
+    for (let x = x0; x < x1; x += 3.5 + rand() * 4) {
+      if (rand() < 0.12) { x += 15 + rand() * 25; continue; }   // (a gap between sections)
+      const z = zGerman(x) + short + 18 * Math.sin(x / 90) + 7 * Math.sin(x / 23 + 1) + (rand() - 0.5) * 12;
+      if (nearTrench(x, z, 4)) continue;
+      craters.add(new THREE.Vector3(x, H(x, z), z), { r: 0.42, d: 0.12 + 0.06 * rand() }, { old: true, age: 0.85 + 0.15 * rand(), stretch: 2.0 + rand() * 0.4, yaw: Math.PI / 2 + (rand() - 0.5) * 0.5 });   // (long front to back, as a man lay)
+    }
+  }
+  // the mine craters (src/mines.js): a second, small set of craters, their lips of white chalk
+  const mineCraters = MINES.length ? buildCraters(scene, env.ground, { chalk: true, cap: MINES.length }) : null;
+  for (const mc of MINES) mineCraters.add(new THREE.Vector3(mc.x, H(mc.x, mc.z), mc.z), { r: mc.r, d: mc.d }, { old: true, age: mc.age, water: mc.water, turf: mc.turf });
+
   // the litter of the shelled ground, close round the camera (src/debris.js)
-  const debris = buildDebris(scene, { holes: () => craters.holes });
+  const debris = buildDebris(scene, { holes: () => (mineCraters ? [...craters.holes, ...mineCraters.holes] : craters.holes) });
 
   const audio = new Audio();
   const fx = buildEffects(scene, tex, scene.fog, audio);
@@ -747,14 +803,6 @@ async function main() {
 
   // ---------------- orders ----------------
   // The panel shows the orders of the selected battery (for the brigade, your own battery's).
-  // the wind, for whoever hovers over the little tooltip in the Laying heading
-  let tipLast = '';
-  const windTip = () => {
-    const t = (wind.mph < 1 ? 'A flat calm. ' : `Wind about ${fmtWind(wind.mph)} from the ${wind.compass}${wind.gusty ? `, gusting to ${fmtWind(wind.mph * (1 + 0.3 * wind.gusty))}` : ''}${wind.gusty ? ', shifting slowly' : ', steady'}. It carries the shells, drifts the smoke and moves the grass and trees. `)
-      + `Air ${AIR.tempF.toFixed(0)}°F, barometer ${AIR.inHg.toFixed(2)} in. `
-      + (cond.correct ? `The guns are laid to allow for the wind, the air and each gun's own muzzle velocity from the latest weather report, every few minutes, so the allowance is never quite exact.` : 'Corrections are off: the guns are laid by the range table alone.');
-    if (t !== tipLast) { $('wind-tip').dataset.tip = t; $('wind-tip').setAttribute('aria-label', t); tipLast = t; }
-  };
   const leadBattery = () => (unitBats().includes(P.battery) ? P.battery : unitBats()[0]);
   const syncPanel = () => {
     const lead = leadBattery(), o = orders[lead], bb = balOf(lead), how = typeOf(lead) === 'how45';
@@ -817,14 +865,6 @@ async function main() {
     document.querySelectorAll('[data-scope]').forEach((b) => { const on = b.dataset.scope === state.scope; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $('scope-gun').textContent = `${P.id} only`;
     $('scope-bty').textContent = `${P.battery} · 4 guns`;
-    $('scope-note').textContent = state.scope === 'gun'
-      ? `One round from your gun, ${P.id}: a ranging shot. It is laid with ${BATTERIES[P.battery].name}'s orders below.`
-      : state.scope === 'battery'
-        ? `“Battery fire, ${state.interval} seconds”: ${BATTERIES[P.battery].name}'s four guns fire in turn from No. 1, about ${state.interval} seconds apart.`
-        : `${bats.length === 4 ? 'All four batteries' : bats.map((b) => BATTERIES[b].name).join(', ')}, each gun in turn, ${state.interval} seconds apart. The batteries fire a few seconds apart, each as it gets the order and is ready. Each lays on the target from its own position.`
-          + (new Set(bats.map((b) => orders[b].target || '')).size > 1
-            ? ' Now: ' + bats.map((b) => `${b} ${(TARGETS.find((t) => t.id === orders[b].target) || { name: 'by range and line' }).name.toLowerCase()}`).join(' · ') + '.'
-            : '');
     $('lay-for').textContent = state.scope === 'brigade' && bats.length > 1 ? `for ${bats.length === 4 ? 'the brigade' : bats.join(', ') + ' Batteries'}` : `for ${BATTERIES[bats[0]].name}`;
     document.querySelectorAll('[data-pick]').forEach((b) => b.classList.toggle('fires',
       state.scope === 'gun' ? b.dataset.pick === P.id : bats.includes(b.dataset.pick[0])));
@@ -835,7 +875,6 @@ async function main() {
     mixedOpt.hidden = tset.size < 2;
     $('sel-target').value = tset.size > 1 ? 'mixed' : [...tset][0];
     $('inf-row').hidden = !unitBats().some((b) => orders[b].target === 'infantry');
-    windTip();
     $('fire-label').textContent = state.scope === 'gun' ? `Fire ${P.id}` : state.scope === 'battery' ? `Fire ${P.battery} Battery`
       : bats.length === 4 ? 'Fire the brigade' : `Fire ${bats.join(', ')}`;
     refreshBigLabels();
@@ -1275,7 +1314,7 @@ async function main() {
   const syncSky = () => {
     document.querySelectorAll('[data-rate]').forEach((b) => { const on = +b.dataset.rate === state.todRate; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     document.querySelectorAll('[data-weather]').forEach((b) => b.classList.toggle('on', b.dataset.weather === state.weather));
-    $('weather-note').textContent = `${WEATHER[state.weather].name}: ${WEATHER[state.weather].note}.`;
+    $('weather-note').textContent = `${WEATHER[state.weather].note}.`;
   };
 
   // ---------------- firing ----------------
@@ -1670,7 +1709,7 @@ async function main() {
   // the gun in cutaway is drawn from its own meshes, whose materials are sectioned
   tog('btn-cutaway', (on) => {
     if (HV) {
-      if (!HV.gun.setCutaway) { caption('No cutaway of the 6-inch yet', 2); $('btn-cutaway').classList.remove('on'); return; }
+      if (!HV.gun.setCutaway) { $('btn-cutaway').classList.remove('on'); return; }
       hbat.instancer.setOwn(hbat.pieces.indexOf(HV), on); HV.gun.setCutaway(on); heavies.moved(HV); return;
     }
     brigade.setOwnMeshes(P, on); gun.setCutaway(on); P.touched = true; refreshLabels();
@@ -1686,12 +1725,10 @@ async function main() {
     state.sound = on;
     try { localStorage.setItem('qf.sound', on ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
     $('btn-sound').classList.toggle('on', on);
-    $('btn-sound').textContent = on ? 'Sound: on' : 'Sound: off';
     if (on) await audio.enable(); else audio.disable();
   };
   $('btn-sound').addEventListener('click', () => setSound(!state.sound));
   $('btn-sound').classList.toggle('on', state.sound);
-  $('btn-sound').textContent = state.sound ? 'Sound: on' : 'Sound: off';
   {
     const first = () => { window.removeEventListener('pointerdown', first, true); window.removeEventListener('keydown', first, true); if (state.sound) audio.enable(); };
     window.addEventListener('pointerdown', first, true); window.addEventListener('keydown', first, true);
@@ -1705,7 +1742,6 @@ async function main() {
       show();
       for (const o of targetLabels) { const tt = o.userData.target; o.element.innerHTML = `${tt.name}<small>${localize(tt.sub)}</small>`; }
       infantry.onChange();
-      tipLast = ''; windTip();
       arc.key = ''; if (arc.on) updateArc();
       if (state.camMode === 'free') freeHud();
       syncPanel();
@@ -1807,8 +1843,8 @@ async function main() {
   };
   $('sl-temp').addEventListener('input', (e) => { airState.manual = true; applyAir(+e.target.value, AIR.inHg); });
   $('sl-baro').addEventListener('input', (e) => { airState.manual = true; applyAir(AIR.tempF, +e.target.value); });
-  $('sl-wspd').addEventListener('input', (e) => { wind.set(+e.target.value, wind.meanFrom); cond.reported.copy(wind.aloft); brigade.relayAll(); if (heavies) heavies.relay(); applyAir(AIR.tempF, AIR.inHg); tipLast = ''; windTip(); });
-  $('sl-wdir').addEventListener('input', (e) => { wind.set(wind.meanMph, +e.target.value); cond.reported.copy(wind.aloft); brigade.relayAll(); if (heavies) heavies.relay(); syncAirUI(); tipLast = ''; windTip(); });
+  $('sl-wspd').addEventListener('input', (e) => { wind.set(+e.target.value, wind.meanFrom); cond.reported.copy(wind.aloft); brigade.relayAll(); if (heavies) heavies.relay(); applyAir(AIR.tempF, AIR.inHg); });
+  $('sl-wdir').addEventListener('input', (e) => { wind.set(wind.meanMph, +e.target.value); cond.reported.copy(wind.aloft); brigade.relayAll(); if (heavies) heavies.relay(); syncAirUI(); });
   document.querySelectorAll('[data-gusty]').forEach((b) => b.addEventListener('click', () => { wind.gusty = +b.dataset.gusty; syncAirUI(); }));
   $('btn-correct').addEventListener('click', () => {
     cond.correct = !cond.correct; brigade.relayAll(); if (heavies) heavies.relay(); syncAirUI();
@@ -1982,8 +2018,8 @@ async function main() {
     if (!P || !barrage) return;
     const t = TARGETS.find((x) => x.id === orders[P.battery].target);
     const W = WEATHER[state.weather];
-    if (HV) { $('status').innerHTML = `<b>${HV.id}</b> · ${hbat.TY.unit}, R.G.A. · ${hbat.target.name} · ${clockText(state.tod)} · ${W.name.toLowerCase()} · <kbd>?</kbd> keys`; return; }
-    $('status').innerHTML = `<b>${P.id}</b> · ${BATTERIES[P.battery].name}${barrage.has(P.battery) ? ' · in the barrage' : ` · ${t ? t.name : 'by range and line'}`} · ${clockText(state.tod)} · ${W.name.toLowerCase()} · <kbd>?</kbd> keys`;
+    if (HV) { $('status').innerHTML = `<b>${HV.id}</b> · ${hbat.target.name} · ${clockText(state.tod)} · ${W.name.toLowerCase()}`; return; }
+    $('status').innerHTML = `<b>${P.id}</b>${barrage.has(P.battery) ? ' · in the barrage' : ` · ${t ? t.name : 'by range and line'}`} · ${clockText(state.tod)} · ${W.name.toLowerCase()}`;
   }
 
   // ---------------- clicking in the scene ----------------
@@ -2055,7 +2091,7 @@ async function main() {
     });
     document.querySelectorAll('[data-hinterval]').forEach((bt) => bt.addEventListener('click', () => { state.hInterval = +bt.dataset.hinterval; syncPanel(); }));
     $('sl-hv-range').addEventListener('input', (e) => { heavies.layRange(hbat, +e.target.value); syncPanel(); });
-    document.querySelectorAll('.seg.with-gas button').forEach((bt) => bt.addEventListener('click', () => {
+    document.querySelectorAll('#hv-ammo-seg button').forEach((bt) => bt.addEventListener('click', () => {
       if (!bt.dataset.hammo) return;
       hbat.ammo = bt.dataset.hammo;
       // (shrapnel is laid by its own table, so the battery is laid again)
@@ -2151,7 +2187,8 @@ async function main() {
       t1: 'Ordnance, B.L. 6-in. 26-cwt. Howitzer Mk I', t2: (no) => `on Carriage, Travelling, Mk I · No. ${no} Howitzer, Siege Battery, Royal Garrison Artillery`,
       doc: (no) => `6-inch Howitzer · Siege battery No. ${no}`, pick: () => '6-inch howitzer', bore: 'Down the bore of the 6-inch, from behind the open breech',
       reach: 'the 6-in howitzer', hint: 'The siege battery is laid from its centre, its four howitzers parallel. The corps’ heavy artillery was not under the brigade’s orders; here you direct it as the corps would.',
-      ammo: [['he', 'H.E., 100 lb', '100-lb H.E. shell, with the No. 101 percussion fuze (1916)'], [null, 'Shrapnel', 'A 100-lb shrapnel shell for the 6-in howitzer existed (905 bullets), but nothing found shows the 26-cwt firing it in 1916'], ['gas', 'Gas', 'Chemical shell Mk VIII, 100 lb, a small burster; which filling was fired in 1916 is not known']],
+      // (no shrapnel: a 100-lb shrapnel shell for the 6-in existed, 905 bullets, but nothing found shows the 26-cwt firing it in 1916)
+      ammo: [['he', 'H.E., 100 lb', '100-lb H.E. shell, with the No. 101 percussion fuze (1916)'], ['gas', 'Gas', 'Chemical shell Mk VIII, 100 lb, a small burster; which filling was fired in 1916 is not known']],
       charges: ['1', '2', '3', '4'], chargeTip: 'The 1916 cartridge was made up in four portions: charge 1 is the first portion alone, charge 4 the whole. Laid on a target, the battery takes the smallest charge that reaches, unless you choose one',
       rangeMax: 9600,
     },
@@ -2159,7 +2196,7 @@ async function main() {
       t1: 'Ordnance, B.L. 60-pr. Mk I', t2: (no) => `on Carriage, Field, Mk I · No. ${no} Gun, Heavy Battery, Royal Garrison Artillery`,
       doc: (no) => `60-pounder · Heavy battery No. ${no}`, pick: () => '60-pounder', bore: 'Down the bore of the 60-pounder, from behind the open breech',
       reach: 'the 60-pounder', hint: 'The heavy battery is laid from its centre, its four guns parallel. The corps’ heavy artillery was not under the brigade’s orders; here you direct it as the corps would.',
-      ammo: [['he', 'Lyddite, 60 lb', 'Common lyddite, 60 lb, 2 c.r.h., percussion fuze (1916)'], ['shrapnel', 'Shrapnel', 'Shrapnel Mk I, 60 lb, about 990 bullets, time and percussion fuze No. 83: set by the range table to burst short of and above the target'], [null, 'Gas', 'The 60-pr chemical shell (Mk Vc, 8 c.r.h.) came with the 1917 shells; not modelled']],
+      ammo: [['he', 'Lyddite, 60 lb', 'Common lyddite, 60 lb, 2 c.r.h., percussion fuze (1916)'], ['shrapnel', 'Shrapnel', 'Shrapnel Mk I, 60 lb, about 990 bullets, time and percussion fuze No. 83: set by the range table to burst short of and above the target']],   // (no gas: the 60-pr chemical shell, Mk Vc, 8 c.r.h., came with the 1917 shells; not modelled)
       charges: ['Reduced', 'Full'], chargeTip: 'Full charge 9 lb 7 oz of cordite (2,080 ft/s); reduced charge 4 lb 15 oz (1,550 ft/s). Laid on a target, the battery takes the smaller charge if it reaches, unless you choose one',
       rangeMax: 10850,
     },
@@ -2168,8 +2205,11 @@ async function main() {
   // the ammunition, charge and range controls for the kind of piece you are with
   function heavyControls() {
     const U = hui();
-    const ab = document.querySelectorAll('[data-heavy] .seg.with-gas button');
-    U.ammo.forEach(([k, txt, tip], i) => { const b = ab[i]; if (!b) return; b.textContent = txt; b.title = tip; b.disabled = !k; if (k) b.dataset.hammo = k; else delete b.dataset.hammo; });
+    // a button for each shell the piece fired; the rest put away
+    document.querySelectorAll('#hv-ammo-seg button').forEach((b, i) => {
+      const a = U.ammo[i]; b.hidden = !a;
+      if (a) { b.textContent = a[1]; b.title = a[2]; b.dataset.hammo = a[0]; } else delete b.dataset.hammo;
+    });
     const cb = [...document.querySelectorAll('[data-heavy] .seg.charges [data-hcharge]')].filter((b) => b.dataset.hcharge !== 'auto');
     cb.forEach((b, i) => { b.hidden = i >= U.charges.length; if (i < U.charges.length) b.textContent = U.charges[i]; });
     document.querySelector('[data-heavy] .seg.charges').title = U.chargeTip;
@@ -2197,9 +2237,6 @@ async function main() {
       e.classList.toggle('fires', state.scope === 'gun' ? e.dataset.pick === HV.id : e.dataset.pick[0] === HV.id[0]);
     });
     $('fire-label').textContent = state.scope === 'gun' ? `Fire ${HV.id}` : `Fire the ${TY.unit.toLowerCase()}`;
-    $('hv-scope-note').textContent = state.scope === 'gun'
-      ? `One round from your ${TY.piece}, ${HV.id}: No. 1 gives the order to fire as soon as his detachment has it loaded and laid.`
-      : `“Battery fire, ${state.hInterval} seconds”: the ${TY.unit.toLowerCase()}'s four ${TY.pieces} fire in turn from No. 1, each as soon as it is loaded and laid.`;
     $('sel-heavy-target').value = t.id || '';
     $('sl-hv-range').value = String(Math.round(b.rangeYds / 25) * 25); $('v-hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} yds`;
     $('sl-hv-defl').value = String(b.defl || 0); $('v-hv-defl').textContent = `${Math.abs(b.defl || 0).toFixed(1)}° ${(b.defl || 0) > 0.05 ? 'right' : (b.defl || 0) < -0.05 ? 'left' : ''}`;
@@ -2228,6 +2265,7 @@ async function main() {
     HV = hp; hbat = hp.bat; state.lastHeavy = hp.id;
     heavyControls();
     document.body.classList.add('heavy-mode');
+    $('btn-cutaway').hidden = !HV.gun.setCutaway;   // (not every heavy piece can be cut open)
     // down the bore, from behind the open breech
     EYES.bore = { eye: () => HV.gun.boreEye, aim: () => HV.gun.recoil, fov: 24, near: 0.004, note: hui().bore };
     // No. 3's No. 7 dial sight, turned onto the howitzer's aiming posts (the tutorial)
@@ -2280,6 +2318,7 @@ async function main() {
     HV = null;
     buildEyes();
     document.body.classList.remove('heavy-mode');
+    $('btn-cutaway').hidden = false;
     setupPage(spec, P);
     refreshLabels();
   }
@@ -2485,7 +2524,7 @@ async function main() {
   const gate = { shown: false, waiting: false, done: false };
   const setNext = () => {
     const b = $('tut-next'), last = tut.i === STEPS.length - 1;
-    b.textContent = gate.waiting ? 'Continue ▸' : gate.done ? (last ? 'Finish' : 'Next step ▸') : 'Continue ▸';
+    b.textContent = gate.waiting ? 'Continue' : gate.done ? (last ? 'Finish' : 'Next step') : 'Continue';
     b.disabled = !gate.waiting && !gate.done;
     b.classList.toggle('ready', gate.waiting || gate.done);
   };
@@ -3096,15 +3135,18 @@ async function main() {
       showPanel('plan');
       flyTo(...VIEWS.barrage(), 2.4);
       if (!barrage.on) $('btn-barrage').click();
-    } else {
-      flyTo(...VIEWS.overview(), 2.0);
-      caption('Press F to fire · 1–5 open the panels · ? for all the keys', 5);
-    }
+    } else flyTo(...VIEWS.overview(), 2.0);
   });
   $('btn-mission').addEventListener('click', () => openTutorial('mission'));
   $('btn-ammo').addEventListener('click', () => openTutorial('ammo'));
   $('btn-night').addEventListener('click', () => openTutorial('night'));
   $('btn-supply').addEventListener('click', () => openTutorial('supply'));
+  // (in Palestine there is no light railway: the shell's journey goes by camel)
+  if (MAP.rear && !MAP.rear.light) {
+    const sm = document.querySelector('[data-start="supply"] small');
+    if (sm) sm.textContent = 'From the camel lines, by camel convoy to the dump, up the tracks by night, to the battery’s store and the gun.';
+    $('btn-supply').title = 'One shell’s journey from the camel lines to the gun: the camel convoy, the dump, the tracks by night, the battery’s track and store';
+  }
   $('tut-close').addEventListener('click', closeTutorial);
   $('tut-back').addEventListener('click', () => tut.i > 0 && showStep(tut.i - 1));
   $('tut-next').addEventListener('click', () => {
@@ -3347,7 +3389,6 @@ async function main() {
     WIND.copy(wind.surface);
     cond.reportT += dt;
     if (cond.reportT > 150) { cond.reportT = 0; cond.reported.copy(wind.aloft); brigade.relayAll(); if (heavies) heavies.relay(); }
-    if (Math.floor(wind.t / 2) !== Math.floor((wind.t - dt) / 2)) windTip();   // the tooltip, every couple of seconds
     // the sun's shadow map covers a few metres round whatever you are looking at
     const sf = state.camMode === 'orbit' ? controls.target
       : state.camMode === 'free' ? tmpV.set(0, 0, -12).applyQuaternion(camera.quaternion).add(camera.position).setY(0).clone()
@@ -3369,6 +3410,7 @@ async function main() {
     shells.update(dt);
     warElsewhere(dt);
     fx.update(dt, camera, WIND, rdt);
+    stoves.update(dt, state.tod);
     balloons.update(dt, camera, state.camMode === 'orbit' ? controls : null, wind, camTween);
     targetWorks.wire.update(camera.position);
     trenchLife.update(camera.position);
@@ -3651,7 +3693,6 @@ async function main() {
   {
     const skip = (() => { try { return localStorage.getItem('qf.start') === 'off'; } catch (e) { return false; } })();
     if (!skip && !new URL(location.href).searchParams.has('nostart')) showStart(true);
-    else setTimeout(() => caption('Press F to fire · 1–5 open the panels · ? for all the keys', 5), 900);
   }
 
   // expose for debugging in the console

@@ -302,7 +302,8 @@ export const ORDER = { ground: -10, mark: -9, clear: -8, inside: 1 };
 
 // ---------------- the trenches ----------------
 // lines: { fire: [{ pts, s }], comm: [{ pts }] }; s: +1 if the enemy is on the +z side of the line
-export function buildTrenches(scene, lines) {
+// opts.turf: the ground's material, for an old line's grassed banks and sides (CHAR.old: src/oldline.js)
+export function buildTrenches(scene, lines, opts = {}) {
   const rand = mulberry(1915);
   const chalk = true;   // (both maps are chalk country: the spoil is pale)
   const T = {
@@ -317,6 +318,22 @@ export function buildTrenches(scene, lines) {
   // inside (drawn only through the opening): the revetted front wall, the fire step, the duckboards, the back wall
   const inside = (map, color) => lit(map, color, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
   const insideMats = [inside(T.bags, 0xc8c0b0), inside(T.earth, 0x9a8a72), inside(T.duck, 0xffffff), inside(T.revet, 0xd0c8b8), inside(T.hurdle, 0xd8ccb8), inside(T.boards, 0xd0c4b0)];
+  // an old line, grassed over (CHAR.old): its banks and slumped sides the ground's own turf (src/environment.js,
+  // BANK_TURF), so they are the same grass as the fields round them; 6 its sides, 7 its floor, ranker and darker
+  if (opts.turf) {
+    const turf = (extra, color = 0xffffff) => {
+      const m = opts.turf.clone();
+      m.onBeforeCompile = opts.turf.onBeforeCompile;
+      m.defines = { ...(m.defines || {}), BANK_TURF: '' };
+      m.customProgramCacheKey = () => 'bank-turf';
+      m.color = new THREE.Color(color);
+      Object.assign(m, extra);
+      return m;
+    };
+    above[3] = turf(off);
+    insideMats[6] = turf({ vertexColors: true, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
+    insideMats[7] = turf({ vertexColors: true, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc }, 0x9aa080);
+  } else { insideMats[6] = inside(T.earth, 0x6c7646); insideMats[7] = inside(T.earth, 0x4f5636); }
   const { mark, clear } = holeMaterials();
 
   const aboveG = [], insideG = [], openG = [];
@@ -354,7 +371,9 @@ export function buildTrenches(scene, lines) {
     // Where a communication trench joins, the wall on its side is left out, so the one opens into the other:
     // 'comm-back' (it leaves from behind), 'comm-front' (it comes in from in front) or 'comm-through'.
     const PROF = {
-      n: [S([[1.0, 0], [0.92, -1.25], [0.55, -1.3], [0.5, -1.95], [-0.45, -1.95], [-1.0, 0]]), [C.wallF, 1, 1, 2, C.wallB], 3],
+      // (an old line: no fire step, its sides fallen in to a shallow, grassed hollow, rank weeds in the bottom)
+      n: C.old ? [S([[C.wF, 0], [1.12, -0.1], [0.85, -0.38], [0.45, -0.66], [-0.2, -0.74], [-0.7, -0.5], [-1.0, -0.18], [-C.wB, 0]]), [6, 6, 6, 7, 6, 6, 6], 3]
+        : [S([[1.0, 0], [0.92, -1.25], [0.55, -1.3], [0.5, -1.95], [-0.45, -1.95], [-1.0, 0]]), [C.wallF, 1, 1, 2, C.wallB], 3],
       'comm-back': [S([[1.0, 0], [0.92, -1.25], [0.55, -1.3], [0.5, -1.95], [-0.45, -1.95]]), [C.wallF, 1, 1, 2], 3],
       'comm-front': [S([[0.5, -1.95], [-0.45, -1.95], [-1.0, 0]]), [2, C.wallB], 0],
       'comm-through': [S([[0.5, -1.95], [-0.45, -1.95]]), [2], 0],
@@ -403,21 +422,28 @@ export function buildTrenches(scene, lines) {
     const inParGap = (x) => gaps.some((q) => Math.abs(x - q.x) < (q.kind === 'bridge' ? 2.6 : 1.3));
     const runsOf = (pts) => { const out = []; let cur = []; for (const p of pts) { if (inParGap(p[0])) { if (cur.length > 1) out.push(cur); cur = []; } else cur.push(p); } if (cur.length > 1) out.push(cur); return out; };
     // the opening, marked flat on the ground (several points across, so it follows the ground exactly)
-    openG.push(strip(path, S([[1.0, 0], [0.5, 0], [0, 0], [-0.5, 0], [-1.0, 0]])));
+    const wF = C.wF || 1.0, wB = C.wB || 1.0;
+    openG.push(strip(path, S([[wF, 0], [wF / 2, 0], [0, 0], [-wB / 2, 0], [-wB, 0]])));
     // the parapet, along the front of the bays and the traverses: its sandbagged inner face and top, then
     // the spoil sloping away towards the enemy
     const front = []; for (let x = x0; x <= x1; x += 2) front.push([x, zf(x)]);
     const k = C.parK, face = C.parFace === 'bags' ? [0, 0, 0, 1, 1, 1] : C.parFace === 'grass' ? [3, 3, 3, 3, 3, 3] : [1, 1, 1, 1, 1, 1];
+    // (an old line's banks worn down unevenly along it: higher here, slumped almost flat there)
+    const worn = (x) => (C.old ? 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(x * 0.043 + 1.3) * Math.sin(x * 0.011 + 0.4), 0.8) : 1);
     for (const run of runsOf(front)) {
       // (the top irregular, as the manual wants it, NIOTW p. 29; knocked down where the bay is blown in)
-      const par = strip(run, S([[1.0, 0], [1.08, 0.5 * k], [1.3, 0.72 * k], [1.75, 0.8 * k], [2.4, 0.66 * k], [3.4, 0.28 * k], [4.5, 0]]), { mats: face, lift, jitter: C.jitter, rand, uLen: 1.8, hScale: (i) => (blownAt(run[i][0]) ? 0.3 : 1) });
-      aboveG.push(faceWay(par, 7, 2, new THREE.Vector3(0, 1, 0)));
+      const prof = C.old ? [[wF, 0], [wF + 0.4, 0.5 * k], [wF + 1.0, 0.78 * k], [wF + 1.7, 0.72 * k], [wF + 2.5, 0.3 * k], [wF + 3.3, 0]]
+        : [[1.0, 0], [1.08, 0.5 * k], [1.3, 0.72 * k], [1.75, 0.8 * k], [2.4, 0.66 * k], [3.4, 0.28 * k], [4.5, 0]];
+      const par = strip(run, S(prof), { mats: face, lift, jitter: C.jitter, rand, uLen: 1.8, hScale: (i) => (blownAt(run[i][0]) ? 0.3 : 1) * worn(run[i][0]) });
+      aboveG.push(faceWay(par, prof.length, 2, new THREE.Vector3(0, 1, 0)));
     }
     // the parados: behind each bay, and behind each step back round a traverse
     for (const whole of [...bays.map((b) => b.slice(1, -1)), ...detours]) for (const piece of runsOf(whole)) {
       if (piece.length < 2) continue;
       const kp = C.pdoK, pm = C.parFace === 'grass' ? 3 : 2;
-      const pdo = strip(piece, S([[-1.0, 0], [-1.25, 0.32 * kp], [-1.9, 0.45 * kp], [-2.9, 0.2 * kp], [-3.8, 0]]), { mats: [pm, pm, pm, pm], lift, jitter: C.jitter + 0.05, rand, uLen: 2.4, hScale: (i) => (blownAt(piece[i][0]) ? 0.6 : 1) });
+      const prof = C.old ? [[-wB, 0], [-wB - 0.45, 0.32 * kp], [-wB - 1.1, 0.45 * kp], [-wB - 1.9, 0.2 * kp], [-wB - 2.7, 0]]
+        : [[-1.0, 0], [-1.25, 0.32 * kp], [-1.9, 0.45 * kp], [-2.9, 0.2 * kp], [-3.8, 0]];
+      const pdo = strip(piece, S(prof), { mats: [pm, pm, pm, pm], lift, jitter: C.jitter + 0.05, rand, uLen: 2.4, hScale: (i) => (blownAt(piece[i][0]) ? 0.6 : 1) * worn(piece[i][0]) });
       aboveG.push(faceWay(pdo, 5, 1, new THREE.Vector3(0, 1, 0)));
     }
     // each end of a gap in the parapet and parados faced with sandbags, so the earth does not run into it
@@ -477,14 +503,35 @@ export function buildTrenches(scene, lines) {
     }
     // the traverses: blocks of earth faced with sandbags, between the bays, as high as the parapet
     const travInfo = travList;
-    for (const t of traverses) {
+    for (const t0 of traverses) {
+      // (an old line's traverses: narrower between its wider, fallen-in trench, and worn down to grassy mounds)
+      const t = C.old ? { x0: t0.x0 + 0.75, x1: t0.x1 - 0.75, z0: t0.z0 + s * (wB - 1.0), z1: t0.z1 + s * (wF - 1.0) } : t0;
       const cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, gy = Math.min(H(t.x0, t.z0), H(t.x1, t.z1), H(cx, cz));
-      const hgt = 1.05 + 0.15 * rand(), w = t.x1 - t.x0, d = Math.abs(t.z1 - t.z0);
+      const hgt = C.old ? (0.3 + 0.15 * rand()) * worn(cx) + 0.12 : 1.05 + 0.15 * rand(), w = t.x1 - t.x0, d = Math.abs(t.z1 - t.z0);
+      if (C.old) {
+        // a grassy mound on the ground, rounded all over, running into the parapet in front: a grid over the
+        // block (kept clear of the trench round it), raised in a rounded square, its edges just under the ground
+        const W = w - 0.2, D = d - 0.3, g = new THREE.PlaneGeometry(W, D, 8, 10).rotateX(-Math.PI / 2), P = g.attributes.position, ph = rand() * 10;
+        const zc = cz + s * 0.05, uv = new Float32Array(P.count * 2);
+        for (let v = 0; v < P.count; v++) {
+          const X = P.getX(v), Z = P.getZ(v), ex = Math.abs(X) / (W / 2), ez = Math.abs(Z) / (D / 2), q = Math.pow(Math.pow(ex, 4) + Math.pow(ez, 4), 0.25);
+          const bump = q < 1 ? Math.pow(0.5 + 0.5 * Math.cos(q * Math.PI), 0.7) : 0, x = cx + X, z = zc + Z;
+          P.setXYZ(v, x, H(x, z) - 0.06 + hgt * bump * (1 + 0.12 * Math.sin(X * 2.3 + ph) * Math.cos(Z * 1.7 + ph)), z);
+          uv[v * 2] = x / 2.4; uv[v * 2 + 1] = z / 2.4;
+        }
+        g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(P.count * 3).fill(1), 3));
+        g.computeVertexNormals();
+        g.addGroup(0, g.index.count, 3);
+        travInfo.push({ x0: t.x0, x1: t.x1, z0: Math.min(t.z0, t.z1), z1: Math.max(t.z0, t.z1), cx, cz, gy, h: hgt });
+        aboveG.push(g);
+        continue;
+      }
       // (not a block: its sides battered back as they rise, its top rounded and uneven, earth thrown up on it)
       const box = new THREE.BoxGeometry(w, hgt, d, 6, 3, 6), P = box.attributes.position, ph = rand() * 10;
       for (let v = 0; v < P.count; v++) {
         const X = P.getX(v), Y = P.getY(v), Z = P.getZ(v), up = (Y + hgt / 2) / hgt;
-        const k = 1 - 0.12 * up, ex = Math.abs(X) / (w / 2), ez = Math.abs(Z) / (d / 2);
+        const k = 1 - (C.old ? 0.45 : 0.12) * up, ex = Math.abs(X) / (w / 2), ez = Math.abs(Z) / (d / 2);
         const crown = up > 0.99 ? 0.16 * (1 - ex * ex) * (1 - ez * ez) + 0.06 * Math.sin(X * 3.1 + ph) * Math.cos(Z * 2.3 + ph) - 0.08 * Math.max(ex, ez) : 0;
         P.setXYZ(v, X * k, Y + crown, Z * (1 - 0.06 * up));
       }
@@ -492,7 +539,7 @@ export function buildTrenches(scene, lines) {
       travInfo.push({ x0: t.x0, x1: t.x1, z0: Math.min(t.z0, t.z1), z1: Math.max(t.z0, t.z1), cx, cz, gy: gy - 0.3, h: hgt });
       box.translate(cx, gy - 0.3 + hgt / 2, cz);   // (its top a little above the parapet's, its foot sunk in)
       // (the box's groups: +x −x +y −y +z −z; the top is spoil, the sides sandbags)
-      box.groups.forEach((gr, gi) => { gr.materialIndex = gi === 2 ? 1 : 0; });
+      box.groups.forEach((gr, gi) => { gr.materialIndex = C.old ? 3 : gi === 2 ? 1 : 0; });
       aboveG.push(textureUV(box, gy - 0.3));
     }
   }
@@ -563,6 +610,8 @@ function dcol(g, c) {
 //   gfront, gsupport, gsecond: the enemy's, timber-revetted (ASSUMED); the front line knocked about by our
 //     bombardment, the second position hardly touched
 //   redoubt, outpost: the open front's works, lighter
+//   old: an old line, given up long ago (src/oldline.js): shallow, its sides fallen in, grassed over; wF, wB:
+//     how far its opening reaches in front and behind (m), wider than a trench in use, its sides slumped
 export const CHAR = {
   front: { wallF: 0, wallB: 3, parFace: 'bags', parK: 1.0, pdoK: 1.8, jitter: 0.35, damage: 0.12, repair: 0.3 },
   support: { wallF: 4, wallB: 4, parFace: 'spoil', parK: 0.8, pdoK: 1.2, jitter: 0.25, damage: 0.07, repair: 0.12 },
@@ -572,6 +621,7 @@ export const CHAR = {
   gsecond: { wallF: 5, wallB: 5, parFace: 'spoil', parK: 0.95, pdoK: 1.0, jitter: 0.15, damage: 0.03, repair: 0.02 },
   redoubt: { wallF: 0, wallB: 1, parFace: 'bags', parK: 0.8, pdoK: 0.8, jitter: 0.25, damage: 0.1, repair: 0.05 },
   outpost: { wallF: 0, wallB: 1, parFace: 'bags', parK: 0.85, pdoK: 1.0, jitter: 0.3, damage: 0.05, repair: 0.2 },
+  old: { wallF: 6, wallB: 6, parFace: 'grass', parK: 0.5, pdoK: 0.6, jitter: 0.45, damage: 0, repair: 0, old: true, wF: 1.35, wB: 1.25 },
 };
 export function mergeAll(list) {
   const geos = list.map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) n.deleteAttribute(k); return n; });

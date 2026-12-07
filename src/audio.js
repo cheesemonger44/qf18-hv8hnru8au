@@ -3,12 +3,13 @@
 // Every sound is placed where it happens and heard from where the camera is: it arrives late by the
 // distance over the speed of sound (so a burst 2,000 yds off is seen six seconds before it is heard),
 // it is quieter with distance, and the air takes the top off it, so far guns and bursts reach you as a
-// dull thud and a rumble. Each goes through 3D panning and an outdoor echo: a few reflections off tree
+// duller thud and a rumble. The guns and bursts stay plainly heard a mile or two off, as they were (see #place). Each goes through 3D panning and an outdoor echo: a few reflections off tree
 // lines and a long roll across the fields.
 //
 // Shells in flight each have a voice: the rush of air and the whine of the driving band, pitched by
 // their speed and by Doppler. A shell still faster than sound arrives unheard, with a crack as it goes by.
-// Behind it all: the wind in the grass, skylarks, and the guns and machine guns along the rest of the front.
+// Behind it all: the wind in the grass, and the guns and machine guns along the rest of the front. (Skylarks
+// were taken out on 7 Dec 2026: synthesised, their song came through as a strange tweeting and gurgling.)
 // Close by: the buzz of the field telephones, the words of command, spoken aloud, and the clank and
 // groan of the 6-in howitzers' loading drill.
 //
@@ -101,7 +102,6 @@ export class Audio {
     this.windRoar = this.#loop(this.brown, 'lowpass', 260, 0.5);
     this.windRustle = this.#loop(this.white, 'bandpass', 3200, 0.6);
     this.windRustle2 = this.#loop(this.white, 'highpass', 6500, 0.5);
-    this.lark = { next: ctx.currentTime + 4 + Math.random() * 10, song: null };
     this.front = { next: ctx.currentTime + 2, mg: ctx.currentTime + 12 + Math.random() * 20 };
   }
   #noise(sec, brown) {
@@ -155,7 +155,13 @@ export class Audio {
   // A chain from a point in the world to the ears: delay for the distance, the air's filtering, the fall
   // in level, 3D panning and a send to the echo (more of it the further off). Returns { input, t, d }, or
   // null if it is too far off to hear. gainOverride: a fixed level instead of falling off with distance.
-  #place(pos, { ref = 5, maxD = 30000, wet = 0.3, gainOverride, bus = null } = {}) {
+  // loud: a gun's report or a shell's burst. The pressure of a sound falls as 1/distance, so a field gun is
+  // some 50 dB quieter 2,000 yds off than beside it: still a loud, sharp bang to the ear, for it is very loud
+  // close to (heard for miles: guns on the Western Front were heard across the Channel in England), but far
+  // more than speakers can span between a gun beside you and one heard from the dressing station. So loud
+  // sounds fall as 1/distance out to 40 m and more gently beyond (as distance^-0.4), keeping a brigade firing
+  // 2,000 yds off plainly heard over the wind. The curve is ASSUMED, a compromise, not a measurement.
+  #place(pos, { ref = 5, maxD = 30000, wet = 0.3, gainOverride, bus = null, loud = false } = {}) {
     if (!this.enabled) return null;
     const ctx = this.ctx, L = this.lis;
     const dx = pos.x - L.x, dy = pos.y - L.y, dz = pos.z - L.z, d = Math.hypot(dx, dy, dz);
@@ -163,9 +169,12 @@ export class Audio {
     const t = ctx.currentTime + 0.005 + d / C / Math.max(0.05, this.timeScale);
     const input = ctx.createGain();
     const air = ctx.createBiquadFilter(); air.type = 'lowpass'; air.Q.value = 0.5;
-    air.frequency.value = Math.max(140, Math.min(18000, 18000 / (1 + d / 60)));
-    const level = gainOverride ?? ref / Math.max(d, ref);
-    const g = ctx.createGain(); g.gain.value = level * (1 - 0.55 * Math.min(1, d / 2000));   // far off, mostly echo
+    // (the air's absorption: over 2,000 yds about 7 dB off at 1 kHz, 18 dB at 2 kHz and far more above, by the
+    // ISO 9613-1 tables for 10°C and 70% humidity)
+    air.frequency.value = Math.max(140, Math.min(18000, 18000 / (1 + d / 110)));
+    const D0 = 40;
+    const level = gainOverride ?? (loud && d > D0 ? (ref / Math.max(D0, ref)) * Math.pow(D0 / d, 0.4) : ref / Math.max(d, ref));
+    const g = ctx.createGain(); g.gain.value = level * (1 - 0.4 * Math.min(1, d / 2000));   // far off, more of it echo
     const pan = new PannerNode(ctx, {
       panningModel: d < 80 ? 'HRTF' : 'equalpower', distanceModel: 'linear', rolloffFactor: 0,
       positionX: pos.x, positionY: pos.y, positionZ: pos.z,
@@ -308,7 +317,7 @@ export class Audio {
     const m = G.lb / 1.7 * Math.min(1, (mv / full) ** 2), S = Math.cbrt(m), mach = mv / 343;
     const heavy = S > 1.25;
     // (a heavy gun's report goes in past the compressor: see the set-up)
-    const v = this.#place(pos, { ref: 5 * Math.pow(m, 0.5), wet: 0.5 + 0.12 * S, bus: heavy ? this.punch : null });
+    const v = this.#place(pos, { ref: 5 * Math.pow(m, 0.5), wet: 0.5 + 0.12 * S, bus: heavy ? this.punch : null, loud: true });
     if (!v) return;
     const { input: out, t, d } = v, s = (x) => t + this.#s(x);
     // the shell's crack, a hair before the blast (it travels ahead with the shell): stronger the faster, and
@@ -718,7 +727,7 @@ export class Audio {
   // ---------------- bursts ----------------
   // kind: 'he45' (the howitzer's 35 lb shell), 'he18', 'shrapnel' (in the air), 'graze' or 'gas'
   burst(pos, kind) {
-    const v = this.#place(pos, { ref: 8, wet: 0.65 });
+    const v = this.#place(pos, { ref: 8, wet: 0.65, loud: true });
     if (!v) return;
     const { input: o, t, d } = v;
     const P = {
@@ -839,31 +848,10 @@ export class Audio {
     for (const x of [v.src, v.osc, v.vib]) x.stop(n + 0.2);
   }
 
-  // Behind everything: skylarks high over the fields, and the war along the rest of the front, the rumble
-  // of other guns and now and then a machine gun far off.
+  // Behind everything: the war along the rest of the front, the rumble of other guns and now and then a
+  // machine gun far off.
   #ambience(now) {
     const L = this.lis;
-    if (now > this.lark.next && !this.lark.song) {
-      const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 120;
-      this.lark.song = { pos: { x: L.x + Math.cos(a) * r, y: 35 + Math.random() * 40, z: L.z + Math.sin(a) * r }, until: now + 15 + Math.random() * 30, t: now };
-    }
-    const song = this.lark.song;
-    if (song && song.t < now + 0.3) {
-      // a skylark's song: a long tumble of quick warbled notes, trills and slurs, high and without a break
-      const v = this.#place(song.pos, { ref: 14, maxD: 600, wet: 0.2 });
-      if (v) {
-        let t = Math.max(song.t, now + 0.05);
-        const end = Math.min(song.until, now + 1.0);
-        while (t < end) {
-          const dur = 0.035 + Math.random() * 0.08, f0 = 2400 + Math.random() * 3200, f1 = f0 * (0.8 + Math.random() * 0.5);
-          this.#tone(v.input, t, { f0, f1, dur, peak: 0.05 + Math.random() * 0.05, type: 'sine', attack: 0.006 });
-          if (Math.random() < 0.15) for (let i = 0; i < 5; i++) this.#tone(v.input, t + dur + i * 0.022, { f0: f0 * 1.1, dur: 0.016, peak: 0.04, attack: 0.003 });
-          t += dur + 0.012 + Math.random() * 0.03 + (Math.random() < 0.15 ? 0.12 : 0);
-        }
-        song.t = t;
-      }
-    }
-    if (song && now > song.until) { this.lark.song = null; this.lark.next = now + 6 + Math.random() * 25; }
     // guns along the front, miles off to the north and south and beyond the lines: low thuds and rolls
     if (now > this.front.next) {
       this.front.next = now + 0.8 + Math.random() * Math.random() * 9;

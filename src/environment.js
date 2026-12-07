@@ -8,6 +8,7 @@ import { H, buildTerrain } from './ground.js';
 import { onEmplacement, wornAt } from './emplacements.js';
 import { wearAt } from './wear.js';
 import { nearRoad } from './roadplan.js';
+import { nearFootpath } from './footpaths.js';
 import { WEATHER, lightFor, dirFrom, buildNight, buildPrecip } from './sky.js';
 
 // where the sun starts (degrees; azimuth from north, clockwise), until env.setSky places it for the time of day
@@ -226,7 +227,17 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
         // shaded understory beneath the dense blades, thinning with them away from the gun and from the camera
         float under = (1.0 - smoothstep(16.0, 34.0, gdist)) * (1.0 - smoothstep(14.0, 60.0, distance(cameraPosition, vWPos)));
         gcol *= mix(vec3(1.0), vec3(0.5, 0.6, 0.42), under);
-        diffuseColor.rgb *= ${MAP.dry ? 'mix(gcol, fcol, smoothstep(60.0, 150.0, gdist))' : 'wornGround(vWPos.xz, mix(gcol, fcol, smoothstep(60.0, 150.0, gdist)))'};
+        // a cut bank (the sunken road's, src/roads.js, built in this material): bare in its face, the chalk
+        // on the downs, earth elsewhere, streaked down the face by the rain
+        float cliff = smoothstep(0.3, 0.55, 1.0 - normalize(vWNrm).y);
+        vec3 bare = ${MAP.dry ? 'vec3(0.2, 0.165, 0.12)' : MAP.summer ? 'vec3(0.13, 0.1, 0.07)' : 'vec3(0.35, 0.33, 0.275)'} * (0.78 + 0.3 * mac2) * (0.72 + 0.5 * vnoiseG(vec2(dot(vWPos.xz, vec2(0.7, 0.7)) * 1.3, vWPos.y * 0.25))) * (0.9 + 0.18 * vnoiseG(vWPos.xz * 0.5 + vWPos.y * 2.3));
+        vec3 turf = mix(mix(gcol, fcol, smoothstep(60.0, 150.0, gdist)), bare, cliff);
+        #ifdef BANK_TURF
+        // (an old bank, src/oldline.js: rough grass on it whatever the field round it, and near the line as wrecked
+        // as the ground round it: src/front.js, shelling)
+        turf = mix(shelling(vWPos.xz, gcol * vec3(0.95, 0.9, 0.72)), bare, cliff * 0.3);
+        #endif
+        diffuseColor.rgb *= ${MAP.dry ? 'turf' : 'wornGround(vWPos.xz, turf)'};
         diffuseColor.rgb *= 1.0 - 0.32 * uWet;
         float lie = uSnow * smoothstep(0.86, 0.985, normalize(vWNrm).y) * smoothstep(0.25, 0.65, mac2 * 0.7 + mac * 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.64, 0.68), lie);
@@ -508,6 +519,7 @@ function scatterSector(geo, count, cx, cz, rMin, rMax, a0, a1, sites, { width, h
     }
     if (onEmplacement(x, z)) continue;   // (not on the parapets or the platforms)
     if (nearRoad(x, z) < -0.4) continue;   // (nor on the roads: src/roads.js)
+    if (nearFootpath(x, z) < 0.4 + Math.random() * 0.35) continue;   // (nor on the paths up to the OPs: src/footpaths.js)
     const worn = wornAt(x, z), wr = wearAt(x, z);
     if (Math.random() < worn * 0.8) continue;   // (and little left in the pits, trodden away)
     if (Math.random() < wr.path * 0.9 + wr.blast * 0.3) continue;   // (worn away along the paths, and blown away in front of the muzzles: src/wear.js)

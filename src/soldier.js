@@ -777,22 +777,50 @@ export function soldierGeometry(opts = {}) {
   const helmetCol = C(0.085, 0.085, 0.052);
   const hc = V(0, 1.682, -0.008);
   if ((opts.hat || 'helmet') === 'helmet' && MAP.dry) {
-    // in hot country, the Wolseley sun helmet: a tall cork crown covered in khaki drill, a wide brim
-    // sloping down all round (deeper at the back, to shade the neck), the puggaree wound round its base
-    const drill = C(0.3, 0.24, 0.15), pug = C(0.24, 0.19, 0.115);
-    const prof = [[0.0, 0.178], [0.045, 0.172], [0.078, 0.152], [0.1, 0.118], [0.112, 0.078], [0.116, 0.05], [0.118, 0.03], [0.165, -0.012], [0.18, -0.028], [0.181, -0.036], [0.163, -0.02], [0.117, 0.012], [0.108, 0.03]];
-    const segs = 36, rows = [], eul = new THREE.Euler(opts.tilt || 0, 0, opts.roll || 0);
-    prof.forEach(([r, y], j) => {
+    // in hot country, the Wolseley-pattern sun helmet: a cork shell covered in khaki drill, sewn in six panels
+    // (IWM), a tall domed crown, longer front to back than across; the brim in one with it, sloping down all round,
+    // narrow over the ears, longer in front and longest behind to shade the neck, its edge bound; lined green
+    // under the brim (as one earlier helmet in the AWM is: ASSUMED for 1917); a puggaree, a long strip of khaki
+    // cloth folded and wound round the foot of the crown (IWM; collectors' descriptions). Sources:
+    // docs/battlefield-notes.md (HELMET). Proportions from photographs: ASSUMED.
+    const drill = C(0.3, 0.245, 0.155), pug = C(0.26, 0.205, 0.125), bind = C(0.27, 0.22, 0.14), lining = C(0.06, 0.085, 0.05);
+    // (it sat deep and firm on the head, so it tipped only half as far as a steel helmet would: ASSUMED)
+    const segs = 40, rows = [], eul = new THREE.Euler((opts.tilt || 0) * 0.5, 0, (opts.roll || 0) * 0.5);
+    const LONG = 1.08;   // (the crown's length to its breadth)
+    // set low on the head: the crown's foot about the brow, the brim's edge at the eyes in front and the nape behind
+    const hs = hc.clone().add(V(0, -0.018, 0));
+    // rows from the top down: [r, y]; r is across (×LONG front to back). A tall dome whose sides slope out all
+    // the way down, so that crown, puggaree and brim make one bell, not a hat with a flat brim
+    const crown = [[0.0, 0.168], [0.03, 0.165], [0.055, 0.157], [0.075, 0.144], [0.09, 0.127], [0.1, 0.107], [0.107, 0.087], [0.111, 0.069]];
+    // the puggaree: its folds wound round the sloping foot of the crown, each standing a little proud
+    const folds = [];
+    for (let k = 0; k < 8; k++) { const y = 0.065 - k * 0.0085; folds.push([0.1145 + ((0.065 - y) / 0.06) * 0.0075 + (k % 2 ? 0 : 0.0026), y]); }
+    // the brim: t from the crown's foot (0) to the edge (1); how far it reaches out and falls, by where round.
+    // Steep where it leaves the crown, easing towards the edge; narrow over the ears, longer and steeper in
+    // front, longest and lowest behind, over the neck
+    const R0 = 0.1225, brimT = [0.2, 0.4, 0.6, 0.8, 1.0];
+    const reach = (front, back) => 0.022 + 0.016 * front + 0.036 * back, drop = (front, back) => 0.03 + 0.008 * front + 0.055 * back;
+    const fall = (t) => t * (1.4 - 0.4 * t);
+    const ring = (fn, col) => {
       const row = [];
       for (let i = 0; i <= segs; i++) {
-        const th = (i / segs) * Math.PI * 2, back = Math.max(0, -Math.cos(th));   // (deeper behind)
-        const yy = y - (j >= 7 ? back * 0.03 : 0), rr = r * (j >= 7 ? 1 + back * 0.12 : 1);
-        const hp = V(Math.sin(th) * rr, yy, Math.cos(th) * rr * 1.1).applyEuler(eul).add(hc);
-        const col = j >= 4 && j <= 6 ? pug : j > 9 ? drill.clone().multiplyScalar(0.55) : drill;
-        row.push(M.vert(hp, col, W1('head'), (i / segs) * 1.05, r + Math.max(0, y) * 2));
+        const th = (i / segs) * Math.PI * 2, cz = Math.cos(th), front = Math.max(0, -cz), back = Math.max(0, cz);   // (the face is towards −z)
+        const [r, y, rz] = fn(th, front, back);
+        const hp = V(Math.sin(th) * r, y, cz * rz).applyEuler(eul).add(hs);
+        row.push(M.vert(hp, typeof col === 'function' ? col(th) : col, W1('head'), (i / segs) * 1.05, r + Math.max(0, y) * 2));
       }
       rows.push(row);
-    });
+    };
+    // (the six panels: their seams a shade darker)
+    const seam = (th) => (Math.abs(Math.sin(th * 3)) < 0.08 ? drill.clone().multiplyScalar(0.82) : drill);
+    for (const [r, y] of crown) ring(() => [r, y, r * LONG], r > 0 ? seam : drill);
+    folds.forEach(([r, y], k) => ring(() => [r, y, r * LONG], pug.clone().multiplyScalar(k % 2 ? 0.88 : 1.04)));
+    ring(() => [R0, 0.002, R0 * LONG], drill);
+    for (const t of brimT) ring((th, f, b) => { const e = reach(f, b) * t; return [R0 + e, 0.002 - drop(f, b) * fall(t), R0 * LONG + e]; }, t < 1 ? drill : bind);
+    // the bound edge turned under, then the green lining back in to the head
+    ring((th, f, b) => { const e = reach(f, b) - 0.002; return [R0 + e, -drop(f, b) - 0.005, R0 * LONG + e]; }, bind);
+    ring((th, f, b) => { const e = reach(f, b) * 0.5; return [R0 - 0.003 + e, -drop(f, b) * fall(0.5) - 0.004, (R0 - 0.003) * LONG + e]; }, lining);
+    ring(() => [0.108, 0.012, 0.108 * LONG], lining);
     for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < segs; i++) { M.tri(MAT.canvas, rows[j][i], rows[j + 1][i], rows[j][i + 1]); M.tri(MAT.canvas, rows[j][i + 1], rows[j + 1][i], rows[j + 1][i + 1]); }
     // chin strap, as with the steel helmet
     tube(M, [[-1, 0.35, -0.25], [-1, -0.1, -0.35], [-0.8, -0.55, -0.5], [-0.45, -0.85, -0.62], [0, -1, -0.66], [0.45, -0.85, -0.62], [0.8, -0.55, -0.5], [1, -0.1, -0.35], [1, 0.35, -0.25]]

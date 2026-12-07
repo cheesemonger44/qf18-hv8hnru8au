@@ -18,17 +18,20 @@ import { MAP } from './maps.js';
 
 // The first OLD instances are the old craters of the shelled ground, placed once and kept (add with
 // { old: true }); the rest are the session's own, the oldest reused once there are more than that.
-const OLD = 2000, CAP = OLD + 900;   // (old: the shelled belt's, the roads', and the ground behind our line)
+// (old: the shelled belt's, the roads', the ground behind our line and the old no man's land of 1915)
+const OLD_N = 3200, CAP_N = OLD_N + 900;
 
-function earthTexture(seed, repeat) {
+// chalk: the spoil of a mine crater, blown up from the chalk under the soil: white lumps, grey flints, a little earth
+function earthTexture(seed, repeat, chalk = false) {
   const rand = mulberry(seed);
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#6c5a45'; g.fillRect(0, 0, 256, 256);   // freshly turned earth, lighter than the turf
+  g.fillStyle = chalk ? '#9a917e' : '#6c5a45'; g.fillRect(0, 0, 256, 256);   // freshly turned earth, lighter than the turf
   for (let i = 0; i < 2600; i++) {
     const k = rand();
     // clods, darker damp earth and a few flecks of chalk
-    g.fillStyle = k < 0.05 ? `rgba(205,198,178,${0.25 + rand() * 0.3})` : k < 0.55 ? `rgba(40,30,20,${0.15 + rand() * 0.25})` : `rgba(140,118,90,${0.1 + rand() * 0.25})`;   // chalk, damp clods, dry earth
+    g.fillStyle = chalk ? (k < 0.12 ? `rgba(60,56,50,${0.25 + rand() * 0.3})` : k < 0.38 ? `rgba(102,80,56,${0.2 + rand() * 0.3})` : k < 0.7 ? `rgba(214,208,192,${0.2 + rand() * 0.35})` : `rgba(130,122,106,${0.15 + rand() * 0.25})`)   // flints, earth, chalk lumps, shadow
+      : k < 0.05 ? `rgba(205,198,178,${0.25 + rand() * 0.3})` : k < 0.55 ? `rgba(40,30,20,${0.15 + rand() * 0.25})` : `rgba(140,118,90,${0.1 + rand() * 0.25})`;   // chalk, damp clods, dry earth
     const r = 1 + rand() * (k < 0.05 ? 1.5 : 5);
     g.beginPath(); g.arc(rand() * 256, rand() * 256, r, 0, Math.PI * 2); g.fill();
   }
@@ -40,17 +43,19 @@ function earthTexture(seed, repeat) {
   return t;
 }
 // the spoil thrown out round the crater: dark and lumpy near the lip, scattered further out
-function spoilTexture() {
+function spoilTexture(chalk = false) {
   const rand = mulberry(31);
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d');
   const grd = g.createRadialGradient(128, 128, 30, 128, 128, 128);
-  grd.addColorStop(0, 'rgba(78,62,44,0.8)'); grd.addColorStop(0.45, 'rgba(86,70,50,0.5)'); grd.addColorStop(1, 'rgba(86,70,50,0)');   // (turned earth: browner and lighter than the turf in shade)
+  if (chalk) { grd.addColorStop(0, 'rgba(150,142,124,0.6)'); grd.addColorStop(0.45, 'rgba(146,138,120,0.32)'); grd.addColorStop(1, 'rgba(146,138,120,0)'); }
+  else { grd.addColorStop(0, 'rgba(78,62,44,0.8)'); grd.addColorStop(0.45, 'rgba(86,70,50,0.5)'); grd.addColorStop(1, 'rgba(86,70,50,0)'); }   // (turned earth: browner and lighter than the turf in shade)
   g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 900; i++) {
     const a = rand() * Math.PI * 2, d = 40 + Math.pow(rand(), 1.6) * 88;
     const x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d;
-    g.fillStyle = rand() < 0.15 ? `rgba(170,160,140,${0.2 + rand() * 0.3})` : `rgba(${rand() < 0.5 ? '44,34,24' : '96,80,58'},${0.25 + rand() * 0.45 * (1 - d / 140)})`;
+    g.fillStyle = chalk ? `rgba(${rand() < 0.3 ? '90,84,74' : '232,228,216'},${0.25 + rand() * 0.45 * (1 - d / 140)})`
+      : rand() < 0.15 ? `rgba(170,160,140,${0.2 + rand() * 0.3})` : `rgba(${rand() < 0.5 ? '44,34,24' : '96,80,58'},${0.25 + rand() * 0.45 * (1 - d / 140)})`;
     g.beginPath(); g.arc(x, y, 0.8 + rand() * 3.2 * (1 - d / 150), 0, Math.PI * 2); g.fill();
   }
   const t = new THREE.CanvasTexture(c);
@@ -58,24 +63,29 @@ function spoilTexture() {
   return t;
 }
 // a lathe with a ragged edge, so no two craters look turned on a lathe
-function ragged(geo, amt) {
+// (big: a mine crater's, blown by a charge far down and running into its neighbours, more irregular still)
+function ragged(geo, amt, big = false) {
   const p = geo.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const a = Math.atan2(v.z, v.x), r = Math.hypot(v.x, v.z);
-    const k = 1 + amt * (Math.sin(a * 5 + 1.3) * 0.6 + Math.sin(a * 9 + 4.1) * 0.4);
+    const k = 1 + amt * (Math.sin(a * 5 + 1.3) * 0.6 + Math.sin(a * 9 + 4.1) * 0.4) + (big ? 0.09 * Math.sin(a * 2 + 0.7) + 0.06 * Math.sin(a * 3 + 2.2) + 0.03 * Math.sin(a * 13 + 0.4) : 0);
     p.setXYZ(i, Math.cos(a) * r * k, v.y, Math.sin(a) * r * k);
   }
   geo.computeVertexNormals();
   return geo;
 }
 
-export function buildCraters(scene, ground) {
+// opts.chalk: a set of mine craters (src/mines.js), white chalk thrown up from under the soil; opts.cap: how many,
+// all of them kept (old)
+export function buildCraters(scene, ground, { chalk = false, cap = 0 } = {}) {
+  const OLD = cap || OLD_N, CAP = cap || CAP_N;
   // the bowl: unit radius at ground level, unit depth; seen only through the hole
   const bowlPts = [];
   for (let i = 0; i <= 14; i++) { const t = i / 14; bowlPts.push(new THREE.Vector2(Math.max(0.001, Math.sin(t * Math.PI / 2) * 1.0), -Math.cos(t * Math.PI / 2) * (1 - 0.15 * t * t))); }
   bowlPts.push(new THREE.Vector2(1.02, 0.02));
-  const bowlGeo = ragged(new THREE.LatheGeometry(bowlPts, 28), 0.07);
+  const SEG = chalk ? 56 : 28;
+  const bowlGeo = ragged(new THREE.LatheGeometry(bowlPts, SEG), 0.07, chalk);
   // darker towards the floor, where less sky reaches: the strongest cue that it is a hollow
   {
     const pos = bowlGeo.attributes.position, col = new Float32Array(pos.count * 3);
@@ -84,17 +94,17 @@ export function buildCraters(scene, ground) {
   }
   // the lip: earth thrown up round the edge, rising to about a third of the depth
   const rimPts = [[0.96, -0.02], [1.02, 0.22], [1.12, 0.4], [1.3, 0.32], [1.55, 0.13], [1.8, 0.0]].map(([x, y]) => new THREE.Vector2(x, y));
-  const rimGeo = ragged(new THREE.LatheGeometry(rimPts, 28), 0.07);
-  const capGeo = ragged(new THREE.CircleGeometry(1.0, 28).rotateX(-Math.PI / 2), 0.07);
+  const rimGeo = ragged(new THREE.LatheGeometry(rimPts, SEG), 0.07, chalk);
+  const capGeo = ragged(new THREE.CircleGeometry(1.0, SEG).rotateX(-Math.PI / 2), 0.07, chalk);
   const spoilGeo = new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2);
 
   // inside faces only: the outside of the near wall must not show through the hole (it would read as a mound)
-  const bowlMat = new THREE.MeshStandardMaterial({ map: earthTexture(7, [7, 2]), vertexColors: true, roughness: 1, side: THREE.BackSide,
+  const bowlMat = new THREE.MeshStandardMaterial({ map: earthTexture(7, chalk ? [14, 4] : [7, 2], chalk), color: chalk ? 0xc9b9a0 : 0xffffff, vertexColors: true, roughness: 1, side: THREE.BackSide,
     stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
-  const rimMat = new THREE.MeshStandardMaterial({ map: earthTexture(8, [9, 1.5]), color: 0xb09c82, roughness: 1, side: THREE.DoubleSide });
+  const rimMat = new THREE.MeshStandardMaterial({ map: earthTexture(8, chalk ? [18, 3] : [9, 1.5], chalk), color: chalk ? 0xc6b49a : 0xb09c82, roughness: 1, side: THREE.DoubleSide });
   // the hole: marked in the stencil where it can be seen, after the ground, and the depth there cleared (src/trenches.js)
   const { mark: capMat, clear: clearMat } = holeMaterials();
-  const spoilMat = new THREE.MeshStandardMaterial({ map: spoilTexture(), transparent: true, depthWrite: false, roughness: 1,
+  const spoilMat = new THREE.MeshStandardMaterial({ map: spoilTexture(chalk), transparent: true, depthWrite: false, roughness: 1,
     polygonOffset: true, polygonOffsetFactor: -3, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
   // and the ground is not drawn where a hole is
   Object.assign(ground.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
@@ -130,6 +140,8 @@ export function buildCraters(scene, ground) {
   // 1916 the old craters of the earlier fighting are grown over between the fresh ones; how fast is ASSUMED.)
   // (in dry country nothing much grows back: the lip only weathers to the colour of the dust)
   const GROWN = MAP.dry ? new THREE.Color(0.95, 0.9, 0.8) : MAP.summer ? new THREE.Color(0.62, 0.68, 0.46) : new THREE.Color(0.56, 0.62, 0.46);
+  // (and after a year or two a hollow in the turf, green as the grass round it: opts.turf)
+  const TURF = MAP.summer ? new THREE.Color(0.95, 1.55, 0.62) : new THREE.Color(0.85, 1.4, 0.62);
   const tint = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
 
   let n = 0, old = 0, top = 0;   // the session's craters, the old ones, and the highest instance used + 1
@@ -138,18 +150,19 @@ export function buildCraters(scene, ground) {
   const craters = { changed: false, list: [], holes: [] };   // (holes: where each is, for what must not stand in one)
   // size: { r, d } radius and depth in metres
   // opts.old: one of the old craters of the shelled ground (kept for good); opts.water: with a pool in it;
-  // opts.age: 0 fresh (the default) to 1, grown over and worn down
+  // opts.age: 0 fresh (the default) to 1, grown over and worn down (opts.turf: grassed right over, years old); opts.stretch, opts.yaw: drawn out long (a man's
+  // scrape in the ground rather than a shell's hole) and which way
   craters.add = (pos, size, opts = {}) => {
     if (!size) return;
     let i;
     if (opts.old) { if (old >= OLD) return; i = old++; } else { i = OLD + (n % (CAP - OLD)); n++; }
     top = Math.max(top, i + 1);
     const r = size.r * (0.85 + Math.random() * 0.3), d = size.d * (0.85 + Math.random() * 0.3);
-    const sq = 0.85 + Math.random() * 0.3;          // not quite round
+    const sq = (0.85 + Math.random() * 0.3) * (opts.stretch || 1);          // not quite round
     craters.holes.push({ x: pos.x, z: pos.z, r: r * Math.max(1, sq) });
     if (craters.holes.length > CAP) craters.holes.shift();
     // on a slope the crater lies in the slope
-    q.setFromAxisAngle(Y, Math.random() * Math.PI * 2);
+    q.setFromAxisAngle(Y, opts.yaw ?? Math.random() * Math.PI * 2);
     q.premultiply(tilt.setFromUnitVectors(Y, groundNormal(pos.x, pos.z, nrm)));
     up.set(0, 1, 0).applyQuaternion(q);
     const g = H(pos.x, pos.z);
@@ -160,9 +173,10 @@ export function buildCraters(scene, ground) {
     const age = Math.min(1, Math.max(0, opts.age || 0));
     rims.setMatrixAt(i, m.compose(p, q, s.set(r * sq, d * (1 - 0.6 * age), r)));
     spoil.setMatrixAt(i, m.compose(p.set(pos.x, g, pos.z).addScaledVector(up, 0.006), q, s.set(r * sq * (1 - 0.55 * age), 1, r * (1 - 0.55 * age))));
-    rims.setColorAt(i, tint.copy(WHITE).lerp(GROWN, age * 0.9));
-    spoil.setColorAt(i, tint.copy(WHITE).lerp(GROWN, age));
-    bowls.setColorAt(i, tint.copy(WHITE).lerp(GROWN, age * 0.75));
+    const G = opts.turf ? TURF : GROWN;
+    rims.setColorAt(i, tint.copy(WHITE).lerp(G, age * 0.9));
+    spoil.setColorAt(i, tint.copy(WHITE).lerp(G, age));
+    bowls.setColorAt(i, tint.copy(WHITE).lerp(G, age * (opts.turf ? 0.9 : 0.75)));
     // the pool: its surface level (not tilted with the slope), about half-way down; as wide as the bowl is there
     if (opts.water) pools.setMatrixAt(i, m.compose(p.set(pos.x, g - d * 0.55, pos.z), q.identity(), s.set(r * sq * 0.82, 1, r * 0.82)));
     else pools.setMatrixAt(i, m.makeScale(0, 0, 0));

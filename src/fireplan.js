@@ -15,11 +15,13 @@
 // as it can be loaded and laid, without waiting for the others. The intervals offered for each kind of
 // battery are choices for the demonstration, not figures from a source. Notes: docs/fire-plan.md.
 import { H } from './ground.js';
-import { zBritishReserve, commEndZ, GERMAN_MG, zGermanWire, zBritish, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, worksMask, ruinAt } from './front.js';
-import { VILLAGE, roadZ, trackX, FIELD } from './landscape.js';
-import { roadPlan } from './roadplan.js';
+import { zBritishReserve, GERMAN_MG, zGermanWire, zBritish, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, worksMask, ruinAt } from './front.js';
+import { VILLAGE, trackX, FIELD } from './landscape.js';
+import { roadPlan, HEAD, TRENCH_HEADS } from './roadplan.js';
 import { MAP } from './maps.js';
-import { OPS } from './ops.js';
+import { OPS, CABLE } from './ops.js';
+import { OLD_LINES, OLD_X0, OLD_X1 } from './oldline.js';
+import { MINES } from './mines.js';
 
 export const COLOURS = { A: '#c8861e', B: '#3f8f4f', C: '#7f5cc0', D: '#c45a2c', S: '#3f77a8', H: '#9a8420' };
 
@@ -186,7 +188,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     </div>
     <div class="fp-side">
       <div class="fp-plans"><div class="fp-label">Fire plans</div><div class="fp-plan-btns"></div><p class="fp-plan-note"></p></div>
-      <div class="fp-label">Batteries <span>choose one, then its target on the map</span></div>
+      <div class="fp-label">Batteries</div>
       <ul class="fp-list" role="listbox" aria-label="Batteries"></ul>
       <div class="fp-card"></div>
       <button class="fp-cease" title="Every battery stops firing (Z)">Stop: all cease firing <kbd>Z</kbd></button>
@@ -227,7 +229,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     const rates = RATES[u.kind].map(([k, label, order]) => `<button data-rate="${k}" class="${u.rate === k ? 'on' : ''}" title="${order}" ${bar ? 'disabled' : ''}>${label}</button>`).join('');
     const shells = u.natures.map(([k, label]) => `<button data-ammo="${k}" class="${u.ammo() === k ? 'on' : ''}" ${bar ? 'disabled' : ''}>${label}</button>`).join('');
     // (the target: click it on the map, or choose it here)
-    let opts = `<option value="" ${t ? '' : 'selected'} disabled>Click one on the map, or choose</option>`, grp = '';
+    let opts = `<option value="" ${t ? '' : 'selected'} disabled>None</option>`, grp = '';
     for (const q of targets) { if (q.group !== grp) { opts += `${grp ? '</optgroup>' : ''}<optgroup label="${q.group}">`; grp = q.group; } opts += `<option value="${q.id}" ${t === q ? 'selected' : ''}>${q.name}</option>`; }
     const tgt = bar ? '<b>The creeping barrage</b> <small>its lanes and lifts by the timetable</small>'
       : `<select data-target aria-label="${u.name}: target">${opts}</optgroup></select>${t ? `<small>${fmt(u.yds())} yds${u.inRange() ? '' : ` · <em>out of range: it reaches ${fmt(u.reachYds())}</em>`}</small>` : ''}`;
@@ -260,8 +262,9 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       if (it.s.textContent !== sh) { it.s.textContent = sh; it.s.className = 's ' + cls; }
     }
     card();
-    const pn = planNote ? planNote.note : 'A ready-made set of orders for every battery. Or give each its own, below.';
-    if ($planNote.textContent !== pn) $planNote.textContent = pn;
+    // the plan's own note once one is chosen (each button's title says what it does)
+    const pn = planNote ? planNote.note : '';
+    if ($planNote.textContent !== pn) { $planNote.textContent = pn; $planNote.hidden = !pn; }
     el.querySelectorAll('.fp-plan-btns button').forEach((b, i) => b.classList.toggle('on', planNote === PLANS[i]));
     const u = U[selected];
     const how = `<span>${u.barrage() ? `${u.name} is on the barrage` : `Click a target on the map to give it to <b style="color:${u.colour}">${u.name}</b>`}</span>`;
@@ -374,7 +377,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     path(); ctx.strokeStyle = '#f3e4bf'; ctx.lineWidth = w - 1.8; ctx.stroke();
   };
   const sample = (fn, a, b, step, alongX = true) => { const out = []; for (let v = a; v <= b; v += step) out.push(alongX ? [v, fn(v)] : [fn(v), v]); return out; };
-  const serif = (size, italic = false) => `${italic ? 'italic ' : ''}${size}px "IM Fell English", Georgia, serif`;
+  const serif = (size, italic = false) => `${italic ? 'italic ' : ''}${size}px "Old Standard TT", Georgia, serif`;
   // names on the map, kept from overlapping
   let taken = [];
   const free = (x, y, w, h) => { if (taken.some((r) => x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1])) return false; taken.push([x, y, w, h]); return true; };
@@ -421,12 +424,12 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
         }
       }
     }
-    // roads, the track to the village and the village street; behind our lines the light railway, our roads and tracks
-    road(sample(roadZ, B0.x0, B0.x1, 40));
-    road(sample(trackX, B0.z0, B0.z1, 40, false));
+    // the old road to the village from our road-head, and the village street; behind our lines the light
+    // railway (where there is one), our roads and tracks
+    road(sample(trackX, B0.z0, Math.min(B0.z1, HEAD.z), 40, false));
     road([[VILLAGE.x - 260, VILLAGE.y], [VILLAGE.x + 260, VILLAGE.y]]);
     if (MAP.rear) {
-      const pts = MAP.rear.light;
+      const pts = MAP.rear.light || [];
       ctx.strokeStyle = '#2b2118'; ctx.lineWidth = 1.6; ctx.beginPath(); pts.forEach(([x, z], i) => (i ? ctx.lineTo(sx(x), sz(z)) : ctx.moveTo(sx(x), sz(z)))); ctx.stroke();
       ctx.lineWidth = 1;
       for (let k = 1; k < pts.length; k++) {
@@ -434,9 +437,9 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
         for (let d = 0; d < L; d += Math.max(30, 6 / view.s)) { const x = ax + (bx - ax) * d / L, z = az + (bz - az) * d / L; ctx.beginPath(); ctx.moveTo(sx(x) - nx * 3.5, sz(z) - nz * 3.5); ctx.lineTo(sx(x) + nx * 3.5, sz(z) + nz * 3.5); ctx.stroke(); }
       }
       // our roads (src/roadplan.js): the main road, the lanes and the made roads as roads; the tracks dashed
-      for (const r of roadPlan()) if (['main', 'lane', 'made'].includes(r.kind)) road(r.pts);
+      for (const r of roadPlan()) if (['main', 'lane', 'made', 'sunken'].includes(r.kind)) road(r.pts);
       ctx.setLineDash([5, 4]); ctx.strokeStyle = '#6b5236'; ctx.lineWidth = 1.4;
-      for (const r of roadPlan()) if (r.kind === 'track') { ctx.beginPath(); r.pts.forEach(([x, z], i) => (i ? ctx.lineTo(sx(x), sz(z)) : ctx.moveTo(sx(x), sz(z)))); ctx.stroke(); }
+      for (const r of roadPlan()) if (r.kind === 'track' || r.kind === 'path') { ctx.beginPath(); r.pts.forEach(([x, z], i) => (i ? ctx.lineTo(sx(x), sz(z)) : ctx.moveTo(sx(x), sz(z)))); ctx.stroke(); }
       ctx.setLineDash([]);
     }
     // the trenches: theirs red, ours blue; the communication trenches; the wire
@@ -444,9 +447,24 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     trench(zGerman, FRONT_X0, FRONT_X1, -1, RED); trench(zSupport, FRONT_X0, FRONT_X1, -1, RED); trench(zSecond, SECOND_X0, SECOND_X1, -1, RED);
     trench(zBritish, FRONT_X0, FRONT_X1, 1, BLUE); trench((x) => zBritish(x) + 160, FRONT_X0, FRONT_X1, 1, BLUE);
     if (!MAP.open) trench(zBritishReserve, FRONT_X0, FRONT_X1, 1, BLUE);   // (the reserve line)
+    // the old lines behind the guns, disused, in grey (src/oldline.js)
+    for (const l of OLD_LINES) { trench(l.z, OLD_X0, OLD_X1, -l.s, '#8a8174'); if (view.s > 0.05) placeName(l.name, sx(OLD_X0 + 450), sz(l.z(OLD_X0 + 450)) + 15 * -l.s, { size: 11, colour: '#5d554a' }); }
+    // the mine craters, outlined as the trench maps drew them (src/mines.js)
+    if (MINES.length && view.s > 0.08) {
+      ctx.strokeStyle = '#7a6a55'; ctx.lineWidth = 1.2;
+      for (const m of MINES) { ctx.beginPath(); ctx.arc(sx(m.x), sz(m.z), Math.max(2, m.r * view.s), 0, Math.PI * 2); ctx.stroke(); }
+      if (view.s > 0.12 && MINES.field) placeName('Craters', sx(MINES.field.x), sz(MINES.field.z) + (MINES.field.label || 34), { size: 10, colour: '#5d554a' });
+    }
+    // the buried cable (the downs), as the maps of 1917 showed it: a line of dashes and dots, the test points marked
+    if (CABLE.route.length > 1) {
+      ctx.strokeStyle = BLUE; ctx.lineWidth = 1.3; ctx.setLineDash([7, 3, 1.5, 3]);
+      ctx.beginPath(); CABLE.route.forEach(([x, z], i) => (i ? ctx.lineTo(sx(x), sz(z)) : ctx.moveTo(sx(x), sz(z)))); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = BLUE; for (const [x, z] of CABLE.tps) ctx.fillRect(sx(x) - 2, sz(z) - 2, 4, 4);
+      if (view.s > 0.1) { const [x, z] = CABLE.route[1]; placeName('Buried cable', sx(x) - 10, sz(z) + 14, { size: 10, colour: BLUE }); }
+    }
     if (view.s > 0.06) {
       for (const x of MAP.commTrenchesG || []) zig(x, zGerman(x) - 3, x + 40, zSupport(x + 40) + 3, RED);
-      for (const x of MAP.commTrenchesB || []) zig(x, zBritish(x) + 3, x - 30, commEndZ(x - 30), BLUE);
+      if (!MAP.open) (MAP.commTrenchesB || []).forEach((x, i) => { const h = TRENCH_HEADS[i]; if (h) zig(x, zBritish(x) + 3, h.x, h.z, BLUE); });
       for (const x of [-1300, -500, 300, 1100]) zig(x, zSecond(x) - 3, x - 20, zSecond(x - 20) - 140, RED);
     }
     // (their two belts in a saw-tooth, with the lanes opposite the machine guns: src/front.js)
@@ -514,7 +532,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       if (sel || hot) { ctx.strokeStyle = u.colour; ctx.lineWidth = 2; ctx.globalAlpha = 0.5 + 0.3 * Math.sin(anim * 4); ctx.beginPath(); ctx.arc(X, Z, 17, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
       ctx.fillStyle = u.colour; ctx.strokeStyle = sel ? '#1b160a' : 'rgba(255,255,255,0.95)'; ctx.lineWidth = sel ? 2 : 1.5;
       ctx.beginPath(); ctx.roundRect(X - 11, Z - 10, 22, 20, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = '700 12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(u.id, X, Z + 4.5); ctx.textAlign = 'left';
+      ctx.fillStyle = '#fff'; ctx.font = '700 12px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(u.id, X, Z + 4.5); ctx.textAlign = 'left';
       if (u.running) { ctx.fillStyle = '#ffcf33'; ctx.strokeStyle = '#1b160a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X + 11, Z - 10, 3.5 + Math.sin(anim * 8), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       taken.push([X - 13, Z - 12, 26, 24]);
     }
@@ -548,7 +566,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     // places behind our lines
     if (MAP.rear && view.s > 0.05) {
       const Q = MAP.rear;
-      for (const [k, name] of [['dump', 'Ammunition dump'], ['wagons', 'Wagon lines'], ['camp', 'Reserve camp'], ['railhead', 'Light railway yard'], ['ads', 'Dressing station']]) if (Q[k]) placeName(name, sx(Q[k].x), sz(Q[k].z), { size: 11 });
+      for (const [k, name] of [['dump', 'Ammunition dump'], ['wagons', 'Wagon lines'], ['camp', 'Reserve camp'], ['railhead', 'Light railway yard'], ['ads', 'Dressing station'], ['camels', 'Camel lines'], ['water', 'Water point']]) if (Q[k]) placeName(name, sx(Q[k].x), sz(Q[k].z), { size: 11 });
     }
     // the scale, and which way the enemy is
     const len = 1000 * YD * view.s, yb = Ht - 14;

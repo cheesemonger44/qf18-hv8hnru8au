@@ -63,6 +63,11 @@ Built strand by strand on its pickets, no longer a texture.
 
 ### The lateral road and its telegraph line (src/roads.js, src/landscape.js)
 
+(Superseded on 7 Dec 2026: there is no longer a road close behind the front line. Each map has its own roads,
+the communication trenches begin at trench heads a road or track reaches, and the civil telegraph line runs
+along the main road, wrecked only in its forward stretch: docs/roads-and-supply-notes.md,
+docs/battlefield-notes.md. Kept for the record.)
+
 - **Shell holes through the road itself**, about one every 15 m on the lateral road (ASSUMED: a road the enemy
   knew and could see), fewer on the main road forward of the lane and on the old road: the road cut through
   to the crater beneath, spoil heaped round the lip, mud and earth spread over the surface in patches.
@@ -76,15 +81,18 @@ Built strand by strand on its pickets, no longer a texture.
 ### The trenches and what is behind them (src/targets.js, src/front.js, src/forward.js)
 
 - **Communication trenches run back to the lateral road** (NIOTW p. 21); before, they stopped 280 yds
-  behind the front line, in the open.
+  behind the front line, in the open. (Since 7 Dec 2026, to trench heads set for each map, by a road or at
+  the end of a track: docs/battlefield-notes.md.)
 - **A reserve line**, 500 yds behind the front line on the farmland (NIOTW p. 20: 400–600 yds); on the downs,
-  where the lateral road is only 330 yds back, 270 yds (ASSUMED), short of the road.
+  where the lateral road is only 330 yds back, 270 yds (ASSUMED), short of the road. (Since 7 Dec 2026, with
+  the lateral road gone, 460 yds on the downs, on the valley's far slope.)
 - **A signboard at each communication trench's entrance** (NIOTW p. 31), named for a London street (ASSUMED).
 - **A battalion headquarters**: dug-outs in a bank by the entrance nearest the main road (ASSUMED place).
 - **A forward dump** by another entrance: coils of wire, bundles of screw pickets, knife-rests, boxes of
   small-arms ammunition, sandbags, duckboards, water tins (ASSUMED place and quantities).
-- **Old trenches** of the earlier fighting between the support and reserve lines, filled in and grown over
-  (ASSUMED).
+- **Old trenches** of the earlier fighting between the support and reserve lines, given up when the line was
+  straightened or dug forward: since 7 Dec 2026 built as real, grassed-over trenches (the first trenches of
+  1914 on the farmland, French trenches of 1915 on the downs; docs/battlefield-notes.md) (ASSUMED).
 - **A plough and a harrow** left in the fields (ASSUMED).
 - **The downs' duckboard tracks are gone**: the communication trenches now reach the road themselves.
 
