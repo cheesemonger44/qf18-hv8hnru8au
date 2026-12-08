@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { H } from './ground.js';
 import { strip, wireTexture } from './trenches.js';
+import { dimmed } from './sky.js';
 
 const IN = 0.0254, FT = 0.3048;
 const TILE = 30, NEAR = 50, MID = 800, DROP = 900;
@@ -40,7 +41,7 @@ export function buildWire(scene, specs) {
   };
   const strandCol = (B, s) => { const f = FINISH[B.style] || FINISH.british, c = (s.fresh ? f.fresh : f.old).clone(), k = 0.8 + 0.4 * ((s.pts.length * 7 + Math.floor(s.pts[0].x * 13)) % 10) / 10; return c.multiplyScalar(k); };
   const WOOD = new THREE.Color(0.04, 0.03, 0.02), IRON = new THREE.Color(0.016, 0.011, 0.008);   // (dark: the sky lights their sides strongly)
-  const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8 });
+  const lineMat = dimmed(new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8 }));   // (lit as the ground is: src/sky.js)
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
   const wireMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.5 });
   // the haze, for far off

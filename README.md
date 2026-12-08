@@ -405,11 +405,13 @@ Past the landscape modelled field by field, from about 2½ to 8 miles off, there
 - **The machine-gun post** is a concrete emplacement built into the German parapet. It has board-marked, stained and chipped concrete, a wide splayed loophole, sandbags round the front, earth heaped over the roof and sides, and a way in from the trench behind.
 - **Sandbag walls.** The O.P.s, command posts and brigade H.Q. have textured sandbag walls, mounded earth roofs and timbered doorways.
 - **The village** is a street village of the chalk country.
-  - Houses stand close along the street, brick or whitewashed plaster, under red pantiles or slate, with shuttered windows.
-  - Garden walls with gateways run between the houses. Barns stand on a back lane, and orchards behind.
-  - The church is on a small square where the track comes in.
-  - About a mile behind the German front, it has been shelled. About a third of the houses are whole and a third have their roofs holed to the rafters. The rest are broken down to ragged walls over rubble, or to heaps of it. The church's nave roof is holed, and its tower has lost its spire and stands broken off.
-  - The damage is fixed. The craters of your own rounds are added as they fall.
+  - Houses stand close along the street, brick or limewashed plaster over timber and clay, their feet tarred black, under red pantiles or slate, with shuttered windows. Some barns on the back lane are still thatched.
+  - Garden walls with gateways run between the houses. Behind them are closes run to rank grass and nettles, and orchards. Tall elms stand round the village, so from far off it is a dark clump of trees with its church tower among them.
+  - The church is on a small square where the track comes in, with a well on the square. There is a pond at one end of the street and a calvary at the other.
+  - About a mile behind the German front, it has been shelled for two years. Few houses are whole. Many have their roofs holed to the rafters or their tiles shaken off in patches. The rest are broken down to ragged walls over rubble that spills into the street, or to heaps of it. Timber-framed houses have had the clay knocked out of their frames, and some ruins have burnt. The church's nave roof is holed, and its tower has lost its spire and stands broken off. Old shell holes lie in the closes round about.
+  - **It is lived in.** The enemy's troops are billeted there. No one is shown, only what they have left behind. Windows are boarded up or hung with sacking. Cellars are sandbagged as shelters, with steps down to them. Holes in roofs are patched with tarpaulins, and firewood is stacked by the doors. Stovepipes come out of walls and windows, and smoke at dawn and dusk. A board over one door reads *Ortskommandantur*.
+  - The street is rutted and muddy, with wagons and farm carts in it and in the yards. Screens of slashed hessian are hung across the track where it runs towards the front, in our observers' view. Beyond the last houses are an engineers' park of timber and wire, and a cemetery of wooden crosses.
+  - The damage is fixed at the start. Houses are knocked down a stage at a time as heavy shell falls among them, and the craters of your own rounds are added as they fall. Sources and assumptions: [docs/village-notes.md](docs/village-notes.md).
 
 ### Open farmland, summer
 
@@ -430,7 +432,7 @@ Dry, stony hill country in southern Palestine in late October 1917, at the time 
 - **The heat haze** (below).
 - **The guns** stand on the brow of a ridge, the ground falling away in front of them. Firing down at targets this far below, the barrel is laid near the horizontal, or below it for the nearer targets, so a crest in front of the guns would stop the shells: guns that had to fire down onto low ground were sited forward like this.
 - **The observation post** is not on the brow itself but some 300 yds forward and below it, on what gunners called the *military crest*. The slope below the brow bulges, and from the top it hides the foot of the ridge and the near edge of the plain; from the forward slope the whole fall of the ground to the plain can be seen.
-- **The ground falls** about 500 ft from the ridge, cut by dry gullies, to a plain where the front lines run. Out on the plain: the village (flat-roofed, limewashed houses round a mosque with its minaret, shelled like the rest), an old mound (a tell), and hills far beyond.
+- **The ground falls** about 500 ft from the ridge, cut by dry gullies, to a plain where the front lines run. Out on the plain: the village (flat-roofed, limewashed houses round a mosque with its minaret, shelled and billeted in like the rest), an old mound (a tell), and hills far beyond.
 - **The lesson of this ground is the angle of sight.** Every target is well below the guns: about −5° for the front lines and the machine-gun post, −3½° for the village, −2° for the hostile battery.
 - **The heat.** The air is thin and the charges warm, about 75°F through the day and over 80°F at its warmest, so the guns would shoot long uncorrected.
 - **The country.** No fields and no hedges outside the village: bare ground, sand and dust in broad sweeps, patches of grey-olive scrub, stone showing through, bare rock on the steeper slopes and boulders scattered over them; olive groves; date palms round the village and in clumps out on the plain; dark cypresses round the mosque. The houses are mud-plastered or limewashed, flat-roofed, some under a low dome. Far off, more villages with their minarets.
@@ -658,7 +660,7 @@ The renderer still steps its resolution down if frames become slow, but never be
 - `src/infantry.js` — the company in the open: the figures, who each ball strikes, and H.E. blast
 - `src/craters.js` — shell craters: a hole cut in the ground with the stencil buffer, a bowl beneath, a lip and spoil, all instanced; a second set in chalk for the mine craters
 - `src/trenches.js` — the trenches dug into the ground (and the stencil holes they share with the craters), the wire's tangle, the concrete machine-gun post, and the sandbag and spoil textures
-- `src/village.js` — the village: houses, barns, garden walls and church, and the shell damage; the farm behind our line
+- `src/village.js` — the village: houses, barns, garden walls and church, and the shell damage; what the troops billeted in it have left (stovepipes, sandbagged cellars, tarpaulins, wagons, road screens, the engineers' park, the cemetery); its street, pond, well and calvary; the farm behind our line
 - `src/corn.js` — the standing corn near the camera on the summer map: wheat, barley and oats with poppies and cornflowers among them, built in cells as the camera comes near
 - `src/tutorial.js` — the tutorial steps both guns share (the detachment, the aiming posts); each step's script uses the helpers in `director()` in `main.js`
 - `src/air.js` — the air the shells fly through: density and the charges' temperature against the standard day; the weather's air for a season and time of day

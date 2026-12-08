@@ -263,10 +263,12 @@ async function main() {
   const roads = buildRoads(scene, { groundMat: env.ground.material });   // the roads behind the line, and the old one across it (src/roads.js)
   buildOldLine(scene, { groundMat: env.ground.material });   // old lines of trenches far behind the guns (src/oldline.js)
   const forward = buildForward(scene, { groundMat: env.ground.material });   // between the guns and the front line: trench boards, headquarters, dumps, old trenches (src/forward.js)
-  // smoke from the dug-outs' stoves and the trenches' braziers at dawn and dusk, and from the cookhouses
-  // in the camps behind (src/stoves.js; the cookhouses' places ASSUMED)
+  const village = buildVillage(scene);   // the village behind the enemy's line, shelled and billeted (src/village.js)
+  // smoke from the dug-outs' stoves and the trenches' braziers at dawn and dusk, from the cookhouses in the
+  // camps behind, and from the stovepipes of the enemy's billets in the village (src/stoves.js; the
+  // cookhouses' places ASSUMED)
   const stoves = buildStoves(scene, [
-    ...roads.stoves, ...(forward.userData.stoves || []),
+    ...roads.stoves, ...(forward.userData.stoves || []), ...village.stoves,
     ...['camp', 'wagons', 'camels'].filter((k) => MAP.rear && MAP.rear[k]).flatMap((k, i) => [0, 1].map((n) => {
       const s = MAP.rear[k], x = s.x + (n ? 40 : -30) + i * 7, z = s.z + (n ? 25 : -20);
       return { x, y: H(x, z) + 3, z, k: 1 };
@@ -275,12 +277,12 @@ async function main() {
   const supplyRoute = buildSupplyRoute(scene);   // the way a shell comes up to the guns, for the supply tour (src/supply.js)
   const heavies = buildHeavies(scene, m, TARGETS);   // the corps heavy artillery behind the brigade (src/heavies.js)
   buildHeavyStores(scene, heavies, m);   // and their ammunition, by their wagons' tracks (src/batterystore.js)
-  const village = buildVillage(scene);
   const emp = buildEmplacements(scene);
   buildBatteryStores(scene, layout);   // each battery's ammunition, by the wagons' track (src/batterystore.js)
   buildOPs(scene);
   const craters = buildCraters(scene, env.ground);
   emp.seedCraters(craters);   // the enemy's counter-battery fire, from before you arrived
+  for (const c of village.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (the village's gardens and yards)
   for (const c of roads.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (round the shelled crossroads)
   // The old craters of the shelled ground, months of it: thickest in no man's land, many over both
   // sides' trench lines, of every size from the field guns' to the heavies' (with water standing in

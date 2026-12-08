@@ -9,7 +9,7 @@ import { onEmplacement, wornAt } from './emplacements.js';
 import { wearAt } from './wear.js';
 import { nearRoad } from './roadplan.js';
 import { nearFootpath } from './footpaths.js';
-import { WEATHER, lightFor, dirFrom, buildNight, buildPrecip, FX, FX_UNIFORMS, FX_NOISE_GLSL, FX_MIST_GLSL, fxPatch, fxMistTau } from './sky.js';
+import { WEATHER, lightFor, dirFrom, buildNight, buildPrecip, FX, FX_UNIFORMS, FX_NOISE_GLSL, FX_MIST_GLSL, fxPatch, fxMistTau, setUnlitLight } from './sky.js';
 
 // where the sun starts (degrees; azimuth from north, clockwise), until env.setSky places it for the time of day
 export const SUN_ELEVATION = 19;
@@ -421,6 +421,9 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     hemi.intensity = L.hemiI;
     hemi.color.setRGB(0.74, 0.82, 0.93).lerp(new THREE.Color(0.8, 0.82, 0.84), W.cover).lerp(new THREE.Color(0.25, 0.32, 0.5), 1 - L.day);
     hemi.groundColor.setRGB(...(MAP.dry ? [0.42, 0.36, 0.25] : [0.31, 0.35, 0.2])).multiplyScalar(0.3 + 0.7 * L.day);
+    // the scenery's unlit lines (src/sky.js, dimmed): their daylight colours, in proportion to the light on the
+    // ground now against a fair day's (sun 4.33, sky 0.5)
+    setUnlitLight(THREE.MathUtils.clamp((sun.intensity + 2.5 * hemi.intensity) / 5.6, 0, 1.2));
     fogColor.copy(L.fogCol);
     // dry country by day: the haze is dust, warm and pale, not the blue-grey of wet air
     if (MAP.dry) fogColor.lerp(new THREE.Color(0.8, 0.66, 0.48).multiplyScalar(Math.max(0.15, L.day)), 0.4 * L.day);

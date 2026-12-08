@@ -62,6 +62,24 @@ export const WEATHER = {
 };
 export const WEATHER_IDS = Object.keys(WEATHER);
 
+// ---------------- lines in the scenery ----------------
+// three.js draws lines (LineBasicMaterial) unlit: a line shows its own colour whatever light falls on it.
+// The scenery's lines (the strands of wire in the middle distance, telegraph and telephone wires, balloon
+// cables) have colours chosen for daylight; dimmed() hands one to env.setSky, which scales it with the light
+// on the ground, so at night it is as dark as the things round it instead of glowing.
+const UNLIT = new Set();
+let unlitK = 1;
+export function dimmed(m) {
+  m.userData.dayColor = m.color.clone();
+  m.color.copy(m.userData.dayColor).multiplyScalar(unlitK);
+  UNLIT.add(m);
+  return m;
+}
+export function setUnlitLight(k) {
+  unlitK = k;
+  for (const m of UNLIT) m.color.copy(m.userData.dayColor).multiplyScalar(k);
+}
+
 // ---------------- the mist, and the weather on everything ----------------
 // Shader uniforms shared by every material (environment.js puts them in three's own uniforms, so each
 // material made from them holds these same arrays, and setting them here sets them everywhere):

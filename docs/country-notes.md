@@ -39,6 +39,11 @@ blackish brown, which at any distance reads as black). Before, every belt was dr
   ASSUMED); ours every 5 in. (ASSUMED).
 - The wire target's note in the Target box now says why it shows up so dark.
 - (Fixed in passing: one thin belt in Palestine had no height, which made the haze's geometry NaN.)
+- (Fixed 7 Dec 2026: at night our wire gleamed pale grey across the dark ground. Between about 50 and 800 m
+  the strands are drawn as lines, which three.js draws unlit, in their daylight colour whatever the light.
+  Those lines, and the scenery's other lines (telegraph and telephone wires, balloon cables), are now scaled
+  with the light on the ground: unchanged on a fair day, about half under overcast, a tenth by moonlight.
+  src/sky.js, dimmed.)
 
 ## Where the demonstration looked best, and making the rest like it
 

@@ -6,9 +6,11 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { mulberry } from './environment.js';
 import { inWorks, SHELLED_GLSL, HOSTILE, CAMP, RAILHEAD, ruinAt, nearTrench, zBritish, zGerman, shelledBehind } from './front.js';
 import { MAP } from './maps.js';
+import { dimmed } from './sky.js';
 import { nearRoad, roadPlan, HEAD, laneZ } from './roadplan.js';
 import { H as GH, groundNormal } from './ground.js';
 import { swayInWind } from './wind.js';
+import { nearVillageSpot, VILLAGE_SPOTS } from './village.js';
 
 // The fields. Northern France, Picardy and Artois, where both the Western Front maps lie, was open-field
 // country: no hedges between the fields, which were long narrow strips, a few tens of yards wide and
@@ -231,6 +233,39 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
   float trackX(float z) { return ${trackX.glsl('z')}; }
   float vnoiseG(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y); }
+  // The village's own ground (src/village.js builds its houses and street): the gardens and closes behind the
+  // houses left to rank grass, docks and nettles since the people went; the yards and the ground along the
+  // house fronts trodden to bare earth by men, horses and wagons (chalky on the downs, dust in dry country),
+  // paths worn between them; brick dust and broken tile thrown out over the ground near the street.
+  vec3 villageGround(vec2 p, vec3 col) {
+    vec2 q = p - vec2(${VILLAGE.x.toFixed(1)}, ${VILLAGE.y.toFixed(1)});
+    float inV = (1.0 - smoothstep(250.0, 290.0, abs(q.x))) * (1.0 - smoothstep(62.0, 80.0, abs(q.y)));
+    // the engineers' park beyond the last houses, trodden to mud round its stacks, a track worn to it from the
+    // street
+    vec2 pq = q - vec2(${(VILLAGE_SPOTS.park.x - VILLAGE.x).toFixed(1)}, ${(VILLAGE_SPOTS.park.z - VILLAGE.y).toFixed(1)});
+    vec2 pk = abs(pq) - vec2(${(VILLAGE_SPOTS.park.hx + 3).toFixed(1)}, ${(VILLAGE_SPOTS.park.hz + 3).toFixed(1)});
+    float park = 1.0 - smoothstep(-2.0, 5.0, length(max(pk, 0.0)) + min(max(pk.x, pk.y), 0.0) + (vnoiseG(p / 4.0 + 3.3) - 0.5) * 6.0);
+    park = max(park, (1.0 - smoothstep(1.4, 2.6, abs(pq.x + 4.0 + 2.0 * sin(pq.y * 0.12)))) * step(pq.y, 0.0) * step(-pq.y, ${(VILLAGE_SPOTS.park.z - VILLAGE.y).toFixed(1)}));
+    if (inV <= 0.0 && park <= 0.0) return col;
+    float cd = distance(cameraPosition.xz, p), nearK = 1.0 - smoothstep(25.0, 160.0, cd);
+    float n1 = vnoiseG(p / 9.0 + 2.3), n2 = vnoiseG(p / 3.1 + 7.7), n3 = vnoiseG(p / 0.7 + 1.1), n4 = vnoiseG(p / 40.0 + 5.5);
+    vec3 rank = ${MAP.dry ? 'mix(vec3(0.13, 0.11, 0.06), vec3(0.09, 0.085, 0.045), n2)' : 'mix(vec3(0.05, 0.064, 0.022), vec3(0.088, 0.082, 0.04), n2)'};
+    ${MAP.dry ? '' : 'rank = mix(rank, vec3(0.026, 0.042, 0.013), smoothstep(0.56, 0.74, n1) * 0.85);   // (nettle beds, dark)'}
+    col = mix(col, rank, inV * 0.85);
+    float front = 1.0 - smoothstep(12.0, 30.0, abs(q.y));
+    float yard = clamp(front * smoothstep(0.25, 0.6, n1 * 0.7 + n2 * 0.3) + smoothstep(0.55, 0.75, n4) * 0.8, 0.0, 1.0);
+    float path = (1.0 - smoothstep(0.018, 0.045, abs(vnoiseG(p / 22.0 + 3.0) - 0.5))) * smoothstep(0.35, 0.6, vnoiseG(p / 50.0 + 9.0));
+    float trod = max(clamp(max(yard, path), 0.0, 1.0) * inV, park);
+    vec3 earth = ${MAP.dry ? 'vec3(0.21, 0.17, 0.115)' : CHALK ? 'vec3(0.16, 0.148, 0.125)' : 'vec3(0.085, 0.066, 0.046)'} * (0.75 + 0.5 * n3);
+    col = mix(col, earth, max(trod * 0.92, park));
+    gBump *= 1.0 - 0.8 * park;   // (the field's furrows trodden out)
+    float dust = smoothstep(0.58, 0.85, vnoiseG(p / 5.0 + 1.7)) * front * inV;
+    col = mix(col, vec3(0.17, 0.085, 0.055) * (0.8 + 0.4 * n3), dust * 0.55);
+    gBump += (n3 * 0.05 * trod + n2 * 0.07 * (1.0 - trod) * inV) * nearK;
+    gChurn = max(gChurn, max(trod * 0.55, park * (0.5 + 0.3 * smoothstep(0.35, 0.7, n2))));   // (broken and wheel-cut: no sheen)
+    gTrod = max(gTrod, trod * 0.85);
+    return col;
+  }
   // dry country (the dry hills map): no fields at all. Bare ground, sand and dust in broad sweeps, scrub in
   // patches, stone showing through; and round the village its gardens, small irrigated plots, green.
   vec3 dryColour(vec2 p, vec3 detail) {
@@ -276,6 +311,7 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
       c = mix(c, gc, garden * 0.92);
       gBump += garden * beds * 0.05;
     }
+    c = villageGround(p, c);
     // the old track to the village, forward of the road-head (the roads behind are built: src/roads.js)
     float dt = abs(p.x - trackX(p.y));
     float road = (1.0 - smoothstep(1.6, 2.4, dt)) * step(p.y, ${HEAD.z.toFixed(1)}) * step(${VILLAGE.y.toFixed(1)}, p.y);
@@ -477,6 +513,7 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
       col = mix(col, grass, hd * 0.85);
       col = mix(col, vec3(0.028, 0.040, 0.012), (1.0 - smoothstep(2.0, 7.0, F.head)) * 0.85 * F.close);
     }
+    col = villageGround(p, col);
     // the old track to the village, forward of the road-head, and the village street (the roads behind are built: src/roads.js)
     float dt = abs(p.x - trackX(p.y));
     float road = (1.0 - smoothstep(1.6, 2.4, dt)) * step(p.y, ${HEAD.z.toFixed(1)}) * step(${VILLAGE.y.toFixed(1)}, p.y);
@@ -674,7 +711,25 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     if (side > 0 && Math.abs(tx - VILLAGE.x) < 40) continue;   // (the churchyard)
     // (on the near side, not in the way of the observers' view of the village)
     if (Math.abs(tx - trackX(VILLAGE.y)) < 10 || (side > 0 && inVillageSight(tx, z)) || rand() < 0.25) continue;
-    trees.push({ x: tx, z, s: 0.5 + rand() * 0.25, kind: 0 });
+    // (a fifth of them broken by the shells that fell in the gardens: ASSUMED)
+    if (rand() < 0.2) snags.push({ x: tx, z, s: 0.45 + rand() * 0.2, stump: rand() < 0.4 });
+    else trees.push({ x: tx, z, s: 0.5 + rand() * 0.25, kind: 0 });
+  }
+  // Elms along the street where it runs out of the village into the fields ("wide, straight roads bordered
+  // with fine elms": MICHELIN), and tall trees standing over the closes behind the houses, so that the village
+  // shows from afar as a clump of trees round its church, as the villages of the plateau do (DREAL-COURTILS);
+  // a third of them stripped or broken by the shelling (ASSUMED)
+  if (!MAP.dry) {
+    const tall = (x, z, s) => {
+      if (nearVillageSpot(x, z, 5) || Math.abs(x - trackX(z)) < 9 || inVillageSight(x, z) || nearRoad(x, z) < 2) return;
+      if (rand() < 0.33) snags.push({ x, z, s, stump: rand() < 0.25 }); else trees.push({ x, z, s, kind: 0 });
+    };
+    for (const end of [-1, 1]) for (const side of [-1, 1]) for (let k = 0; k < 9; k++) if (rand() > 0.15) tall(VILLAGE.x + end * (268 + k * 13 + rand() * 4), VILLAGE.y + side * (5.8 + rand() * 0.8), 1.15 + rand() * 0.45);
+    for (let i = 0; i < 72; i++) {
+      const side = rand() < 0.5 ? 1 : -1, x = VILLAGE.x - 330 + rand() * 660, z = VILLAGE.y + side * (side < 0 ? 70 + rand() * 30 : 46 + rand() * 50);
+      if (side > 0 && Math.abs(x - VILLAGE.x) < 30) continue;
+      tall(x, z, 1.05 + rand() * 0.5);
+    }
   }
   // a line of poplars along the lane behind the battery positions, 8 m in front of it (not in dry country;
   // none where a track or road crosses it)
@@ -1120,7 +1175,7 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   scene.add(buildings);
   const wireGeo = new THREE.BufferGeometry();
   wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
-  scene.add(new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0x2a2a2a, transparent: true, opacity: 0.55 })));
+  scene.add(new THREE.LineSegments(wireGeo, dimmed(new THREE.LineBasicMaterial({ color: 0x2a2a2a, transparent: true, opacity: 0.55 }))));
 
   return {
     counts: { bushes: bushes.length, trees: trees.length, stacks: stacks.length },

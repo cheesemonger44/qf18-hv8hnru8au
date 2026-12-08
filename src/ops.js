@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './maps.js';
+import { dimmed } from './sky.js';
 import { H } from './ground.js';
 import { sandbagTexture, spoilTexture } from './trenches.js';
 import { nearRoad, sunkenAt, COUNTRY } from './roadplan.js';
@@ -420,13 +421,13 @@ export function buildOPs(scene) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     // (a cable is a few millimetres thick: drawn a pixel wide it would show as a black line kilometres off,
     // so it fades out from about 40 m, as the real thing is lost against the grass)
-    group.add(new THREE.LineSegments(g, fade(new THREE.LineBasicMaterial({ color: 0x1e1b15, transparent: true, depthWrite: false }), 35, 110)));
+    group.add(new THREE.LineSegments(g, fade(dimmed(new THREE.LineBasicMaterial({ color: 0x1e1b15, transparent: true, depthWrite: false })), 35, 110)));
   }
   if (wires.length) {
     // (the air line's wires against the sky: lost from a hundred yards or so)
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
-    group.add(new THREE.LineSegments(g, fade(new THREE.LineBasicMaterial({ color: 0x24221e, transparent: true, depthWrite: false }), 50, 170)));
+    group.add(new THREE.LineSegments(g, fade(dimmed(new THREE.LineBasicMaterial({ color: 0x24221e, transparent: true, depthWrite: false })), 50, 170)));
   }
   group.traverse((c) => { c.matrixAutoUpdate = false; c.updateMatrix(); });
   scene.add(group);

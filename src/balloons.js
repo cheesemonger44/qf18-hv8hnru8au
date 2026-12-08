@@ -32,6 +32,7 @@
 import * as THREE from 'three';
 import { H } from './ground.js';
 import { MAP } from './maps.js';
+import { dimmed } from './sky.js';
 import { zBritish, zGerman } from './front.js';
 import { WIND } from './environment.js';
 import { Man, KINDS, fieldGlasses } from './crew.js';
@@ -259,7 +260,7 @@ function lorry() {
 // a thin line that fades out a little way off (a cable or a rope is lost against the sky well before a
 // pixel-wide line would be)
 function fadingLine(color, near, far) {
-  const m = new THREE.LineBasicMaterial({ color, transparent: true, depthWrite: false });
+  const m = dimmed(new THREE.LineBasicMaterial({ color, transparent: true, depthWrite: false }));
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCamD;').replace('#include <project_vertex>', '#include <project_vertex>\nvCamD = -mvPosition.z;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCamD;').replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a *= 1.0 - smoothstep(${near.toFixed(1)}, ${far.toFixed(1)}, vCamD);`);
