@@ -562,7 +562,7 @@ class Detachment {
       m.hand.R.on = true; m.hand.R.grip = 0.8;
       (fire ? this.fireKnob : this.layHand === 'trav' ? g.anchors.travWheel : g.anchors.elevWheel).getWorldPosition(m.hand.R.t);
       m.noTwist = true;
-      m.task = fire ? 'pulls the firing lever' : p.laying ? (how ? 'lays: line, elevation and angle of sight' : 'lays for line and angle of sight') : 'keeps his eye at the dial sight';
+      m.task = fire ? (how ? 'pulls the lanyard' : 'pulls the firing lever') : p.laying ? (how ? 'lays: line, elevation and angle of sight' : 'lays for line and angle of sight') : 'keeps his eye at the dial sight';
     }
     // The breech: opened by No. 2 after the shot, closed by the loader as he finishes ramming (he is at the
     // breech already). The lever's handle swings right across the back of the breech, to the right when it
@@ -929,7 +929,7 @@ class CommandPost {
         this.sayLater('off', `${this.b} Battery! ${ch.text}!`, 2.2, 1.1);
       } else {
         const from = this.viaBde !== undefined && t - this.viaBde < 1.5 ? 'From Brigade' : 'From the O.P.';
-        this.say('tel', tgt ? `${from}: target, ${tgt.name}!` : `${from}: ${yds.toLocaleString('en-GB')} yards!`, 2.2);
+        this.say('tel', tgt ? `${from}: target, ${tgt.said || tgt.name}!` : `${from}: ${yds.toLocaleString('en-GB')} yards!`, 2.2);
         this.sayLater('off', `${this.b} Battery! ${AMMO_WORD[o.ammo] || 'Shrapnel'}! ${how ? `Charge ${lead.spec.charges[lead.charge].name}! ` : ''}${yds.toLocaleString('en-GB')}!`, 2.2, 1.1);
       }
       this.ordersAt = this.t;
@@ -996,7 +996,7 @@ const telephone = (at, yaw) => {
 function orderText(o, lead, ch, how) {
   if (ch.kind === 'correction') return `${ch.text}!`;
   const tgt = TARGETS.find((x) => x.id === o.target), yds = Math.round((o.yds || 0) / 25) * 25;
-  return `${tgt ? `Target, ${tgt.name}! ` : ''}${AMMO_WORD[o.ammo] || 'Shrapnel'}! ${how ? `Charge ${lead.spec.charges[lead.charge].name}! ` : ''}${yds.toLocaleString('en-GB')}!`;
+  return `${tgt ? `Target, ${tgt.said || tgt.name}! ` : ''}${AMMO_WORD[o.ammo] || 'Shrapnel'}! ${how ? `Charge ${lead.spec.charges[lead.charge].name}! ` : ''}${yds.toLocaleString('en-GB')}!`;
 }
 class OPParty {
   constructor(op, batteries, brigade, men, sig) {
@@ -1145,8 +1145,8 @@ class BrigadeHQ {
     if (changed.length >= 2 && changed.every(([, x]) => x === changed[0][1])) {
       const tgt = TARGETS.find((x) => x.id === changed[0][1]);
       if (tgt) {
-        this.say(this.col, `The brigade will engage the ${tgt.name.replace(/^(German|Turkish) /, '')}!`, 2.6);
-        this.sayLater(this.sig, `To all batteries: target, ${tgt.name}!`, 2.4, 0.6);
+        this.say(this.col, `The brigade will engage ${tgt.said || 'the ' + tgt.name.replace(/^(German|Turkish) /, '')}!`, 2.6);
+        this.sayLater(this.sig, `To all batteries: target, ${tgt.said || tgt.name}!`, 2.4, 0.6);
         this.orderT = this.t;
         for (const [b] of changed) { const cp = this.crew.cpOf(b); if (cp) cp.viaBde = t; }
       }

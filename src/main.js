@@ -250,11 +250,12 @@ async function main() {
   // on a hilly map your gun's "Downrange" view is from the post on the crest in front of it
   const OP = MAP.op ? (() => { const c = crest(MAP.op.x, -250, -1000); return new THREE.Vector3(MAP.op.x, c.h, c.z); })() : null;
   for (const c of [...Object.values(layout.centres), ...OPS.map((o) => o.pos)]) for (const t of TARGETS) {
+    if (t.mine) continue;
     const d = Math.hypot(t.x - c.x, t.z - c.z), k = Math.max(0, (d - 110) / d);
     corridors.push({ ax: c.x, az: c.z, bx: c.x + (t.x - c.x) * k, bz: c.z + (t.z - c.z) * k });
   }
   const env = buildEnvironment(renderer, scene, tex, {
-    sites: [...layout.sites, ...heavySites()], corridors, detail: TARGETS.map((t) => ({ x: t.x, z: t.z, r: 450 })),
+    sites: [...layout.sites, ...heavySites()], corridors, detail: TARGETS.filter((t) => !t.mine).map((t) => ({ x: t.x, z: t.z, r: 450 })),
   });
   const targetWorks = buildTargets(scene);   // (its wire is built near the camera as it comes: src/wire.js)
   const trenchLife = buildTrenchLife(scene, targetWorks.trenchLines);   // what is in each trench, near the camera (src/trenchlife.js)
@@ -774,6 +775,26 @@ async function main() {
       const d = camera.position.distanceTo(o.userData.man.mesh.getWorldPosition(_fm));
       o.visible = state.speech && state.crews && d < 80 && clockT < o.userData.until;
     }
+  };
+  // Fire on my position: the ground under you at the moment you choose it is marked, and stays there as you
+  // move on; chosen again, the mark moves to where you are then, and every battery already on it is laid on
+  // it again. Not within 200 yds of the guns that are to fire on it (ASSUMED: a margin for the
+  // demonstration, so that a battery is never ordered onto its own position). centres: [{ x, z, name }]
+  const MINE = TARGETS.find((t) => t.mine), mineLabel = targetLabels.find((o) => o.userData.target === MINE);
+  const youDir = new THREE.Vector3();
+  const markMine = (centres) => {
+    const p = camera.position;
+    const close = centres.map((c) => ({ ...c, yds: Math.hypot(c.x - p.x, c.z - p.z) * 1.0936 })).filter((c) => c.yds < 200);
+    if (close.length) {
+      caption(`Too close: you are ${Math.round(close[0].yds / 10) * 10} yds from ${close[0].name}. Move at least 200 yds from the guns to call fire on your position`, 4);
+      return false;
+    }
+    MINE.x = p.x; MINE.z = p.z; MINE.y = H(p.x, p.z); MINE.marked = true;
+    mineLabel.position.set(MINE.x, MINE.y + 9, MINE.z);
+    if (fplan) fplan.forget(MINE.id);
+    for (const b of BATTERY_IDS) if (orders[b].target === MINE.id) applyTo(b, { target: MINE.id });
+    if (heavies) for (const bat of heavies.batteries) if (bat.target === MINE) heavies.lay(bat, MINE);
+    return true;
   };
   const infLabel = targetLabels.find((o) => o.userData.target.id === 'infantry');
   const infNote = () => {
@@ -1517,7 +1538,7 @@ async function main() {
   // (×6: a narrow view, the target brought six times nearer).
   const NAKED_FOV = 50;
   const glassFov = () => (state.glass.naked ? NAKED_FOV : state.glass.fov);
-  const syncEyeButton = () => { $('btn-eye').innerHTML = (state.camMode === 'balloonglass' ? 'Back to the basket' : state.glass.naked ? 'Field glasses' : 'Naked eye') + ' <kbd>G</kbd>'; };
+  const syncEyeButton = () => { $('btn-eye').innerHTML = (state.camMode === 'balloonglass' ? 'Back to the basket' : state.camMode === 'free' ? 'Lower the glasses' : state.glass.naked ? 'Field glasses' : 'Naked eye') + ' <kbd>G</kbd>'; };
   const setNaked = (naked) => {
     state.glass.naked = naked;
     syncEyeButton();
@@ -1535,7 +1556,8 @@ async function main() {
       state.eyeBack = null;
     }
     if (state.camMode === 'free' && mode !== 'free') {
-      // hand back to the orbit camera, pivoting on a point a little ahead
+      // hand back to the orbit camera, pivoting on a point a little ahead (the field glasses put away)
+      if (state.fly.glass) { state.fly.glass = false; $('sightview').hidden = true; camera.fov = 42; camera.updateProjectionMatrix(); }
       $('freehud').hidden = true;
       $('btn-free').classList.remove('on');
       document.body.classList.remove('flying');
@@ -1561,7 +1583,7 @@ async function main() {
     }
     if (mode === 'free') {
       const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
-      state.fly = { yaw: e.y, pitch: e.x, speed: state.fly ? state.fly.speed : 10, vel: new THREE.Vector3(), glide: null, shown: '' };
+      state.fly = { yaw: e.y, pitch: e.x, speed: state.fly ? state.fly.speed : 10, vel: new THREE.Vector3(), glide: null, shown: '', glass: false };
       $('freehud').hidden = false;
       $('btn-free').classList.add('on');
       document.body.classList.add('flying');
@@ -1581,6 +1603,21 @@ async function main() {
     }
     $('btn-eye').hidden = !(EYES[mode] && EYES[mode].glasses);
     syncEyeButton();
+  }
+  // Field glasses in the free camera (G): ×6 to begin with, as the observers' were, the view narrowed to
+  // the glasses' field and turned more finely as you drag; scroll to zoom them. G or Esc lowers them.
+  function freeGlass(on) {
+    const f = state.fly;
+    if (!f || state.camMode !== 'free') return;
+    f.glass = on;
+    $('sightview').hidden = !on;
+    $('freehud').hidden = on;
+    $('btn-eye').hidden = !on;
+    if (on) $('sightview').dataset.kind = 'glasses';
+    camera.fov = on ? state.glass.fov : 42; camera.updateProjectionMatrix();
+    syncEyeButton();
+    f.shown = '';
+    freeHud();
   }
   // the camera's previous mode is left before entering a new eye view
   async function lookThrough(mode) {
@@ -1656,12 +1693,13 @@ async function main() {
     const groups = {};
     for (const t of TARGETS) {
       if (!groups[t.group]) { groups[t.group] = document.createElement('optgroup'); groups[t.group].label = t.group; sel.appendChild(groups[t.group]); }
-      const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; groups[t.group].appendChild(o);
+      const o = document.createElement('option'); o.value = t.id; o.textContent = t.pick || t.name; groups[t.group].appendChild(o);
     }
     const mixed = document.createElement('option'); mixed.value = 'mixed'; mixed.textContent = 'Batteries on different targets'; mixed.hidden = true;
     sel.prepend(mixed);
     sel.addEventListener('change', () => {
       if (sel.value === 'mixed') { syncPanel(); return; }
+      if (sel.value === 'mine' && !markMine(unitBats().map((b) => ({ x: layout.centres[b].x, z: layout.centres[b].z, name: BATTERIES[b].name })))) { syncPanel(); return; }
       applyOrders({ target: sel.value });
       const t = TARGETS.find((x) => x.id === sel.value);
       if (t) {
@@ -1875,7 +1913,7 @@ async function main() {
   $('btn-speech').addEventListener('click', () => setSpeech(!state.speech));
   setSpeech(state.speech);
   setCrews(state.crews, true);
-  $('btn-eye').addEventListener('click', () => (state.camMode === 'balloonglass' ? toBasket() : setNaked(!state.glass.naked)));
+  $('btn-eye').addEventListener('click', () => (state.camMode === 'balloonglass' ? toBasket() : state.camMode === 'free' ? freeGlass(false) : setNaked(!state.glass.naked)));
   // The kite balloon: beside its basket (the Balloon view), G (or the readout's button) puts you at the
   // observer's field glasses, and G again steps back out beside the basket, wherever it has got to.
   function toBasket() {
@@ -2082,11 +2120,12 @@ async function main() {
     const groups = {};
     for (const t of TARGETS) {
       if (!groups[t.group]) { groups[t.group] = document.createElement('optgroup'); groups[t.group].label = t.group; sel.appendChild(groups[t.group]); }
-      const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; groups[t.group].appendChild(o);
+      const o = document.createElement('option'); o.value = t.id; o.textContent = t.pick || t.name; groups[t.group].appendChild(o);
     }
     sel.addEventListener('change', () => {
       const t = TARGETS.find((x) => x.id === sel.value);
       if (!t) { heavies.layRange(hbat, hbat.rangeYds); syncPanel(); return; }
+      if (t.mine && !markMine([{ x: hbat.centre.x, z: hbat.centre.z, name: hbat.TY.unit }])) { syncPanel(); return; }
       heavies.lay(hbat, t);
       caption(`${hbat.TY.unit}: target ${t.name.toLowerCase()} — ${hbat.TY.label(hbat.ammo || 'he')}` + (hbat.rangeYds > hbat.maxYds ? ' · out of range' : ''), 3);
       syncPanel();
@@ -2371,6 +2410,12 @@ async function main() {
     })) : [];
     fplan = buildFirePlan({
       units: [...field, ...heavy], targets: TARGETS, sched, caption,
+      // (Fire on my position, chosen in a battery's box: marked where you are now)
+      onPick: (tid, u) => tid !== 'mine' || markMine([{ x: u.centre.x, z: u.centre.z, name: u.name }]),
+      you: () => {
+        const p = camera.position, f = camera.getWorldDirection(youDir);
+        return { x: p.x, z: p.z, dx: f.x, dz: f.z, fov: 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect) };
+      },
       onChange: () => syncPanel(),
       onGo: (u) => selectAny(u.pieces[0].id),
       startBarrage: () => { if (!barrage.on) $('btn-barrage').click(); },
@@ -3173,16 +3218,28 @@ async function main() {
   // creep round a gun and high up cross the map in a few seconds
   // (with the square root of the height, so that a long climb gathers speed steadily, not headlong)
   const flyBoost = () => THREE.MathUtils.clamp(Math.sqrt(Math.max(0, camera.position.y - H(camera.position.x, camera.position.z)) / 3), 1, 25);
+  // (with the height you are above the ground under you; with the glasses up, the glasses' note instead)
   const freeHud = () => {
-    const f = state.fly, now = f.speed * flyBoost();
-    const txt = `<b>Free camera</b>drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows move · <kbd>Q</kbd><kbd>E</kbd> down / up · <kbd>Shift</kbd> ×3 · double-click to glide there`
-      + `<br>speed ${fmtSpeed(now)}${now > f.speed * 1.05 ? ' (faster as you climb)' : ''} · scroll or <kbd>−</kbd><kbd>=</kbd> to set · <kbd>Esc</kbd> leave`;
+    const f = state.fly, now = f.speed * flyBoost(), p = camera.position, up = fmtHeight(Math.max(0, p.y - H(p.x, p.z)));
+    if (f.glass) {
+      const txt = `Field glasses ×${(39 / state.glass.fov).toFixed(0)} · ${up} above the ground · drag to look round, scroll to zoom`;
+      if (txt !== f.shown) { $('sight-name').textContent = txt; f.shown = txt; }
+      return;
+    }
+    const txt = `<b>Free camera</b>drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows move · <kbd>Q</kbd><kbd>E</kbd> down / up · <kbd>Shift</kbd> ×3 · <kbd>G</kbd> field glasses · double-click to glide there`
+      + `<br>height ${up} · speed ${fmtSpeed(now)}${now > f.speed * 1.05 ? ' (faster as you climb)' : ''} · scroll or <kbd>−</kbd><kbd>=</kbd> to set · <kbd>Esc</kbd> leave`;
     if (txt !== f.shown) { $('freehud').innerHTML = txt; f.shown = txt; }
   };
   const setFlySpeed = (k) => { state.fly.speed = THREE.MathUtils.clamp(state.fly.speed * k, 0.5, 300); freeHud(); };
   const toggleFree = () => setCamMode(state.camMode === 'free' ? 'orbit' : 'free');
   $('btn-free').addEventListener('click', toggleFree);
   renderer.domElement.addEventListener('wheel', (e) => {
+    if (state.camMode === 'free' && state.fly.glass) {
+      e.preventDefault();
+      state.glass.fov = THREE.MathUtils.clamp(state.glass.fov * Math.exp(THREE.MathUtils.clamp(e.deltaY, -200, 200) * 0.002), 1.5, 30);
+      camera.fov = state.glass.fov; camera.updateProjectionMatrix(); freeHud();
+      return;
+    }
     if (state.camMode === 'free') { e.preventDefault(); setFlySpeed(Math.exp(-THREE.MathUtils.clamp(e.deltaY, -200, 200) * 0.002)); return; }
     if (state.camMode === 'shell') { e.preventDefault(); zoomFollow(Math.exp(THREE.MathUtils.clamp(e.deltaY, -200, 200) * 0.0025)); }
     else if (glassMode()) { e.preventDefault(); zoomGlass(Math.exp(THREE.MathUtils.clamp(e.deltaY, -200, 200) * 0.002)); }
@@ -3192,7 +3249,8 @@ async function main() {
     renderer.domElement.addEventListener('pointerdown', (e) => { if (glassMode() || state.camMode === 'free') { drag = { x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); } });
     renderer.domElement.addEventListener('pointermove', (e) => {
       if (drag && state.camMode === 'free') {
-        const k = 2.4 / renderer.domElement.clientHeight;   // a drag the height of the screen turns about 140°
+        // (a drag the height of the screen turns about 140°; with the glasses up, about the height of their view)
+        const k = 2.4 / renderer.domElement.clientHeight * (state.fly.glass ? camera.fov / 42 : 1);
         state.fly.yaw -= (e.clientX - drag.x) * k;
         state.fly.pitch = THREE.MathUtils.clamp(state.fly.pitch - (e.clientY - drag.y) * k, -1.5, 1.5);
         drag = { x: e.clientX, y: e.clientY };
@@ -3226,6 +3284,7 @@ async function main() {
     else if (k === 'g' && state.camMode === 'balloonglass') toBasket();
     else if (k === 'g' && nearBasket()) { state.glass.naked = false; lookThrough('balloonglass'); }
     else if (k === 'g' && glassMode()) setNaked(!state.glass.naked);
+    else if (k === 'g' && state.camMode === 'free') freeGlass(!state.fly.glass);
     else if (k === 'l') setMapLabels(!state.mapLabels);
     else if (k === 'j') { setPeople(!state.people); caption(state.people ? 'Who\u2019s who: on' : 'Who\u2019s who: off', 1.5); }
     else if (k === 'k') setCrews(!state.crews);
@@ -3262,6 +3321,7 @@ async function main() {
       if (!$('helpbox').hidden) showHelp(false);
       else if (openPane) showPanel(null);
       else if (tut.open) closeTutorial();
+      else if (state.camMode === 'free' && state.fly.glass) freeGlass(false);
       else if (state.camMode !== 'orbit') setCamMode('orbit');
       else if (document.body.classList.contains('clean')) setClean(false);
     }
@@ -3363,6 +3423,30 @@ async function main() {
     perf.t0 = now; perf.frames = 0; perf.cpuSpan = 0;
   };
 
+  // what the rain falls on round the ears, for its sound (src/audio.js, #rain): how hard it is raining here,
+  // how high the ears are, how much water stands round about, and the two nearest guns (their shields and
+  // trails, the steel the drops ping on)
+  const rainNear = { k: 0, above: 0, water: 0, metal: [] }, allGuns = [...brigade.pieces, ...(heavies ? heavies.pieces : [])];
+  const rainHeard = () => {
+    rainNear.k = env.rainNow;
+    if (!(rainNear.k > 0)) return null;
+    const c = camera.position;
+    rainNear.above = c.y - H(c.x, c.z);
+    rainNear.water = env.standingWater(c.x, c.z);
+    rainNear.metal = allGuns.map((p) => ({ p, d: Math.hypot(p.x - c.x, p.z - c.z) })).filter((o) => o.d < 40).sort((a, b) => a.d - b.d).slice(0, 2)
+      .map(({ p }) => ({ id: p.id, x: p.x, y: H(p.x, p.z) + 1, z: p.z }));
+    return rainNear;
+  };
+  // what the wind sounds in round the ears (src/audio.js, #wind): how high they are, the grass and the corn
+  // about them (env.groundCover) and the trees and hedges near by (the landscape's foliageNear)
+  const windNear = { above: 0, grass: 0, crisp: 0, trees: [], wood: 0, far: 0 };
+  const windAround = () => {
+    const c = camera.position, g = env.groundCover(c.x, c.z), f = env.landscape.foliageNear(c.x, c.z);
+    windNear.above = c.y - H(c.x, c.z);
+    windNear.grass = g.grass; windNear.crisp = g.crisp;
+    windNear.trees = f.top; windNear.wood = f.wood; windNear.far = f.far;
+    return windNear;
+  };
   function frame() {
     tick(Math.min(clock.getDelta(), 0.05), true);
     requestAnimationFrame(frame);
@@ -3601,7 +3685,7 @@ async function main() {
     camera.updateMatrixWorld();
 
     env.update(clockT, state.blast, camera, pixelRatio);
-    audio.update(camera, { dt: rdt, timeScale: state.timeScale, wind, shells });
+    audio.update(camera, { dt: rdt, timeScale: state.timeScale, wind, shells, rain: rainHeard(), around: windAround() });
     state.blast = null;
 
     if (tut.open) tut.live();
@@ -3612,7 +3696,7 @@ async function main() {
     }
     // far from your gun: name the batteries and targets, and hide the close-up part labels
     const far = camera.position.distanceTo(P.site.position) > 120;
-    const glasses = glassMode();
+    const glasses = glassMode() || (state.camMode === 'free' && state.fly.glass);   // (no names over the map in the glasses)
     const named = far && !glasses && state.mapLabels;   // the names over batteries, targets and posts
     const namedHere = named && !tut.open;
     // Map labels (L) governs every name over the map: batteries, targets, posts and the barrage's lines
@@ -3622,8 +3706,9 @@ async function main() {
     showFarLabels(glasses);
     for (const o of batteryLabels) o.visible = named && !tut.open;
     // (in the tutorial, only the target being fired at is named: the rest would only clutter the picture)
-    for (const o of targetLabels) o.visible = (named && (!tut.open || o.element.classList.contains('on')))
-      || (mission.on && glasses && o.userData.target === mission.t);   // (the fire mission: the major's target, named in his glasses)
+    for (const o of targetLabels) o.visible = ((named && (!tut.open || o.element.classList.contains('on')))
+      || (mission.on && glasses && o.userData.target === mission.t))   // (the fire mission: the major's target, named in his glasses)
+      && (!o.userData.target.mine || o.userData.target.marked);       // (your position: once you have called for fire on it)
     for (const o of barrage.labels) o.visible = state.mapLabels && !tut.open;
     const op = far ? '0' : '';
     for (const o of partLabels) if (o.element.style.opacity !== op) o.element.style.opacity = op;

@@ -911,6 +911,18 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     };
   })();
 
+  // --- what the wind is heard in (src/audio.js): the leaves of the trees, hedges and palms, gathered into
+  // 16 m squares, each with its weight of foliage, where it stands and how high, and what kind of sound it
+  // makes. Kinds: 0 broad leaves; 1 poplar, whose leaves on their flattened stalks flutter and patter in the
+  // least breeze; 2 stiff, dry leaves and fronds (the palms), a clatter; 3 the cypress, a low sigh.
+  const FOL = 16, fol = new Map();
+  const addFol = (x, y, z, w, kind) => {
+    const key = Math.floor(x / FOL) * 4096 + Math.floor(z / FOL);
+    let c = fol.get(key);
+    if (!c) fol.set(key, (c = { x: 0, y: 0, z: 0, w: 0, k: [0, 0, 0, 0] }));
+    c.x += x * w; c.y += y * w; c.z += z * w; c.w += w; c.k[kind] += w;
+  };
+
   // --- dry country: scrub, date palms, cypresses and stones (the dry hills map) ---
   if (MAP.dry) {
     const palms = [], cypresses = [], stones = [];
@@ -927,6 +939,8 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     }
     // cypresses: tall and dark, round the mosque and its burial ground
     for (let i = 0; i < 14; i++) { const a = rand() * 6.28, r = 32 + rand() * 30; cypresses.push({ x: VILLAGE.x + Math.cos(a) * r, z: VILLAGE.y + 26 + Math.sin(a) * r * 0.7, h: 9 + rand() * 5 }); }
+    for (const t of palms) addFol(t.x, GH(t.x, t.z) + t.h, t.z, 0.45, 2);
+    for (const t of cypresses) addFol(t.x, GH(t.x, t.z) + t.h * 0.6, t.z, 0.035 * t.h, 3);
     // stones and boulders: most on the steeper slopes of the ridge and the gullies
     for (let i = 0; i < 9000 && stones.length < 2400; i++) {
       const x = X0 + rand() * (X1 - X0), z = -2600 + rand() * 3200;
@@ -1177,8 +1191,41 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
   scene.add(new THREE.LineSegments(wireGeo, dimmed(new THREE.LineBasicMaterial({ color: 0x2a2a2a, transparent: true, opacity: 0.55 }))));
 
+  // (a tree's foliage as the square of its size; a poplar's crown is narrow but its leaves are loud; a hedge
+  // bush a little. The weights are ASSUMED, for the balance of the sound.)
+  for (const t of trees) addFol(t.x, GH(t.x, t.z) + (t.kind === 1 ? 11 : 10) * t.s, t.z, t.s * t.s, MAP.dry ? 2 : t.kind === 1 ? 1 : 0);
+  for (const b of bushes) addFol(b.x, GH(b.x, b.z) + 1, b.z, 0.07 * b.s * (1 - 0.7 * (b.dead || 0)), MAP.dry ? 2 : 0);
+  for (const c of fol.values()) { c.x /= c.w; c.y /= c.w; c.z /= c.w; }
+  // The foliage the wind is heard in round (x, z): the three loudest squares within r (by their weight over
+  // the square of their distance), each { x, y, z, w, kind weights }; how much more stands round about
+  // within 40 m (wood: 0 in the open, about 1 inside a wood), for the sound of a wood all round you; and how
+  // much stands within about 250 m (far: 0 on a bare plain, about 1 among copses and hedgerow trees), for
+  // the soft rush of the wind over the country round about. Worked out again only when (x, z) has moved 2 m.
+  const near = { x: 1e9, z: 1e9, top: [], wood: 0, far: 0 };
+  const foliageNear = (x, z, r = 80) => {
+    if (Math.hypot(x - near.x, z - near.z) < 2) return near;
+    near.x = x; near.z = z;
+    const R = 250, n = Math.ceil(R / FOL), i0 = Math.floor(x / FOL), j0 = Math.floor(z / FOL), all = [];
+    near.far = 0;
+    for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) {
+      const c = fol.get(i * 4096 + j);
+      if (!c) continue;
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d < R) near.far += c.w / (1 + (d / 80) ** 2);
+      if (d < r) all.push({ c, d, loud: c.w / (d * d + 36) });
+    }
+    near.far = Math.min(1.5, near.far / 25);
+    all.sort((a, b) => b.loud - a.loud);
+    near.top = all.slice(0, 3).map((o) => o.c);
+    near.wood = 0;
+    for (const o of all.slice(3)) if (o.d < 40) near.wood += o.c.w / (1 + (o.d / 20) ** 2);
+    near.wood = Math.min(1.5, near.wood / 6);
+    return near;
+  };
+
   return {
     counts: { bushes: bushes.length, trees: trees.length, stacks: stacks.length },
+    foliageNear,
     // (each frame: the trees near the camera put in leaf)
     update(cam) { if (leafyTrees) leafyTrees(cam); },
   };

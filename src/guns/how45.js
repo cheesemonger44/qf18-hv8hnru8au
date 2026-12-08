@@ -28,8 +28,8 @@ export default {
   buildShell, buildCartridge,
   projectile: (m, kind) => { const g = new THREE.Group(); const sh = buildShell(m, kind); sh.position.z = 0.21; g.add(sh); return g; },
   BY, CHAMBER_Z, SHELL_SEAT_Z,
-  loadStandoff: 0.62,
-  ejectAt: 0.9,                     // the extractors kick at the end of the block's travel
+  loadStandoff: 0.69,
+  ejectAt: 0.9,                     // the extractor is kicked at the end of the block's travel
   recoilLength,
   caseRadius: 0.064, caseMouth: -0.086,
   heBurst: 1.45,                    // 4.3 lb of amatol against the 18-pr's much smaller H.E. filling
@@ -37,7 +37,7 @@ export default {
   crater: { he: { r: 1.5, d: 0.95 }, gas: { r: 0.55, d: 0.18 }, graze: { r: 0.45, d: 0.12 } },   // metres: radius and depth
 
   elevMin: -5, elevMax: 45, travMax: 3,
-  muzzleH: 1.33, calibH: 1.33,
+  muzzleH: 1.14, calibH: 1.14,     // the bore 3 ft 9 in. up
   charges: CHARGES,
   defaultCharge: 2,
   startYds: 3000,
@@ -49,9 +49,9 @@ export default {
 
   labels: {
     barrel: ['Barrel', '4.5 in bore · 32 grooves · 13.4 calibres'],
-    breech: ['Breech ring', 'horizontal sliding block'],
-    lever: ['Breech lever', 'swings out and back to slide the block'],
-    cradle: ['Cradle', 'buffer, recuperator & cut-off gear'],
+    breech: ['Breech', 'a square block sliding across the jacket'],
+    lever: ['Breech mechanism lever', 'one pull to open, one thrust to close'],
+    cradle: ['Cradle', 'buffer, running-out springs & cut-off gear'],
     shield: ['Shield', 'slotted for high-angle fire'],
     sight: ['Dial sight', 'No. 7'],
     carrier: ['Sight carrier', 'reciprocating · elevation drum in degrees'],
@@ -64,28 +64,28 @@ export default {
     wheel: ['Wheel', '4 ft 8 in · 12 spokes'],
   },
   cutLabels: {
-    block: ['Sliding block', 'slides 8 in. to the right to open'],
-    firingPin: ['Firing pin & mainspring', 'cocked as the block opens'],
-    extractor: ['Extractors', 'kick the case out at the end of the opening'],
+    block: ['Sliding block', 'drawn out to the right by the lever’s cam'],
+    firingPin: ['Striker & mainspring', 'cocked as the block opens'],
+    extractor: ['Extractor', 'kicked by the block at the end of its travel'],
     charge: ['Cartridge', 'core charge + increments'],
-    cutoff: ['Cut-off gear', 'shortens the recoil as elevation rises'],
-    springs: ['Running-out springs', 'in the recuperator · pressed up by the recoil, they return the gun'],
+    cutoff: ['Cut-off gear', 'a cam on the capsquare turns the buffer’s piston: 40 in. of recoil level, 20 in. at 45°'],
+    springs: ['Running-out springs', 'three, round the buffer · pressed up by the recoil, they run the howitzer out'],
   },
   ammoLabel: ['Separate ammunition', '35 lb shell · cartridge, 5 charges', [1.95, 0.32, 2.2]],
 
   viewNames: { drum: 'Sight carrier' },
   views: {
     overview: () => [V(-3.6, 2.7, -2.5), V(0.1, 0.95, 0.45)],   // (inside the emplacement's parapet)
-    breech: () => [V(1.05, 1.8, 1.95), V(0.0, 1.2, 0.55)],
+    breech: () => [V(1.3, 1.9, 1.2), V(0.0, 1.0, 0.52)],   // clear of the man standing behind the lever
     side: () => [V(-3.9, 1.55, 0.9), V(0, 1.0, 0.45)],   // (inside the emplacement's parapet)
-    front: () => [V(1.6, 2.5, -3.8), V(0, 1.25, -0.6)],
-    sights: () => [V(-1.3, 1.65, 1.1), V(-0.36, 1.3, 0.35)],
-    drum: () => [V(-1.05, 1.5, 1.05), V(-0.38, 1.25, 0.42)],
+    front: () => [V(1.6, 2.5, -3.8), V(0, 1.1, -0.6)],
+    sights: () => [V(-1.3, 1.6, 1.0), V(-0.38, 1.35, 0.1)],
+    drum: () => [V(-1.05, 1.45, 0.95), V(-0.38, 1.16, 0.18)],
     leftside: () => [V(-1.8, 2.0, 1.5), V(-0.2, 1.2, -0.1)],
     crew: () => [V(4.9, 3.0, 6.0), V(0.7, 0.6, 1.2)],
     posts: () => [V(3.4, 3.4, 5.2), V(-10, 0.6, -19)],   // out to the aiming posts, front-left
     rearhigh: () => [V(0.4, 3.2, 4.3), V(0, 0.9, -2.5)],
-    highangle: () => [V(-3.0, 1.45, 2.3), V(0, 0.95, 0.6)],
+    highangle: () => [V(-3.0, 1.3, 2.3), V(0, 0.85, 0.55)],
     angles: () => [V(-3.7, 1.75, -1.45), V(-0.7, 1.75, -1.45)],   // broadside, for the lines drawn on the gun
     anglesHigh: () => [V(-3.7, 2.0, -1.45), V(-0.7, 2.2, -1.45)],   // the same, for high angles
   },
@@ -112,7 +112,7 @@ export default {
       body: '<p>The howitzer was laid by one man, from the left.</p>',
       crew: true,
       run: async (d) => {
-        await d.say('The <b>layer</b> has everything to hand on the left: the dial sight, both handwheels and the firing lever.');
+        await d.say('The <b>layer</b> has everything to hand on the left: the dial sight, both handwheels and the lanyard.');
         d.labels(['no3', 'elevWheel', 'travWheel']); await d.man('no3');
         await d.say('There is no second man for the range. The <b>dial sight</b> sits on a <b>sight carrier</b>: he sets the elevation on the carrier himself, then lays the howitzer to match it.');
         d.labels(['sight', 'carrier', 'elevWheel']); await d.cam('sights');

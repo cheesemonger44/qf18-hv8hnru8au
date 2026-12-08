@@ -59,7 +59,10 @@ const YD = 0.9144;
 const fmt = (y) => (Math.round(y / 25) * 25).toLocaleString('en-GB');
 const mins = (d) => { const m = Math.round(Math.abs(d) * 60 / 5) * 5; return `${Math.floor(m / 60)}°${String(m % 60).padStart(2, '0')}′`; };
 
-export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, onWatch, startBarrage, isBarrage, extra = {}, fieldType = null, houses = [], hq = null }) {
+// you(): where you are and which way you look, { x, z, dx, dz, fov (the view's width, radians) }, drawn on the
+// map as it changes. onPick(targetId, unit): asked before a target chosen in a battery's box is given it
+// (false: not given). A target with mine: true (src/targets.js) is shown only once marked.
+export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, onWatch, startBarrage, isBarrage, extra = {}, fieldType = null, houses = [], hq = null, you = null, onPick = null }) {
   const U = Object.fromEntries(units.map((u) => [u.id, u]));
   for (const u of units) Object.assign(u, { rate: 'stand', tok: 0, rounds: 0, running: false, colour: COLOURS[u.id] || '#666', fall: [] });
   let selected = units[0].id;
@@ -104,6 +107,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     if (u.barrage()) { caption(`${u.name} is firing the barrage: it follows the timetable`, 2.6); return; }
     u.setTarget(tid); u.fall = [];
     if (u.rate !== 'stand') start(u);
+    cardKey = '';   // (its box shows what it is on now, even if the order was refused)
     onChange(); sync();
   };
   const cease = () => { for (const u of units) { u.rate = 'stand'; stop(u); } caption('Stop! Every battery ceases firing', 2.2); sync(); };
@@ -230,7 +234,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     const shells = u.natures.map(([k, label]) => `<button data-ammo="${k}" class="${u.ammo() === k ? 'on' : ''}" ${bar ? 'disabled' : ''}>${label}</button>`).join('');
     // (the target: click it on the map, or choose it here)
     let opts = `<option value="" ${t ? '' : 'selected'} disabled>None</option>`, grp = '';
-    for (const q of targets) { if (q.group !== grp) { opts += `${grp ? '</optgroup>' : ''}<optgroup label="${q.group}">`; grp = q.group; } opts += `<option value="${q.id}" ${t === q ? 'selected' : ''}>${q.name}</option>`; }
+    for (const q of targets) { if (q.group !== grp) { opts += `${grp ? '</optgroup>' : ''}<optgroup label="${q.group}">`; grp = q.group; } opts += `<option value="${q.id}" ${t === q ? 'selected' : ''}>${q.pick || q.name}</option>`; }
     const tgt = bar ? '<b>The creeping barrage</b> <small>its lanes and lifts by the timetable</small>'
       : `<select data-target aria-label="${u.name}: target">${opts}</optgroup></select>${t ? `<small>${fmt(u.yds())} yds${u.inRange() ? '' : ` · <em>out of range: it reaches ${fmt(u.reachYds())}</em>`}</small>` : ''}`;
     $card.style.setProperty('--c', u.colour);
@@ -243,7 +247,11 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       ${e ? `<div class="fp-eff"><span>${t.name}: ${e.text}</span><span class="bar"><span style="width:${Math.round(e.k * 100)}%"></span></span></div>` : ''}
       <div class="fp-acts"><button data-go>Go to its guns</button><button data-watch ${t || bar ? '' : 'disabled'}>Watch the target</button></div>`;
   }
-  $card.addEventListener('change', (ev) => { if (ev.target.matches('[data-target]') && ev.target.value) setTarget(selected, ev.target.value); });
+  $card.addEventListener('change', (ev) => {
+    if (!ev.target.matches('[data-target]') || !ev.target.value) return;
+    if (onPick && !onPick(ev.target.value, U[selected])) { cardKey = ''; card(); return; }
+    setTarget(selected, ev.target.value);
+  });
   $card.addEventListener('click', (ev) => {
     const u = U[selected], b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.rate) setRate(u.id, b.dataset.rate);
@@ -273,10 +281,11 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
 
   // ---------------- the map ----------------
   const canvas = el.querySelector('canvas'), ctx = canvas.getContext('2d'), $tip = el.querySelector('.fp-tip');
-  const all = [...targets.map((t) => [t.x, t.z]), ...units.map((u) => [u.centre.x, u.centre.z])];
+  const shown = (t) => !t.mine || t.marked;
+  const all = [...targets.filter((t) => !t.mine).map((t) => [t.x, t.z]), ...units.map((u) => [u.centre.x, u.centre.z])];
   const B0 = { x0: Math.min(FRONT_X0 - 300, ...all.map((a) => a[0] - 450)), x1: Math.max(FRONT_X1 + 300, ...all.map((a) => a[0] + 450)), z0: Math.min(...all.map((a) => a[1])) - 400, z1: Math.max(...all.map((a) => a[1]), MAP.rear ? MAP.rear.wagons.z : 0) + 300 };
   // first shown: from beyond the hostile battery back to our heavies
-  const B1 = { x0: -1300, x1: 1300, z0: Math.min(...targets.filter((t) => t.group !== 'Their second line and beyond').map((t) => t.z)) - 380, z1: Math.max(...units.map((u) => u.centre.z)) + 480 };
+  const B1 = { x0: -1300, x1: 1300, z0: Math.min(...targets.filter((t) => !t.mine && t.group !== 'Their second line and beyond').map((t) => t.z)) - 380, z1: Math.max(...units.map((u) => u.centre.z)) + 480 };
   const view = { cx: 0, cz: 0, s: 0.1, fitted: false, whole: false };
   const fit = (b = B1) => {
     const w = canvas.clientWidth || 600, h = canvas.clientHeight || 500;
@@ -538,7 +547,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     }
     for (const u of units) if (view.s > 0.07) { const X = sx(u.centre.x), Z = sz(u.centre.z) + 15; placeName(u.kind === 'heavy' ? u.name : u.name.replace(' Battery', ' Bty'), X + 15, Z + 4, { size: 11, italic: false, align: 'left', colour: '#1b160a' }); }
     // the targets, named, with a chip for each battery on it
-    const order = [...targets].sort((a, b) => (b === hover) - (a === hover) || (units.some((u) => u.target() === b.id) - units.some((u) => u.target() === a.id)));
+    const order = targets.filter(shown).sort((a, b) => (b === hover) - (a === hover) || (units.some((u) => u.target() === b.id) - units.some((u) => u.target() === a.id)));
     for (const t of order) {
       const X = sx(t.x), Z = sz(t.z), on = units.filter((u) => u.target() === t.id && !u.barrage()), hot = hover === t;
       ctx.strokeStyle = '#8f1d14'; ctx.lineWidth = hot ? 2.6 : 1.8; ctx.fillStyle = hot ? 'rgba(255,220,200,0.9)' : 'rgba(255,245,235,0.8)';
@@ -563,6 +572,26 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       ctx.beginPath(); for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4; ctx.moveTo(X, Z); ctx.lineTo(X + Math.cos(an) * r, Z + Math.sin(an) * r); } ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    // where you are, and the width of your view; at the map's edge, pointing to you, if you are off it
+    if (you) {
+      const y = you(), X = sx(y.x), Z = sz(y.z), m = 14;
+      ctx.strokeStyle = '#1b160a'; ctx.fillStyle = '#1b160a';
+      if (X < m || X > W - m || Z < m || Z > Ht - m) {
+        const ex = Math.min(W - m, Math.max(m, X)), ez = Math.min(Ht - m, Math.max(m, Z)), a = Math.atan2(Z - ez, X - ex);
+        ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 9, ez + Math.sin(a) * 9); ctx.lineTo(ex + Math.cos(a + 2.5) * 7, ez + Math.sin(a + 2.5) * 7); ctx.lineTo(ex + Math.cos(a - 2.5) * 7, ez + Math.sin(a - 2.5) * 7); ctx.closePath(); ctx.fill();
+        placeName('You', ex - Math.cos(a) * 14, ez - Math.sin(a) * 14 + 4, { size: 12, colour: '#1b160a' });
+      } else {
+        const a = Math.atan2(y.dz, y.dx), L = 46;
+        if (Math.hypot(y.dx, y.dz) > 0.05) {
+          ctx.fillStyle = 'rgba(27,22,10,0.16)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(X, Z); ctx.arc(X, Z, L, a - y.fov / 2, a + y.fov / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = '#1b160a'; ctx.strokeStyle = '#f0e9d6'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(X, Z, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        taken.push([X - 6, Z - 6, 12, 12]);
+        placeName('You', X + 9, Z - 8, { size: 12, align: 'left', colour: '#1b160a' }) || placeName('You', X - 9, Z + 16, { size: 12, align: 'center', colour: '#1b160a' });
+      }
+    }
     // places behind our lines
     if (MAP.rear && view.s > 0.05) {
       const Q = MAP.rear;
@@ -581,7 +610,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     for (const u of units) { const d = Math.min(Math.hypot(sx(u.centre.x) - px, sz(u.centre.z) + 15 - py), ...u.pieces.map((p) => Math.hypot(sx(p.x) - px, sz(p.z) - py) + 4)); if (d < bd) { bd = d; best = u; } }
     if (best) return best;
     bd = 16;
-    for (const t of targets) { const d = Math.hypot(sx(t.x) - px, sz(t.z) - py); if (d < bd) { bd = d; best = t; } }
+    for (const t of targets) { if (!shown(t)) continue; const d = Math.hypot(sx(t.x) - px, sz(t.z) - py); if (d < bd) { bd = d; best = t; } }
     return best;
   };
   let drag = null;
@@ -643,6 +672,8 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       bursts.push({ x: pt.x, z: pt.z, c: COLOURS[id] || '#333', t: sched.t }); if (bursts.length > 400) bursts.shift();
       if (U[id]) record(U[id], pt.x, pt.z, pt.y, nature);
     },
+    // (a target moved: what was fired at it before no longer counts)
+    forget(tid) { if (eff[tid]) eff[tid] = { score: 0, hits: 0 }; for (const u of units) u.fall = u.fall.filter((f) => f.tid !== tid); cardKey = ''; },
     effectText: (tid) => { const t = T(tid), e = t && effectOf(t); return e ? e.text : ''; },
     update() {
       if (!el.isConnected || el.offsetParent === null) return;

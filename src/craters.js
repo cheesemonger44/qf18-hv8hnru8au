@@ -15,6 +15,7 @@ import { mulberry } from './environment.js';
 import { H, groundNormal } from './ground.js';
 import { holeMaterials, ORDER } from './trenches.js';
 import { MAP } from './maps.js';
+import { waterMaterial } from './water.js';
 
 // The first OLD instances are the old craters of the shelled ground, placed once and kept (add with
 // { old: true }); the rest are the session's own, the oldest reused once there are more than that.
@@ -124,8 +125,9 @@ export function buildCraters(scene, ground, { chalk = false, cap = 0 } = {}) {
   const spoil = make(spoilGeo, spoilMat, 0, false, true);
   // standing water in some of the old craters: a flat, dark, glossy pool part-way down the bowl, seen
   // through the hole like the bowl itself
-  const poolMat = new THREE.MeshStandardMaterial({ color: 0x1d1c17, roughness: 0.08, metalness: 0.15,
-    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
+  // (its surface moving in the wind and the rain, and shivered by blasts: src/water.js)
+  const poolMat = waterMaterial(new THREE.MeshStandardMaterial({ color: 0x1d1c17, roughness: 0.08, metalness: 0.15,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc }));
   const pools = make(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), poolMat, ORDER.inside + 0.5, false, true);
   // (instances not used yet are shrunk to nothing, so a gap in the old block draws nothing)
   {

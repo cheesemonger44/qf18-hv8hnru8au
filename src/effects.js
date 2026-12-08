@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { H } from './ground.js';
 import { MAP } from './maps.js';
 import { FX_UNIFORMS, FX_NOISE_GLSL, FX_MIST_GLSL } from './sky.js';
+import { waterBlast } from './water.js';
 
 const _v = new THREE.Vector3();
 
@@ -436,6 +437,7 @@ export function buildEffects(scene, tex, fog, audio) {
 
   // k: how much bigger than the field guns' (the heavies' larger charges)
   fx.muzzleBlast = (pos, dir, k = 1) => {
+    waterBlast(pos, k * k);   // (the puddles and pools near by shiver: src/water.js)
     flashLight.position.copy(pos).addScaledVector(dir, 0.6);
     flashT = 0;
     // fireball: a few bright puffs pushed down the line of fire
@@ -534,6 +536,7 @@ export function buildEffects(scene, tex, fog, audio) {
 
   // Shrapnel: the fuze fires the bursting charge in the air and the bullets go on in a cone.
   fx.airburst = (pos, vel, balls = 375) => {
+    waterBlast(pos, 0.6);
     farLight.position.copy(pos); farT = 0;
     const dir = vel.clone().normalize();
     for (let i = 0; i < 6; i++) {
@@ -643,6 +646,7 @@ export function buildEffects(scene, tex, fog, audio) {
   // Shrapnel graze: the percussion part of the fuze fires the shell on striking the ground; the balls
   // go on forward and slightly upward, and the burst throws up earth with the white smoke.
   fx.grazeBurst = (pos, vel, balls = 300) => {
+    waterBlast(pos, 0.8);
     const gy = H(pos.x, pos.z);
     farLight.position.copy(pos).setY(gy + 2); farT = 0;
     const ground = pos.clone().setY(gy + 0.6);
@@ -670,6 +674,7 @@ export function buildEffects(scene, tex, fog, audio) {
   // (far: a burst somewhere else on the front, only seen from afar: no flash of light on the ground round
   // it, no clods; it mustn't take the light from your own battery's bursts)
   fx.groundBurst = (pos, size = 1, far = false) => {
+    waterBlast(pos, 1.5 * size * size);
     const gy = H(pos.x, pos.z);
     if (!far) { farLight.position.copy(pos).setY(gy + 3); farT = 0; }
     for (let i = 0; i < 8; i++) {

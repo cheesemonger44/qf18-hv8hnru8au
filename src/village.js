@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import { MAP } from './maps.js';
 import { H } from './ground.js';
+import { waterMaterial } from './water.js';
 import { mulberry } from './environment.js';
 
 export const VILLAGE_C = new THREE.Vector2(MAP.village.x, MAP.village.z);
@@ -315,7 +316,7 @@ export function buildVillage(scene) {
     street: mat(tex.street, 0xffffff, THREE.FrontSide, { roughness: 0.97, envMapIntensity: 0.45 }),
     screen: mat(tex.hessian, 0xffffff, THREE.DoubleSide, { alphaTest: 0.5, roughness: 1 }),
     sign: mat(tex.sign, 0xffffff, THREE.DoubleSide, { roughness: 0.9 }),
-    water: mat(null, 0x1a1d16, THREE.FrontSide, { roughness: 0.22, envMapIntensity: 0.5 }),   // (murky, scummed)
+    water: waterMaterial(mat(null, 0x1a1d16, THREE.FrontSide, { roughness: 0.22, envMapIntensity: 0.5 })),   // (murky, scummed; moving: src/water.js)
   };
   // windows, sills, shutters and the dark loft floors lie a few centimetres off the walls and roofs: drawn
   // a little nearer than they are, so the wall behind never shows through them at a distance

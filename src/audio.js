@@ -8,14 +8,22 @@
 //
 // Shells in flight each have a voice: the rush of air and the whine of the driving band, pitched by
 // their speed and by Doppler. A shell still faster than sound arrives unheard, with a crack as it goes by.
-// Behind it all: the wind in the grass, and the guns and machine guns along the rest of the front. (Skylarks
-// were taken out on 7 Dec 2026: synthesised, their song came through as a strange tweeting and gurgling.)
+// In rain: the drops on the earth and the grass, on the water standing round about and on the guns' steel, and
+// the hiss of the rain over the country (#rain).
+// Behind it all: the wind (#wind): a soft rush over the country round about, the grass and the corn about
+// you, the leaves of the trees and hedges heard from where they stand, and, in a stiff breeze or high up,
+// the buffeting round your ears. It swells and fades slowly, never fast (a fast flutter on a low rumble
+// sounded like a metal sheet being shaken). (Skylarks were taken out on 7 Dec 2026: synthesised, their song came
+// through as a strange tweeting and gurgling. The unseen rumble of guns along the rest of the front, and a
+// machine gun now and then far off, were taken out on 8 Dec 2026: what is heard now is what is fired in the
+// demonstration, and the bursts of Fire along the front (in Settings), which can be seen.)
 // Close by: the buzz of the field telephones, the words of command, spoken aloud, and the clank and
 // groan of the 6-in howitzers' loading drill.
 //
 // The AudioContext starts on the first click of "Sound".
+import { windUniforms } from './wind.js';
+
 const C = 343;                 // speed of sound, m/s
-const D2R = Math.PI / 180;
 // The 6-in howitzer's loading drill (Audio.heavy): how loud each sound is close by (ref, in metres, as
 // #place takes it) and a level to balance it against the others (g), how far off it can still be heard,
 // how much of it goes to the echo, and roughly how long it lasts (for heavyDemo).
@@ -98,11 +106,7 @@ export class Audio {
     const wet = ctx.createGain(); wet.gain.value = 0.8;
     this.verb.connect(wet).connect(this.master);
 
-    // the wind: a low roar round the ears, and the rustle of grass and leaves
-    this.windRoar = this.#loop(this.brown, 'lowpass', 260, 0.5);
-    this.windRustle = this.#loop(this.white, 'bandpass', 3200, 0.6);
-    this.windRustle2 = this.#loop(this.white, 'highpass', 6500, 0.5);
-    this.front = { next: ctx.currentTime + 2, mg: ctx.currentTime + 12 + Math.random() * 20 };
+    this.#windSetup();
   }
   #noise(sec, brown) {
     const ctx = this.ctx, b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0);
@@ -141,6 +145,8 @@ export class Audio {
     }
     return b;
   }
+
+  // a looped noise through a filter, at a level (0 to begin with): returns the level's gain node
   #loop(buf, type, freq, q) {
     const ctx = this.ctx, src = ctx.createBufferSource();
     src.buffer = buf; src.loop = true; src.loopStart = Math.random();
@@ -762,7 +768,7 @@ export class Audio {
 
   // ---------------- every frame ----------------
   // camera: the listener. opts: { dt (real seconds), timeScale, wind (src/wind.js), shells (src/effects.js) }
-  update(camera, { dt = 1 / 60, timeScale = 1, wind, shells } = {}) {
+  update(camera, { dt = 1 / 60, timeScale = 1, wind, shells, rain, around } = {}) {
     if (!this.ctx) return;
     this.timeScale = timeScale;
     const ctx = this.ctx, now = ctx.currentTime, L = ctx.listener, p = camera.position;
@@ -778,15 +784,323 @@ export class Audio {
     } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
     if (!this.enabled) return;
 
-    // the wind round your ears: stronger and with more rustle as it freshens and gusts; quieter high up
-    if (wind) {
-      const w = (wind.mph / 12) * Math.max(0, 1 + wind.gust), ground = 1 / (1 + Math.max(0, p.y - 3) / 40);
-      this.windRoar.gain.setTargetAtTime(0.011 * Math.pow(w, 1.5), now, 0.6);
-      this.windRustle.gain.setTargetAtTime(0.0055 * w * w * ground, now, 0.5);
-      this.windRustle2.gain.setTargetAtTime(0.0018 * w * w * ground, now, 0.5);
-    }
+    if (wind) this.#wind(now, wind, around, camera);
     if (shells) this.#shellVoices(shells, wind);
-    this.#ambience(now);
+    this.#rain(now, rain);
+  }
+
+  // ---------------- the wind ----------------
+  // Out in the open the wind has almost nothing to sound in. What is heard is the soft rush of it over the
+  // country round about (the hedges, copses and crops for a few hundred yards, all at once: a broad, dull
+  // "shhh" that swells and dies with the gusts), the grass and corn close about you, and the leaves of any
+  // tree or hedge near by, heard from where it stands. Round your ears it is heard only in a strong wind
+  // (or high up, where the wind is stronger): a soft roar, not a rumble. Four parts:
+  //  · the country: pink noise (its power falling evenly up the scale, as the rush of air through
+  //    vegetation does), between about 200 Hz and 1.4 kHz, as much as there are trees and hedges within
+  //    about 250 m and crops round you; duller and quieter as you go up;
+  //  · the grass and the corn round you: a softer, higher hiss, crisper in the ripening corn and the dry
+  //    grass of the hills, none on bare mud or where snow lies; still heard from above, duller, until
+  //    about 300 m up;
+  //  · the leaves: the three loudest clumps of trees or hedge near by, each heard from where it stands (a
+  //    crackle of thousands of tiny ticks, the leaves touching and fluttering, over the soughing of the
+  //    crown: broad leaves; the poplars' brighter patter; the palms' dry clatter; the cypresses' sigh), and
+  //    the rest of a wood all round you when you are in one;
+  //  · round your ears: the air going past your head, from a stiff breeze on: a broad, soft roar, louder
+  //    and reaching higher as the wind freshens (its pressure as the square of the wind's speed, its pitch
+  //    with the speed: see docs/wind-notes.md), louder on the side the wind comes from.
+  // All of it swells and fades over seconds as the gusts come over, the grass and the trees as each gust
+  // reaches them, in step with how they are seen to sway (src/wind.js). Nothing in it flutters faster than
+  // about once a second: fast, deep wobbles in a low noise are what a theatre's thunder sheet sounds like,
+  // and the first version of this wind (8 Dec 2026) sounded like one. The levels are ASSUMED, by ear and
+  // against the rain and the guns.
+  // around: { above: the ears' height above the ground (m), grass, crisp (env.groundCover), trees:
+  // [{ x, y, z, w, k }], wood and far (the landscape's foliageNear) }
+  #windSetup() {
+    const ctx = this.ctx, sr = ctx.sampleRate, R = Math.random;
+    // a smooth random wobble, -1 to 1: a value every 0.1 s at rate 1, eased between, 17 s long (so it does
+    // not beat with the noise loops); played slowly, for the slow swells
+    {
+      const LEN = 17, b = ctx.createBuffer(1, sr * LEN, sr), d = b.getChannelData(0), step = Math.floor(sr * 0.1);
+      const pts = Array.from({ length: Math.ceil(d.length / step) + 1 }, () => R() * 2 - 1);
+      pts[pts.length - 1] = pts[0];
+      for (let i = 0; i < d.length; i++) { const u = i / step, j = Math.floor(u), f = u - j, e = f * f * (3 - 2 * f); d[i] = pts[j] + (pts[j + 1] - pts[j]) * e; }
+      this.wobble = b;
+    }
+    // pink noise, 7 s (P. Kellet's filter of white noise): equal power in each octave
+    {
+      const b = ctx.createBuffer(1, sr * 7, sr), d = b.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < d.length; i++) {
+        const w = R() * 2 - 1;
+        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
+        b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
+        d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
+      }
+      this.pink = b;
+    }
+    // leaves: a dense crackle of tiny ticks (each a leaf touching another or snapping on its stalk: a
+    // millisecond or two of noise, sharp at the start), about 900 a second at random levels, over a faint
+    // hiss; 6 s, made once. Played faster for the poplars' patter and the palms' clatter, slower for the
+    // cypress.
+    {
+      const b = ctx.createBuffer(1, sr * 6, sr), d = b.getChannelData(0), N = d.length;
+      for (let i = 0; i < N; i++) d[i] = (R() * 2 - 1) * 0.12;
+      for (let n = 900 * 6; n > 0; n--) {
+        const i0 = Math.floor(R() * N), len = Math.floor(sr * (0.0006 + R() * 0.0025)), amp = Math.exp((R() + R() + R() - 1.5) * 1.1);
+        let y = 0;
+        for (let i = 0; i < len; i++) { const w = R() * 2 - 1; y = w - 0.6 * y; d[(i0 + i) % N] += y * amp * Math.exp(-i / (len * 0.35)); }
+      }
+      let ss = 0; for (let i = 0; i < N; i++) ss += d[i] * d[i];
+      const k = 0.3 / Math.sqrt(ss / N); for (let i = 0; i < N; i++) d[i] *= k;
+      this.leaves = b;
+    }
+    const W = (this.windBus = {});
+    const src = (buf, rate = 1) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(0, R() * buf.duration); return s; };
+    const filt = (type, f, q) => new BiquadFilterNode(ctx, { type, frequency: f, Q: q });
+    // a level that swells: base (the gain's own value) plus depth × the wobble, played at its rate
+    const wobbled = (rate) => {
+      const g = ctx.createGain(); g.gain.value = 0;
+      const depth = ctx.createGain(); depth.gain.value = 0;
+      const w = src(this.wobble, rate); w.connect(depth).connect(g.gain);
+      return { g, depth, w };
+    };
+    // a bed in stereo: two loops of buf at different places, one to each ear (so it is all round you, not in
+    // the middle of your head), each through filters made by mk, each with its own gain (for leaning it to
+    // one side); its level swelling slowly
+    const bed = (buf, mk, rate) => {
+      const lv = wobbled(rate), m = ctx.createChannelMerger(2), fs = [], side = [];
+      for (let c = 0; c < 2; c++) {
+        const chain = mk(), sg = ctx.createGain();
+        src(buf, 0.97 + 0.06 * c).connect(chain[0]); chain[chain.length - 1].connect(sg).connect(m, 0, c);
+        fs.push(chain); side.push(sg);
+      }
+      m.connect(lv.g).connect(this.master);
+      return { ...lv, fs, side };
+    };
+    W.country = bed(this.pink, () => { const h = filt('highpass', 200, 0.5), l = filt('lowpass', 1400, 0.5); h.connect(l); return [h, l]; }, 0.08);
+    W.grass = bed(this.white, () => { const a = filt('bandpass', 2400, 0.4), l = filt('lowpass', 9000, 0.5); a.connect(l); return [a, l]; }, 0.15);
+    W.wood = bed(this.leaves, () => [filt('bandpass', 2800, 0.45)], 0.12);
+    // (the ears' buffeting kept above about 110 Hz: below that the noise flickers fast, and a small loudspeaker
+    // pushed hard down there buzzes and rattles)
+    W.ear = bed(this.pink, () => { const h = filt('highpass', 110, 0.7), l = filt('lowpass', 400, 0.5); h.connect(l); return [h, l]; }, 0.2);
+    // the three clumps of leaves, each where it stands: the crackle of its leaves, and the crown's sough
+    W.trees = [0, 1, 2].map(() => {
+      const lv = wobbled(0.15 + R() * 0.1), hi = filt('bandpass', 3000, 0.5), lo = filt('bandpass', 600, 0.6), loG = ctx.createGain(); loG.gain.value = 0.6;
+      const pan = new PannerNode(ctx, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 8, rolloffFactor: 1, maxDistance: 10000 });
+      const leaf = src(this.leaves);
+      leaf.connect(hi).connect(lv.g); src(this.pink).connect(lo).connect(loG).connect(lv.g);
+      lv.g.connect(pan).connect(this.master);
+      return { ...lv, hi, lo, leaf, pan, at: null };
+    });
+  }
+  // The wind's speed (m/s) h metres above open farmland, for a wind of mph aloft: the logarithmic profile
+  // u(h) ∝ ln(h / z0), with z0 = 3 cm (short grass and crops), which gives two-fifths of the wind aloft at
+  // 2 m, as src/wind.js takes it near the ground, and the whole of it about 1,000 m up.
+  #windAt(mph, h) { return mph * 0.447 * Math.min(1, 0.4 * Math.log(Math.max(h, 0.3) / 0.03) / Math.log(2 / 0.03)); }
+  // how hard a gust is pushing at (x, z) just now, 0.55 to 1, as the grass and trees are seen to lean there
+  #swayAt(x, z) {
+    const d = windUniforms.uWindDir.value;
+    return 0.55 + 0.45 * (Math.sin(windUniforms.uGustPhase.value - (x * d.x + z * d.y) * 0.045) * 0.5 + 0.5);
+  }
+  #wind(now, wind, A, camera) {
+    if (!this.windBus) return;
+    const W = this.windBus, p = camera.position, gust = Math.max(0, 1 + wind.gust);
+    const set = (prm, v, tc = 0.4) => prm.setTargetAtTime(v, now, tc);
+    // a level and its swell (depth: how much of the level swells)
+    const level = (o, v, depth, tc) => { set(o.g.gain, v, tc); set(o.depth.gain, v * depth, tc); };
+    const REF = 12 * 0.447 * 0.4;                 // (a 12 mph wind's speed at 2 m: the levels' unit)
+    const above = A ? Math.max(0.3, A.above) : 2;
+    // the leaves and the grass begin to sound in a light air
+    const onset = (u) => Math.min(1, Math.max(0, (u - 0.3) / 1.2));
+    // (the wind comes from the side: uWindDir is the way it blows; the camera's right, on the ground)
+    const d = windUniforms.uWindDir.value, f = camera.getWorldDirection(this._wf || (this._wf = p.clone()));
+    const rl = Math.hypot(f.x, f.z) || 1, fromRight = -(d.x * -f.z + d.y * f.x) / rl;
+    // the country round about
+    {
+      const u = this.#windAt(wind.mph, 10) * gust * this.#swayAt(p.x, p.z);
+      const veg = A ? 0.25 + A.far + 0.5 * A.grass : 0.5;
+      level(W.country, 0.009 * veg * (u / REF) ** 2 * onset(u) / (1 + above / 150), 0.3, 1.2);
+      for (const [, l] of W.country.fs) set(l.frequency, 1400 / (1 + above / 200), 1);
+    }
+    // the grass and the corn
+    {
+      const u = this.#windAt(wind.mph, 1) * gust * this.#swayAt(p.x, p.z);
+      // (the field heard from above: a plane of sound falls off only slowly with height, as the logarithm)
+      const hf = Math.max(0, Math.log(300 / Math.max(1.5, above)) / Math.log(300 / 1.5));
+      const g = A ? A.grass : 0, crisp = A ? A.crisp : 0;
+      level(W.grass, 0.02 * g * (u / REF) ** 2 * onset(u) * hf, 0.25, 0.8);
+      for (const [a, l] of W.grass.fs) { set(a.frequency, 2200 + 1800 * crisp, 1); set(l.frequency, 9000 / (1 + above / 20), 0.5); }
+    }
+    // the leaves
+    const KIND = [[3000, 600, 1], [3800, 800, 1.3], [4200, 900, 1.15], [1500, 420, 0.7]];   // crackle, sough (Hz), how fast the crackle
+    // (each slot keeps its clump while that is still among the three; a new one takes a free slot)
+    const want = (A && A.trees ? A.trees : []).slice();
+    for (const sl of W.trees) { const i = want.indexOf(sl.at); if (i >= 0) want[i] = null; }
+    const fresh = want.filter(Boolean);
+    W.trees.forEach((sl) => {
+      const c = sl.at && A && A.trees && A.trees.includes(sl.at) ? sl.at : fresh.shift();
+      if (!c) { level(sl, 0, 0, 0.5); sl.at = null; return; }
+      if (sl.at !== c) {   // (another clump: the slot comes up afresh there)
+        if (sl.at) { for (const prm of [sl.g.gain, sl.depth.gain]) { prm.cancelScheduledValues(now); prm.setValueAtTime(0, now); } }
+        sl.pan.positionX.setValueAtTime(c.x, now); sl.pan.positionY.setValueAtTime(c.y, now); sl.pan.positionZ.setValueAtTime(c.z, now);
+        let fh = 0, fl = 0, fr = 0;
+        for (let k = 0; k < 4; k++) { const s = c.k[k] / c.w; fh += KIND[k][0] * s; fl += KIND[k][1] * s; fr += KIND[k][2] * s; }
+        sl.hi.frequency.setValueAtTime(fh, now); sl.lo.frequency.setValueAtTime(fl, now); sl.leaf.playbackRate.setValueAtTime(fr, now);
+        sl.at = c;
+      }
+      const u = this.#windAt(wind.mph, Math.max(2, c.y - (p.y - above))) * gust * this.#swayAt(c.x, c.z);
+      level(sl, 0.012 * Math.min(2.5, c.w) * (u / REF) ** 2 * onset(u), 0.3, 0.8);
+    });
+    // a wood all round you
+    {
+      const u = this.#windAt(wind.mph, 10) * gust * this.#swayAt(p.x, p.z);
+      level(W.wood, 0.01 * (A ? A.wood : 0) * (u / REF) ** 2 * onset(u), 0.3, 1);
+    }
+    // round your ears: from a stiff breeze on (about 3 m/s at the head, full by about 7)
+    {
+      const u = this.#windAt(wind.mph, above + 1.6) * gust;
+      const on = Math.min(1, Math.max(0, (u - 3) / 4));
+      level(W.ear, Math.min(0.03, 0.0025 * (u / REF) ** 2 * on), 0.3, 0.8);
+      for (const [, l] of W.ear.fs) set(l.frequency, 250 + 60 * u, 1);
+      set(W.ear.side[0].gain, 1 - 0.35 * fromRight, 0.5); set(W.ear.side[1].gain, 1 + 0.35 * fromRight, 0.5);
+    }
+  }
+
+  // ---------------- the rain ----------------
+  // Heard close to, rain is not one hiss but thousands of drops, each landing on something: a soft tick on
+  // the wet earth and a crisper one on the grass; on standing water a wet patter, with the faint, very high
+  // fizz of the tiny bubbles small drops trap (Minnaert's note, about 14 kHz for those) and now and then the
+  // lower "plink" of a big drop's bubble; and on a gun's shield and trail, a short, dull tink. Behind them, the hiss of the rain over the country round about. Each kind is a few seconds
+  // of drops worked out once (in two densities, the second added as a shower grows heavy) and looped: the
+  // earth and the water round you on every side, as much water as there is standing near you; the steel at
+  // the nearest guns, placed there. The drops are heard only near the ground; from high up only the hiss.
+  // (Sources: docs/water-notes.md. The levels are ASSUMED, set by ear against the wind and the guns.)
+  // rain: { k: how hard it is raining (0 to 1), above: the ears' height above the ground (m), water: how
+  // much standing water there is round about (0 to 1), metal: the nearest guns [{ id, x, y, z }] }
+  #rain(now, rain) {
+    const k = rain ? rain.k : 0;
+    if (!this.rainBus) { if (k <= 0) return; this.#rainSetup(); }
+    if (!this.rainBus.slots) return;   // (still being made)
+    const R = this.rainBus, set = (g, v, tc = 0.8) => g.gain.setTargetAtTime(v, now, tc);
+    const near = k > 0 ? 1 / (1 + Math.max(0, rain.above - 2.5) / 5) : 0;
+    const heavy = Math.min(1, Math.max(0, (k - 0.6) / 0.35)), on = k > 0 ? 1 : 0;
+    const water = k > 0 ? Math.min(1, rain.water) : 0;
+    set(R.mud[0], on * 0.12 * near * (1 - 0.5 * water)); set(R.mud[1], 0.12 * near * heavy * (1 - 0.5 * water));
+    set(R.water[0], on * 0.15 * near * water); set(R.water[1], 0.15 * near * heavy * water);
+    set(R.hiss, 0.016 * k); set(R.roar, 0.012 * k * k);
+    const metal = k > 0 && rain.metal ? rain.metal : [];
+    R.slots.forEach((sl, i) => {
+      const m = metal[i];
+      if (!m) { set(sl.g[0], 0, 0.3); set(sl.g[1], 0, 0.3); sl.id = null; return; }
+      if (sl.id !== m.id) {   // (another gun is nearest now: the ping moves to it and comes up there)
+        for (const g of sl.g) { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(0, now); }
+        sl.id = m.id;
+      }
+      sl.pan.positionX.setValueAtTime(m.x, now); sl.pan.positionY.setValueAtTime(m.y, now); sl.pan.positionZ.setValueAtTime(m.z, now);
+      set(sl.g[0], 0.055 * on, 0.5); set(sl.g[1], 0.055 * heavy, 0.5);
+    });
+  }
+  #rainSetup() {
+    const ctx = this.ctx, sr = ctx.sampleRate, LEN = 5, N = sr * LEN, R = Math.random;
+    const lognorm = (s) => Math.exp((R() + R() + R() - 1.5) * s);
+    // a drop on wet earth (a dull tick with a little thud) or on a blade of grass (a crisper, shorter one)
+    const tick = () => {
+      const grass = R() < 0.45, len = Math.floor(sr * (grass ? 0.004 : 0.009)), g = new Float32Array(len);
+      const fc = grass ? 3500 + R() * 4000 : 900 + R() * 1800, a = 1 - Math.exp(-2 * Math.PI * fc / sr), tau = sr * (grass ? 0.0007 : 0.0015);
+      const w = 2 * Math.PI * (140 + R() * 160) / sr;
+      let y = 0;
+      for (let i = 0; i < len; i++) {
+        y += a * ((R() * 2 - 1) - y);
+        g[i] = y * Math.exp(-i / tau) * (grass ? 1.6 : 2.2) + (grass ? 0 : 0.3 * Math.sin(w * i) * Math.exp(-i / (sr * 0.004)));
+      }
+      return g;
+    };
+    // A drop on water: mostly a wet patter, a short splat of noise with a soft, low plop under it as the
+    // little crater it makes closes. Many small drops trap a tiny bubble that rings very high (about 14 kHz
+    // for drops about a millimetre across) and very briefly: together a faint fizz over the water, not a
+    // note. Only now and then does a big drop trap a larger bubble that rings lower, the "plink", its pitch
+    // rising as it rings (MINNAERT, PROSPERETTI, PHILLIPS in docs/water-notes.md). (8 Dec 2026: the plink
+    // was first given to a third of the drops, low; near the guns, where much of the ground is puddled, it
+    // came through as a constant squeaking, and was taken down to what is described here.)
+    const ring = (g, d0, f0, rise, tau, amp) => {
+      let ph = 0;
+      for (let i = d0; i < g.length; i++) {
+        const t = (i - d0) / sr;
+        ph += 2 * Math.PI * f0 * (1 + (rise - 1) * Math.min(1, t / (tau * 3))) / sr;
+        g[i] += amp * Math.sin(ph) * Math.exp(-t / tau) * (1 - Math.exp(-t / 0.0003));
+      }
+    };
+    const drop = () => {
+      const plink = R() < 0.04, fizz = !plink && R() < 0.3;
+      const len = Math.floor(sr * (plink ? 0.04 : 0.014)), g = new Float32Array(len);
+      // the splat: noise through a soft band round 1.5 to 4 kHz, a few milliseconds
+      const fc = 1500 + R() * 2500, k = 1 - Math.exp(-2 * Math.PI * fc / sr), tauS = sr * (0.0008 + R() * 0.0012);
+      let y = 0, lo = 0;
+      for (let i = 0; i < Math.min(len, sr * 0.008); i++) { y += k * ((R() * 2 - 1) - y); lo += 0.15 * (y - lo); g[i] += (y - lo) * Math.exp(-i / tauS) * 2.4; }
+      // the plop: a soft low knock as the crater closes
+      const w = 2 * Math.PI * (220 + R() * 260) / sr, d1 = Math.floor(sr * (0.002 + R() * 0.003));
+      for (let i = d1; i < len; i++) g[i] += 0.18 * Math.sin(w * (i - d1)) * Math.exp(-(i - d1) / (sr * 0.004));
+      if (fizz) ring(g, Math.floor(sr * (0.0005 + R() * 0.0015)), Math.min(sr * 0.42, 12000 + R() * 4000), 1.1, 0.0015 + R() * 0.002, 0.18);
+      if (plink) ring(g, Math.floor(sr * (0.001 + R() * 0.003)), 1400 + R() * 2200, 1.2 + R() * 0.3, 0.003 + R() * 0.004, 0.3);
+      return g;
+    };
+    // a drop on the guns' steel: a click and the plate ringing briefly at a few of its modes (where the drop
+    // lands decides which, and their pitch). A shield is thick, painted plate, wet and filmed with water, so
+    // it is a short, dull tink, not a bright ping (8 Dec 2026: the ring and its level taken down by ear)
+    const ping = () => {
+      const f1 = 600 + R() * 1000, tau = 0.012 + R() * 0.02, len = Math.floor(sr * tau * 3), g = new Float32Array(len);
+      for (let i = 0, n = Math.floor(sr * 0.001); i < n; i++) g[i] = (R() * 2 - 1) * Math.exp(-i / (sr * 0.0002));
+      // (each mode a decaying sine, worked by its recurrence: y[n] = 2r·cos w·y[n−1] − r²·y[n−2])
+      for (const [ratio, amp] of [[1, 1], [1.47, 0.6], [2.09, 0.45], [2.56, 0.3], [3.9, 0.2]]) {
+        const w = 2 * Math.PI * f1 * ratio * (0.96 + R() * 0.08) / sr, r = Math.exp(-Math.sqrt(ratio) / (sr * tau)), a = 0.5 * amp * (0.5 + R()), ph = R() * 6.28;
+        const c1 = 2 * r * Math.cos(w), c2 = r * r;
+        let y2 = a * Math.sin(ph - w) / r, y1 = a * Math.sin(ph);
+        g[0] += y1;
+        for (let i = 1; i < len; i++) { const y = c1 * y1 - c2 * y2; g[i] += y; y2 = y1; y1 = y; }
+      }
+      return g;
+    };
+    // perSec drops at random through LEN seconds (wrapping round, so the loop has no seam), each at its own
+    // level and, in stereo, from its own side; the whole set to rms (louder for more drops)
+    const make = (stereo, perSec, grain, rms) => {
+      const b = ctx.createBuffer(stereo ? 2 : 1, N, sr), ch = stereo ? [b.getChannelData(0), b.getChannelData(1)] : [b.getChannelData(0)];
+      for (let n = Math.round(perSec * LEN); n > 0; n--) {
+        const g = grain(), i0 = Math.floor(R() * N), amp = lognorm(0.9), pan = R() * Math.PI / 2;
+        const gs = stereo ? [Math.cos(pan) * amp, Math.sin(pan) * amp] : [amp];
+        for (let c = 0; c < ch.length; c++) { const d = ch[c], k = gs[c]; for (let i = 0; i < g.length; i++) d[(i0 + i) % N] += g[i] * k; }
+      }
+      let ss = 0;
+      for (const d of ch) for (let i = 0; i < N; i++) ss += d[i] * d[i];
+      const k = rms / Math.sqrt(ss / (N * ch.length) + 1e-12);
+      for (const d of ch) for (let i = 0; i < N; i++) d[i] *= k;
+      return b;
+    };
+    const play = (b, out) => {
+      const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
+      const g = ctx.createGain(); g.gain.value = 0;
+      src.connect(g).connect(out); src.start(0, R() * LEN);
+      return g;
+    };
+    // (made one at a time, a task each, so as not to hold up the picture; the rain is heard once all are made)
+    const jobs = [[true, 120, tick, 0.1], [true, 300, tick, 0.16], [true, 50, drop, 0.1], [true, 130, drop, 0.16], [false, 15, ping, 0.1], [false, 40, ping, 0.16]];
+    const bufs = [];
+    this.rainBus = {};
+    const next = () => {
+      const j = jobs[bufs.length];
+      if (j) { bufs.push(make(...j)); setTimeout(next, 0); return; }
+      Object.assign(this.rainBus, {
+        mud: bufs.slice(0, 2).map((b) => play(b, this.master)),
+        water: bufs.slice(2, 4).map((b) => play(b, this.master)),
+        hiss: this.#loop(this.white, 'bandpass', 3800, 0.35),
+        roar: this.#loop(this.brown, 'lowpass', 600, 0.5),
+        slots: [0, 1].map(() => {
+          const pan = new PannerNode(ctx, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 1.5, rolloffFactor: 1.1, maxDistance: 80 });
+          pan.connect(this.master);
+          return { pan, id: null, g: bufs.slice(4, 6).map((b) => play(b, pan)) };
+        }),
+      });
+    };
+    setTimeout(next, 0);
   }
 
   // Shells in flight. The rush of air round the shell, and the whine of the driving band and fuze, rise
@@ -846,33 +1160,5 @@ export class Audio {
     v.out.gain.cancelScheduledValues(n);
     v.out.gain.setTargetAtTime(0, n, 0.03);
     for (const x of [v.src, v.osc, v.vib]) x.stop(n + 0.2);
-  }
-
-  // Behind everything: the war along the rest of the front, the rumble of other guns and now and then a
-  // machine gun far off.
-  #ambience(now) {
-    const L = this.lis;
-    // guns along the front, miles off to the north and south and beyond the lines: low thuds and rolls
-    if (now > this.front.next) {
-      this.front.next = now + 0.8 + Math.random() * Math.random() * 9;
-      const a = (-60 + Math.random() * 120 - 90) * D2R, r = 2000;            // eastward, broadly
-      const pos = { x: L.x + Math.cos(a) * r * 0.6, y: 50, z: L.z + Math.sin(a) * r };
-      const v = this.#place(pos, { gainOverride: 0.025 + Math.random() * 0.05, wet: 1.4, maxD: 1e9 });
-      if (v) {
-        const t = this.ctx.currentTime + 0.05;
-        this.#nz(v.input, t, { buf: this.brown, dur: 1.5 + Math.random() * 2, type: 'lowpass', f0: 220, f1: 40, peak: 1, attack: 0.02 });
-        if (Math.random() < 0.4) this.#nz(v.input, t + 0.3 + Math.random(), { buf: this.brown, dur: 1.5, type: 'lowpass', f0: 160, f1: 40, peak: 0.6, attack: 0.05 });
-      }
-    }
-    // a machine gun on the front line, a mile off: a burst of a few seconds, the reports blurred together
-    if (now > this.front.mg) {
-      this.front.mg = now + 15 + Math.random() * 45;
-      const pos = { x: -900 + Math.random() * 1800, y: 1, z: -1740 };
-      const v = this.#place(pos, { gainOverride: 0.035, wet: 1.0, maxD: 1e9 });
-      if (v) {
-        const n = 10 + Math.floor(Math.random() * 25), rate = 1 / (7.5 + Math.random() * 1.5);
-        for (let i = 0; i < n; i++) this.#nz(v.input, v.t + i * rate * (0.95 + Math.random() * 0.1), { dur: 0.05, type: 'bandpass', f0: 900, q: 1.2, peak: 0.8, attack: 0.001 });
-      }
-    }
   }
 }

@@ -26,6 +26,10 @@ export const TARGETS = [
   { id: 'second', group: DEEP, name: 'Second-line trench', sub: 'their second position, about 3,300 yds behind their front line', x: -300, z: zSecond(-300), ammo: 'he', look: 70 },
   { id: 'camp', group: DEEP, name: MAP.dry ? 'Reserve camp' : 'Reserve hutments', sub: MAP.dry ? 'a reserve battalion\'s tents beside an olive grove' : 'a reserve battalion\'s huts at the edge of a wood', x: CAMP.x, z: CAMP.z, ammo: 'he', look: 110 },
   { id: 'railhead', group: DEEP, name: 'Railhead and dumps', sub: 'stores and ammunition at the end of a light railway', x: RAILHEAD.x, z: RAILHEAD.z, ammo: 'he', look: 160 },
+  // Your own position: the ground under you at the moment you call for fire on it (src/main.js, markMine),
+  // where it stays as you move on; called again, it moves to where you are then. Not on the map until called.
+  // (pick: its line in the target boxes; said: what the officers call it in their orders)
+  { id: 'mine', group: 'Where you are', name: 'Your position', pick: 'Fire on my position', said: 'the observer\u2019s position', sub: 'where you called for fire', x: 0, z: 0, ammo: 'he', look: 60, mine: true, marked: false },
 ];
 for (const t of TARGETS) t.y = H(t.x, t.z);
 

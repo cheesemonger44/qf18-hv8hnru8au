@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './maps.js';
 import { H } from './ground.js';
+import { waterMaterial } from './water.js';
 import { zBritish, zGerman, zSupport, zBritishSupport, zBritishReserve, OPEN, inWorks, shelledBehind, oldRoadCrossings, nearTrench } from './front.js';
 import { roadPlan, COUNTRY, HEAD, TRENCH_HEADS, HALF, laneZ, nearRoad, roadsAt, sunkenAt, SUNK_DEPTH, SUNKEN } from './roadplan.js';
 
@@ -411,7 +412,7 @@ export function buildRoads(scene, opts = {}) {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2).map((_, k) => (k % 2 ? Math.floor(k / 2 / nP) * 2 : (k / 2 % nP)) / 2), 2));
       const m = new THREE.Mesh(g, roadMats.earth); m.receiveShadow = true; m.name = 'old road under the planks'; group.add(m);
       // water standing in the holes either side of the planks
-      const water = new THREE.MeshStandardMaterial({ color: 0x0c0e0f, roughness: 0.5, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+      const water = waterMaterial(new THREE.MeshStandardMaterial({ color: 0x0c0e0f, roughness: 0.5, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));   // (moving: src/water.js)
       for (let n = 0; n < 40; n++) {
         const p = s[Math.floor(rand() * s.length)], o = (rand() < 0.5 ? -1 : 1) * (1.9 + rand() * 2.2), x = p.x - p.tz * o, z = p.z + p.tx * o;
         const w = new THREE.Mesh(new THREE.CircleGeometry(0.35 + rand() * 0.75, 14).rotateX(-Math.PI / 2).scale(1, 1, 0.5 + rand() * 0.6), water);

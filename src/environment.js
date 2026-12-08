@@ -1,7 +1,7 @@
 // Sky, light, ground, grass, distant trees and clouds.
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { buildFields, buildLandscape, FIELD_GLSL } from './landscape.js';
+import { buildFields, buildLandscape, FIELD_GLSL, FIELD } from './landscape.js';
 import { windUniforms } from './wind.js';
 import { MAP } from './maps.js';
 import { H, buildTerrain } from './ground.js';
@@ -9,6 +9,7 @@ import { onEmplacement, wornAt } from './emplacements.js';
 import { wearAt } from './wear.js';
 import { nearRoad } from './roadplan.js';
 import { nearFootpath } from './footpaths.js';
+import { WATER_GLSL, WATER_UNIFORMS, updateWater } from './water.js';
 import { WEATHER, lightFor, dirFrom, buildNight, buildPrecip, FX, FX_UNIFORMS, FX_NOISE_GLSL, FX_MIST_GLSL, fxPatch, fxMistTau, setUnlitLight } from './sky.js';
 
 // where the sun starts (degrees; azimuth from north, clockwise), until env.setSky places it for the time of day
@@ -233,13 +234,14 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     shader.uniforms.fieldMap = { value: fields.tex };
     shader.uniforms.uGrassC = uGrassC;
     shader.uniforms.uWet = uWet; shader.uniforms.uSnow = uSnow;
+    Object.assign(shader.uniforms, WATER_UNIFORMS);   // (the water's surface: src/water.js)
     Object.assign(shader.uniforms, windUniforms);   // (the gusts running over the standing corn: src/landscape.js)
     shader.uniforms.uSites = { value: Array.from({ length: 10 }, (_, i) => { const st = sites[i]; return st ? new THREE.Vector3(st.x, st.z, st.r || 80) : new THREE.Vector3(0, 0, 0); }) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;\nvWNrm = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;\nuniform sampler2D macroMap;\nuniform sampler2D fieldMap;\nuniform vec2 uGrassC;\nuniform float uWet;\nuniform float uSnow;\nuniform vec3 uSites[10];\nuniform vec2 uWindDir;\nuniform float uWindStr;\nuniform float uGustPhase;\n' + FIELD_GLSL + `
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;\nuniform sampler2D macroMap;\nuniform sampler2D fieldMap;\nuniform vec2 uGrassC;\nuniform float uWet;\nuniform float uSnow;\nuniform vec3 uSites[10];\nuniform vec2 uWindDir;\nuniform float uWindStr;\nuniform float uGustPhase;\n' + FIELD_GLSL + WATER_GLSL + `
         vec4 noTile(sampler2D samp, vec2 x) {
           float l = vnoiseG(x * 0.37) * 7.0, f = fract(l), ia = floor(l), ib = ia + 1.0;
           vec2 offa = sin(vec2(3.0, 7.0) * ia), offb = sin(vec2(3.0, 7.0) * ib);
@@ -280,8 +282,8 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
         #endif
         diffuseColor.rgb *= ${MAP.dry ? 'turf' : 'wornGround(vWPos.xz, turf)'};
         // In rain: the ground wet through, the trodden and churned ground turned to mud, and water standing in
-        // its hollows (the ruts, the footpaths, the low places in broken ground), ringed by the drops falling on
-        // it. Each ring spreads from where a drop fell, one drop at a time in each 25 cm square.
+        // its hollows (the ruts, the footpaths, the low places in broken ground), lying level.
+        vec4 wFp = vec4(dFdx(vWPos.xz), dFdy(vWPos.xz));   // (how far a pixel spans here: for the water, below)
         float mud = uWet * max(gTrod, gChurn);
         diffuseColor.rgb *= (1.0 - 0.32 * uWet) * (1.0 - 0.25 * mud);
         if (uWet > 0.0) {
@@ -289,18 +291,7 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
           float pud = smoothstep(-0.015, -0.04, gBump) * lowK + max(gTrod, gChurn) * smoothstep(0.74, 0.82, fxNoise(vWPos.xz / 1.6 + 3.7) * 0.7 + fxNoise(vWPos.xz / 0.45) * 0.3);
           pud = clamp(pud * uWet, 0.0, 1.0);
           diffuseColor.rgb *= 1.0 - 0.5 * pud;
-          float ring = 0.0;
-          float near = 1.0 - smoothstep(6.0, 16.0, distance(cameraPosition, vWPos));
-          if (pud > 0.01 && near > 0.0) {
-            for (int k = 0; k < 2; k++) {
-              vec2 q = vWPos.xz * 4.0 + float(k) * vec2(0.5, 0.37), c = floor(q);
-              vec2 o = vec2(fxHash(c + 3.1 + float(k) * 9.0), fxHash(c + 7.7 + float(k) * 5.0)) * 0.5 + 0.25;
-              float ph = fract(fxWx.z * 1.1 + fxHash(c + float(k) * 17.0));
-              float d = length(q - c - o) - ph * 0.5;
-              ring += exp(-d * d * 900.0) * (1.0 - ph);
-            }
-          }
-          gBump = mix(gBump, ring * 0.0025 * near, pud);
+          gBump = mix(gBump, 0.0, pud);
           gWater = max(gWater, pud);
         }
         // In snow: lying on the level ground, deeper in its hollows, the tops of the tussocks and the furrows'
@@ -314,8 +305,16 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
           vec3 snow = vec3(0.8, 0.82, 0.86) * (0.94 + 0.08 * fxNoise(vWPos.xz * 3.1));
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(snow, vec3(0.36, 0.34, 0.31) * (0.85 + 0.3 * mac2), trod * 0.85), lie);
         }
+        // Standing water (the puddles above, and the pools in the shell holes: src/front.js): its surface
+        // moving in the wind, ringed by the rain and shivered by blasts (src/water.js). Far off, where its
+        // ripples are too fine to draw, it is only rougher for them.
+        vec4 gWs = vec4(0.0, 0.0, 0.0, 0.1 * clamp(uWindStr, 0.0, 2.0) + 0.12 * uWaterRain);
+        if (gWater > 0.01 && min(length(wFp.xy), length(wFp.zw)) < 0.12) {
+          gWs = waterSurface(vWPos.xz, wFp, fxWx.z, uWindDir, uWindStr);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3), gWs.z * gWater * 0.8);
+        }
       `)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor * (1.0 - 0.15 * uWet) * (1.0 - 0.2 * mud), 0.28 - 0.18 * uWet, gWater);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor * (1.0 - 0.15 * uWet) * (1.0 - 0.2 * mud), 0.28 - 0.18 * uWet + gWs.w, gWater);')
       // the ground's small relief (gBump, metres: furrows, tussocks, ruts, the craters' hollows), as a tilt
       // of the surface for the lighting: the slope of the relief across the pixel, as three.js does a bump map
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -325,7 +324,9 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
           float det = dot(sx, r1);
           vec3 grad = sign(det) * (dFdx(gBump) * r1 + dFdy(gBump) * r2);
           normal = normalize(abs(det) * normal - grad);
-        }`)
+        }
+        // (standing water lies level, its surface sloped only by its own ripples)
+        if (gWater > 0.01) normal = normalize(mix(normal, (viewMatrix * vec4(normalize(vec3(-gWs.x, 1.0, -gWs.y)), 0.0)).xyz, smoothstep(0.0, 0.5, gWater)));`)
       // the far shadows (above): beyond the near shadow map's square, the sun's light is taken off the
       // ground where something out in the landscape stands between it and the sun
       .replace('#include <common>', `#include <common>
@@ -518,6 +519,50 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     const K = THREE.MathUtils.clamp(Math.exp(-h0) * (Math.abs(r) < 1e-3 ? 1 : (1 - Math.exp(-r)) / r), 0.2, 2.2);
     return fd * fd * D * D * K + fxMistTau(a, b);
   };
+  // How much water stands on the ground round (x, z) in rain, 0 to 1, for the sound of the drops on it: the
+  // trodden and blasted ground round the guns, the roads, tracks and paths (where the ground's shader puts
+  // most of its puddles), and a little in the hollows anywhere. Taken at five points, again only when (x, z)
+  // has moved a metre.
+  let swKey = '', swVal = 0;
+  env.standingWater = (x, z) => {
+    const key = `${Math.round(x)},${Math.round(z)}`;
+    if (key === swKey) return swVal;
+    swKey = key;
+    if (MAP.dry) return (swVal = 0);
+    let sum = 0;
+    for (const [dx, dz] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) {
+      const px = x + dx, pz = z + dz, w = wearAt(px, pz);
+      sum += Math.max(wornAt(px, pz), w.path, w.blast, nearRoad(px, pz) < 2 ? 1 : 0, nearFootpath(px, pz) < 1 ? 0.8 : 0);
+    }
+    return (swVal = 0.2 + 0.6 * sum / 5);
+  };
+  // What the wind rustles on the ground round (x, z), for its sound (src/audio.js): grass, 0 (bare earth,
+  // mud, the roads and the trodden ground round the guns) to 1 (hay grass or standing corn), less where snow
+  // lies on it; and crisp, the share of it that is dry and stiff (the ripening corn of the summer, the
+  // bleached grazing of the dry hills). Taken at five points, again only when (x, z) has moved 2 m. (How
+  // much each crop gives is ASSUMED.)
+  const CORN = !!MAP.summer && !MAP.dry;
+  const COVER = [];
+  COVER[FIELD.PASTURE] = 0.5; COVER[FIELD.MEADOW] = 0.85; COVER[FIELD.STUBBLE] = CORN ? 1 : 0.3; COVER[FIELD.PLOUGHED] = 0.05;
+  COVER[FIELD.FALLOW] = 0.6; COVER[FIELD.WOOD] = 0.4; COVER[FIELD.VILLAGE] = 0.3;
+  const cov = { x: 1e9, z: 1e9, bed: 0, grass: 0, crisp: 0 };
+  env.groundCover = (x, z) => {
+    if (Math.hypot(x - cov.x, z - cov.z) >= 2) {
+      cov.x = x; cov.z = z;
+      let g = 0, crisp = 0;
+      for (const [dx, dz] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) {
+        const px = x + dx, pz = z + dz, t = fields.typeAt(px, pz), w = wearAt(px, pz);
+        const bare = Math.max(wornAt(px, pz), w.path, w.blast, nearRoad(px, pz) < 2 ? 1 : 0, nearFootpath(px, pz) < 1 ? 0.8 : 0);
+        const k = (COVER[t] ?? 0.4) * (1 - bare) * (MAP.dry ? 0.6 : 1);
+        g += k;
+        if (MAP.dry || (CORN && t === FIELD.STUBBLE)) crisp += k;
+      }
+      cov.bed = g / 5; cov.crisp = g > 0 ? crisp / g : 0;
+    }
+    cov.grass = cov.bed * (1 - 0.8 * FX.wx[1]);
+    return cov;
+  };
+  env.rainNow = 0;
   let lastT = null;
   env.update = (t, blast, camera, px = 1) => {
     // the mist's banks and the showers drifting with the wind
@@ -532,6 +577,9 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     skyLight.uMistUp.value = up;
     env.clouds.material.uniforms.uMistUp.value = up;
     FX.wx[3] = THREE.MathUtils.clamp(0.4 + 0.4 * here, 0.5, 1);
+    // (how hard it is raining here, for the water's rings and the sound of the rain: none in snow)
+    env.rainNow = sk.W.precip === 'rain' ? FX.wx[3] : 0;
+    updateWater(env.rainNow, cp);
     env.grass.material.userData.uTime.value = t;
     // from far off the blades have shrunk away to nothing, so don't draw them at all
     env.grass.setVisible(Math.hypot(camera.position.x - uGrassC.value.x, camera.position.z - uGrassC.value.y) < 330);
