@@ -132,7 +132,7 @@ const GUNS = [
       boreH: f('3 ft 9 in', S.h45),
       wheels: f('4 ft 8 in, 12 spokes (as the 18-pr’s)', S.m45),
       track: f('5 ft 3 in', S.h45),
-      shield: f('Steel, slotted for high-angle fire; no lower shield', 'README: What works: the 4.5-inch howitzer (museum photographs)'),
+      shield: f('Steel, fixed to the axletree, leaning back, the upper part folding; a hood over the dial sight; no lower shield', S.h45),
       shell: f('35 lb', S.crat),
       natures: f('Shrapnel; H.E. (4.3 lb of amatol); gas (the howitzers’ alone among the field pieces)', 'README: Craters and Gas shell; src/guns/how45.js'),
       loading: f('Separate: shell, then a short brass cartridge of a core and four increments', S.rt45),

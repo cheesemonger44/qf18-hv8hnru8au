@@ -1,7 +1,7 @@
 // Ordnance, QF 4.5-inch Howitzer Mk I: what main.js needs to know about this piece.
 import * as THREE from 'three';
 import { detachmentStep, aimingPostsStep, layingForLineStep, afterRoundStep } from '../tutorial.js';
-import { buildHowitzer, buildHowAmmoPoint, buildShell, buildCartridge, BY, CHAMBER_Z, SHELL_SEAT_Z, recoilLength } from '../howitzer.js';
+import { buildHowitzer, buildHowAmmoPoint, buildShell, buildCartridge, BY, CHAMBER_Z, SHELL_SEAT_Z, recoilLength, QUICK_LOAD } from '../howitzer.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // Range table (4.5-in. How. Mk II, worn gun): muzzle velocity and maximum range for each charge.
@@ -29,7 +29,9 @@ export default {
   projectile: (m, kind) => { const g = new THREE.Group(); const sh = buildShell(m, kind); sh.position.z = 0.21; g.add(sh); return g; },
   BY, CHAMBER_Z, SHELL_SEAT_Z,
   loadStandoff: 0.69,
-  ejectAt: 0.9,                     // the extractor is kicked at the end of the block's travel
+  ejectAt: 0.95,                    // the extractor is kicked at the end of the block's travel
+  quickLoad: QUICK_LOAD,            // to open, the cradle is first brought down to the loading position
+  breechOpenS: 1.6, breechCloseS: 1.3,   // (seconds: cradle down and block out; block in and cradle up)
   recoilLength,
   caseRadius: 0.064, caseMouth: -0.086,
   heBurst: 1.45,                    // 4.3 lb of amatol against the 18-pr's much smaller H.E. filling
@@ -52,13 +54,14 @@ export default {
     breech: ['Breech', 'a square block sliding across the jacket'],
     lever: ['Breech mechanism lever', 'one pull to open, one thrust to close'],
     cradle: ['Cradle', 'buffer, running-out springs & cut-off gear'],
-    shield: ['Shield', 'slotted for high-angle fire'],
+    shield: ['Shield', 'leaning back over the breech; the upper part folds'],
     sight: ['Dial sight', 'No. 7'],
     carrier: ['Sight carrier', 'reciprocating · elevation drum in degrees'],
     clino: ['Sight clinometer', 'angle of sight'],
     elevWheel: ['Elevating handwheel', '−5° to +45°'],
     travWheel: ['Traversing handwheel', '3° each side'],
     arc: ['Elevating arc', null],
+    ql: ['Quick-loading gear', 'frees the cradle to come down level to load'],
     trail: ['Box trail', 'open between the cheeks for the breech'],
     spade: ['Trail spade', null],
     wheel: ['Wheel', '4 ft 8 in · 12 spokes'],

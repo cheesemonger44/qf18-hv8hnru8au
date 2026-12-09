@@ -23,7 +23,8 @@
 //     40 in. of recoil level, 20 in. at 45°. A degree scale on the front cap shows it.
 //   · elevating gear: two toothed arcs pivoted on the trunnions (the sight bracket on the left one),
 //     worked by pinions on a cross shaft, a worm and wormwheel and a handwheel on the left; traverse 3°
-//     each way, the saddle pivoting at its front on the trail.
+//     each way, the saddle pivoting at its front on the trail, by a screw across the trail behind the
+//     axle and a handwheel on the left by the layer's knee.
 //   · separate loading: the shell is rammed first, then a short brass cartridge with a core charge and
 //     four increments, so the charge can be chosen to suit the range
 //   · one-man laying from the left: No. 7 dial sight on a reciprocating carrier with an elevation drum
@@ -44,11 +45,20 @@ export const FACE_Z = 0.757;          // rear face of the jacket: the howitzer i
 export const CHAMBER_Z = 0.506;       // base of the cartridge case = front face of the breech block
 export const SHELL_SEAT_Z = 0.428;    // base of the shell when rammed: driving band in the forcing cone
 const BORE_Z = 0.378;                 // start of the rifling (60.11 in. from the block's face to the muzzle)
-export const SPADE_Z = 2.95;
+export const SPADE_Z = 2.37;           // the spade's upright face (Plate III)
+const TRAIL_END = 2.37;
 export const RECOIL_LEVEL = 1.016, RECOIL_45 = 0.508;   // 40 in. and 20 in.
 export const recoilLength = (elevDeg) => RECOIL_LEVEL - (RECOIL_LEVEL - RECOIL_45) * THREE.MathUtils.clamp(elevDeg / 45, 0, 1);
 const BLOCK_TRAVEL = 0.222;           // the block's left end clears the loading way
 const PIVOT_Z = -0.245;               // the saddle traverses on a pivot at its front, on the trail
+// The quick-loading gear (handbook): the hand lever draws the plungers that lock the cradle to the
+// elevating arcs, and the howitzer and cradle are brought down to the loading position, horizontal, to
+// open the breech and load; the arcs and the sights stay as laid. Coming back, the plungers spring into
+// the arcs again. Over breechT 0 → QUICK_LOAD the cradle comes down; from there to 1 the block is drawn.
+// (With the trail as Plate III draws it, the block would also clear the trail opened at the elevation
+// laid, by about 5 cm at 45°; the loading position is used because the handbook gives it.)
+export const QUICK_LOAD = 0.5;
+const LOAD_DEG = 0;
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -211,11 +221,12 @@ export function buildHowitzer(m, tex) {
   jump.add(body);
 
   // ---- axle and wheels: 4 ft 8 in. wheels on a 5 ft 3 in. track ----
-  // The axle-tree is cranked down between the trail cheeks, so the cradle clears it at 45°.
+  // The axle-tree is a cranked forging, the trail's front end within its cranked portion (handbook);
+  // the rear elevation, Plate IV, shows the crank dropping about 8 in. between the wheels.
   const DROP_Y = 0.53;
   for (const s of [-1, 1]) {
     mesh(cylX(0.048, 0.60), m.steel, body, [s * 0.66, AXLE_Y, 0]);                 // arm out to the hub
-    mesh(new THREE.BoxGeometry(0.33, 0.12, 0.14), m.paint, body, [s * 0.525, AXLE_Y, 0]);
+    mesh(new THREE.BoxGeometry(0.33, 0.10, 0.12), m.paint, body, [s * 0.525, AXLE_Y, 0]);   // (clear of the elevating gear at full traverse)
     rod(0.062, V(s * 0.29, DROP_Y - 0.02, 0), V(s * 0.38, AXLE_Y + 0.02, 0), m.paint, body, 16);
   }
   mesh(new THREE.BoxGeometry(0.64, 0.11, 0.14), m.paint, body, [0, DROP_Y, 0]);
@@ -229,60 +240,111 @@ export function buildHowitzer(m, tex) {
     mesh(cylX(0.072, 0.06), m.paintB, body, [side * 0.67, AXLE_Y, 0]);
   }
 
-  // ---- box trail: two deep cheeks, open between them near the front so the breech can recoil
-  // down between them at high elevation ----
+  // ---- box trail (handbook, Plates III and IV): two flanged steel sides joined by transoms, a tie bolt
+  // and cover plates, the front end within the cranked portion of the axletree. Its top is about 23 in. up
+  // at the axle and runs down at about 14° to the trail end, 7 ft 9 in. behind it; the sides are only 6 to
+  // 8 in. deep. They are close together at the front, where the saddle sits on them, and wider apart
+  // behind, where the breech comes down between them at high elevation and the open block passes over
+  // them. (Heights and length measured off Plate III; the widths, read off the rear elevation, Plate IV,
+  // to about an inch, are estimates.) ----
+  // [z, top, bottom, inner face of the side]
+  const TRAIL = [
+    [-0.10, 0.588, 0.478, 0.190], [0.20, 0.588, 0.452, 0.190], [0.43, 0.555, 0.401, 0.200],
+    [0.63, 0.525, 0.356, 0.218], [0.83, 0.503, 0.315, 0.236], [1.03, 0.457, 0.277, 0.248],
+    [1.22, 0.406, 0.235, 0.255], [1.52, 0.330, 0.170, 0.258], [1.81, 0.243, 0.100, 0.252],
+    [2.02, 0.180, 0.056, 0.232], [2.20, 0.140, 0.012, 0.195], [TRAIL_END, 0.115, 0.010, 0.135],
+  ];
+  const trailAt = (z) => {
+    let i = 0;
+    while (i < TRAIL.length - 2 && z > TRAIL[i + 1][0]) i++;
+    const [z0, t0, b0, x0] = TRAIL[i], [z1, t1, b1, x1] = TRAIL[i + 1];
+    const k = THREE.MathUtils.clamp((z - z0) / (z1 - z0), 0, 1);
+    return { top: t0 + (t1 - t0) * k, bot: b0 + (b1 - b0) * k, x: x0 + (x1 - x0) * k };
+  };
+  // a prism lofted along +z through sections of four corners, each [x, y], anticlockwise seen from behind
+  const loft = (zs, secOf, mat, parent) => {
+    const P = zs.map((z) => secOf(z).map(([x, y]) => [x, y, z])), pos = [];
+    const quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (let i = 0; i < P.length - 1; i++)
+      for (let k = 0; k < 4; k++) quad(P[i][k], P[i][(k + 1) % 4], P[i + 1][(k + 1) % 4], P[i + 1][k]);
+    const f = P[0], l = P[P.length - 1];
+    quad(f[3], f[2], f[1], f[0]); quad(l[0], l[1], l[2], l[3]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    return mesh(geo, mat, parent);
+  };
+  const box2 = (x0, x1, y0, y1) => [[Math.max(x0, x1), y1], [Math.min(x0, x1), y1], [Math.min(x0, x1), y0], [Math.max(x0, x1), y0]];
+  const TZ = TRAIL.map((r) => r[0]);
+  const WEB = 0.016, FL_W = 0.055, FL_T = 0.01;
   for (const s of [-1, 1]) {
-    const a = V(s * 0.275, 0.72, -0.10), b = V(s * 0.125, 0.225, 2.86);
-    const L = a.distanceTo(b);
-    const ch = mesh(taperBox(L, 0.016, 0.30, 0.016, 0.19), m.paint, body);
-    placeBetween(ch, a, b);
-    // flanges top and bottom, turned outwards
-    for (const sy of [-1, 1]) {
-      const fl = mesh(taperBox(L, 0.075, 0.012, 0.06, 0.012), m.paintB, body);
-      placeBetween(fl, a.clone().add(V(s * 0.03, sy * 0.145, 0)), b.clone().add(V(s * 0.024, sy * 0.09, 0)));
-    }
+    // the side, its top and bottom flanges turned outwards
+    loft(TZ, (z) => { const c = trailAt(z); return box2(s * c.x, s * (c.x + WEB), c.bot, c.top); }, m.paint, body);
+    loft(TZ, (z) => { const c = trailAt(z); return box2(s * (c.x + WEB), s * (c.x + WEB + FL_W), c.top - FL_T, c.top); }, m.paintB, body);
+    loft(TZ, (z) => { const c = trailAt(z); return box2(s * (c.x + WEB), s * (c.x + WEB + FL_W), c.bot, c.bot + FL_T); }, m.paintB, body);
     const rv = [];
-    for (let i = 1; i < 24; i++) {
-      const t = i / 24;
-      const p = a.clone().lerp(b, t);
-      const hh = 0.15 + (0.095 - 0.15) * t - 0.018;
-      for (const sy of [-1, 1]) rv.push({ p: p.clone().add(V(s * 0.009, sy * hh, 0)), n: V(s, 0, 0) });
+    for (let i = 1; i < 30; i++) {
+      const z = TRAIL[0][0] + (TRAIL_END - TRAIL[0][0]) * (i / 30), c = trailAt(z);
+      for (const y of [c.top - 0.016, c.bot + 0.016]) rv.push({ p: V(s * (c.x + WEB + 0.001), y, z), n: V(s, 0, 0) });
     }
-    rivets(body, m.paintB, rv, 0.008);
-    // brackets down to the cranked axle, and the bronze guide the saddle's rear shoe slides on
-    mesh(new THREE.BoxGeometry(0.03, 0.24, 0.26), m.paintB, body, [s * 0.275, 0.62, 0.0]);
-    mesh(new THREE.BoxGeometry(0.10, 0.012, 0.13), m.bronze, body, [s * 0.20, 0.595, 0.205]);
-    mesh(new THREE.BoxGeometry(0.03, 0.05, 0.13), m.paintB, body, [s * 0.262, 0.575, 0.205]);
-    // horns forward from the cheeks to the front transom
-    mesh(new THREE.BoxGeometry(0.03, 0.12, 0.21), m.paintB, body, [s * 0.275, 0.56, -0.185]);
+    rivets(body, m.paintB, rv, 0.007);
+    // gunmetal bearing strips on top, the saddle's sliding bed, and the bronze guide clipping its rear shoe
+    mesh(new THREE.BoxGeometry(0.05, 0.008, 0.30), m.bronze, body, [s * 0.215, 0.592, 0.05]);
+    mesh(new THREE.BoxGeometry(0.07, 0.008, 0.13), m.bronze, body, [s * 0.23, 0.592, 0.205]);
+    mesh(new THREE.BoxGeometry(0.012, 0.03, 0.13), m.bronze, body, [s * 0.268, 0.606, 0.205]);
+    mesh(new THREE.BoxGeometry(0.02, 0.006, 0.13), m.bronze, body, [s * 0.255, 0.621, 0.205]);
+    // the front end bolted within the axletree's crank; horns forward to the crosshead
+    mesh(new THREE.BoxGeometry(0.012, 0.12, 0.17), m.paintB, body, [s * (0.190 + WEB + 0.006), 0.53, 0.0]);
+    for (const [y, z] of [[0.50, -0.04], [0.56, -0.04], [0.50, 0.04], [0.56, 0.04]])
+      mesh(cylX(0.011, 0.012, 8), m.steel, body, [s * (0.190 + WEB + 0.016), y, z]);
+    mesh(new THREE.BoxGeometry(0.016, 0.10, 0.20), m.paintB, body, [s * 0.198, 0.535, -0.185]);
   }
-  const cheekAt = (z) => { const t = (z + 0.10) / 2.96; return { x: 0.275 + (0.125 - 0.275) * t, y: 0.72 + (0.225 - 0.72) * t }; };
-  for (const z of [1.85, 2.45]) {
-    const c = cheekAt(z);
-    mesh(new THREE.BoxGeometry(c.x * 2 - 0.02, 0.15, 0.03), m.paintB, body, [0, c.y - 0.02, z]);
+  // transom and tie bolt behind the breech's path, the box for the sight carrier with its hinged lid,
+  // and the cover plates over the end
+  {
+    const c = trailAt(1.64);
+    mesh(new THREE.BoxGeometry(c.x * 2, 0.09, 0.022), m.paintB, body, [0, (c.top + c.bot) / 2, 1.64], [-0.24, 0, 0]);
+    mesh(cylX(0.012, c.x * 2 + 0.07, 10), m.steel, body, [0, c.bot + 0.03, 1.60]);
   }
-  mesh(new THREE.BoxGeometry(0.24, 0.012, 0.5), m.paintB, body, [0, 0.135, 2.62], [0.165, 0, 0]);
+  loft([1.73, 2.09], (z) => { const c = trailAt(z); return box2(-c.x, c.x, c.bot + 0.02, c.top + 0.03); }, m.paintB, body);
+  loft([1.725, 2.095], (z) => { const c = trailAt(z); return box2(-c.x - 0.01, c.x + 0.01, c.top + 0.03, c.top + 0.04); }, m.paint, body);
+  mesh(cylX(0.009, 0.3, 8), m.steel, body, [0, trailAt(1.73).top + 0.04, 1.73]);
+  mesh(new THREE.BoxGeometry(0.05, 0.012, 0.05), m.steel, body, [0, trailAt(2.09).top + 0.035, 2.10], [-0.3, 0, 0]);
+  loft([2.02, TRAIL_END], (z) => { const c = trailAt(z); return box2(-c.x, c.x, c.bot, c.bot + 0.01); }, m.paintB, body);
+  loft([2.12, TRAIL_END], (z) => { const c = trailAt(z); return box2(-c.x - WEB, c.x + WEB, c.top - 0.01, c.top); }, m.paintB, body);
+  {
+    const rv = [];
+    for (let i = 0; i <= 6; i++) {
+      const z = 2.14 + (TRAIL_END - 2.16) * (i / 6), c = trailAt(z);
+      for (const s of [-1, 1]) rv.push({ p: V(s * (c.x - 0.012), c.top + 0.001, z), n: V(0, 1, 0) });
+    }
+    rivets(body, m.paintB, rv, 0.007);
+  }
   // front transom, low, carrying the saddle's pivot and the traversing screw's brackets
   mesh(new THREE.BoxGeometry(0.58, 0.07, 0.08), m.paintB, body, [0, 0.545, PIVOT_Z]);
   mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 16), m.steel, body, [0, 0.605, PIVOT_Z]);
-  // spade, trail eye, handspike
-  const spade = new THREE.Group();
-  spade.position.set(0, 0.16, 2.86);
-  body.add(spade);
-  const spadeShape = new THREE.Shape();
-  spadeShape.moveTo(-0.26, 0); spadeShape.lineTo(0.26, 0); spadeShape.lineTo(0.24, -0.33);
-  spadeShape.lineTo(0.07, -0.46); spadeShape.lineTo(-0.07, -0.46); spadeShape.lineTo(-0.24, -0.33); spadeShape.closePath();
-  const sp = mesh(new THREE.ExtrudeGeometry(spadeShape, { depth: 0.02, bevelEnabled: false }), m.paintB, spade);
-  sp.rotation.x = -0.42;
+  // the trail end with its eye and lifting handles; the float and spade under it (Plates III and IV:
+  // the spade a wedge about 28 in. wide, its upright face behind, some 7 in. into the ground)
+  mesh(new THREE.BoxGeometry(0.27, 0.11, 0.05), m.paintB, body, [0, 0.065, TRAIL_END + 0.02]);
+  mesh(new THREE.TorusGeometry(0.05, 0.016, 10, 24).rotateX(Math.PI / 2), m.steel, body, [0, 0.075, TRAIL_END + 0.085]);
   for (const s of [-1, 1]) {
-    const gus = mesh(new THREE.BoxGeometry(0.014, 0.18, 0.28), m.paintB, spade, [s * 0.125, -0.03, -0.06]);
-    gus.rotation.x = 0.5;
+    rod(0.013, V(s * 0.09, 0.07, TRAIL_END + 0.04), V(s * 0.11, 0.10, TRAIL_END + 0.19), m.steel, body, 8);
+    mesh(new THREE.SphereGeometry(0.016, 8, 6), m.steel, body, [s * 0.11, 0.10, TRAIL_END + 0.19]);
   }
-  mesh(new THREE.TorusGeometry(0.065, 0.017, 10, 24).rotateX(Math.PI / 2), m.steel, body, [0, 0.2, 2.97]);
-  mesh(new THREE.BoxGeometry(0.07, 0.04, 0.12), m.steel, body, [0, 0.2, 2.88]);
-  const hs = mesh(new THREE.CylinderGeometry(0.022, 0.03, 1.3, 12).rotateZ(Math.PI / 2), m.wheel, body, [0, 0.36, 2.35]);
-  hs.rotation.y = 0.02;
-  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.03, 0.06, 0.05), m.steel, body, [s * 0.17, 0.34, 2.35]);
+  mesh(new THREE.BoxGeometry(0.70, 0.014, 0.18), m.paintB, body, [0, 0.007, TRAIL_END - 0.085]);
+  const spadeShape = new THREE.Shape();
+  spadeShape.moveTo(-0.35, 0); spadeShape.lineTo(0.35, 0); spadeShape.lineTo(0.34, -0.12); spadeShape.lineTo(0.30, -0.175);
+  spadeShape.lineTo(-0.30, -0.175); spadeShape.lineTo(-0.34, -0.12); spadeShape.closePath();
+  mesh(new THREE.ExtrudeGeometry(spadeShape, { depth: 0.02, bevelEnabled: false }), m.paintB, body, [0, 0, TRAIL_END - 0.02]);
+  bar(0.60, 0.015, V(0, -0.005, TRAIL_END - 0.17), V(0, -0.165, TRAIL_END - 0.02), m.paintB, body);
+  // the folding traversing lever, hinged on the end of the trail and raised (Plate III)
+  {
+    const h = V(0, trailAt(2.28).top + 0.03, 2.28), dir = V(0, Math.sin(0.52), Math.cos(0.52));
+    for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.012, 0.05, 0.06), m.steel, body, [s * 0.035, h.y - 0.01, h.z]);
+    mesh(cylX(0.012, 0.09, 10), m.steel, body, [h.x, h.y, h.z]);
+    rod(0.03, h, h.clone().addScaledVector(dir, 0.28), m.steel, body, 12);
+    rod(0.022, h.clone().addScaledVector(dir, 0.27), h.clone().addScaledVector(dir, 0.82), m.wheel, body, 10);
+  }
 
   // ---- brake shoes ----
   for (const s of [-1, 1]) {
@@ -293,11 +355,23 @@ export function buildHowitzer(m, tex) {
   }
   mesh(cylX(0.022, 1.5), m.steel, body, [0, AXLE_Y - Math.cos(0.75) * 0.735 + 0.03, Math.sin(0.75) * 0.735 - 0.06]);
 
-  // ---- traversing gear: a screw across the front of the trail, its nut on the saddle ----
-  const TS_Y = 0.67, TS_Z = -0.17, TW_X = -0.46;
-  mesh(cylX(0.017, 0.25 - TW_X - 0.03), m.thread, body, [(0.25 + TW_X + 0.03) / 2, TS_Y, TS_Z]);
-  for (const x of [-0.29, 0.22]) mesh(new THREE.BoxGeometry(0.03, TS_Y - 0.58 + 0.03, 0.10), m.paintB, body, [x, (TS_Y + 0.58 + 0.03) / 2, -0.20]);
-  const travWheel = buildHandwheel(m, 0.09);
+  // ---- traversing gear (H45 text; Plates IV and VII): a nut swivelled to a bracket on the saddle and a
+  // screw swivelled to a bracket fixed to the trail, worked by a handwheel on the left side of the
+  // carriage. Plate VII (scale 1/8) draws the handwheel about 8 in. across, its centre 14½ in. behind and
+  // 16 in. below the trunnions, over its bracket on the trail's side; Plate IV, about 21 in. left of the
+  // centre line and outboard of the elevating handwheel. The screw's lead (½ in.), the nut's place and
+  // the brackets' shapes are ASSUMED. ----
+  const TS_Y = 0.70, TS_Z = 0.37, TW_X = -0.53, TW_R = 0.105, TN_X = -0.27;   // the screw; handwheel; nut
+  const TRAV_TURNS = ((TS_Z - PIVOT_Z) * Math.PI) / 180 / 0.0127;            // turns of the handwheel a degree
+  mesh(cylX(0.017, 0.325), m.thread, body, [-0.51 + 0.325 / 2, TS_Y, TS_Z]);
+  {
+    const ta = trailAt(0.40), bx = -(ta.x + 0.022);   // the bracket, bolted to the trail's left side
+    mesh(new THREE.BoxGeometry(0.012, 0.11, 0.12), m.paintB, body, [bx - 0.006, ta.top - 0.04, 0.40]);
+    for (const dy of [-0.075, -0.005]) for (const dz of [-0.04, 0.04]) mesh(cylX(0.009, 0.02, 6), m.steel, body, [bx - 0.012, ta.top + dy, 0.40 + dz]);
+    bar(0.05, 0.035, V(bx - 0.01, ta.top - 0.01, 0.395), V(-0.455, TS_Y - 0.02, TS_Z), m.paintB, body);
+    mesh(cylX(0.03, 0.05), m.paintB, body, [-0.48, TS_Y, TS_Z]);              // the screw's bearing on it
+  }
+  const travWheel = buildHandwheel(m, TW_R);
   travWheel.position.set(TW_X, TS_Y, TS_Z);
   body.add(travWheel);
 
@@ -309,7 +383,7 @@ export function buildHowitzer(m, tex) {
   const TV = (x, y, z) => V(x, y - AXLE_Y, z - PIVOT_Z);
   const SX = 0.20;     // inner faces of the side plates (clear of the trail's cheeks at full traverse)
   for (const s of [-1, 1]) {
-    const sh = shapeOf([[-0.27, 0.62], [0.22, 0.62], [0.22, 0.80], [0.11, 1.03], [0.07, 1.10], [-0.07, 1.10], [-0.12, 1.02], [-0.27, 0.80]]
+    const sh = shapeOf([[-0.27, 0.60], [0.22, 0.60], [0.22, 0.80], [0.11, 1.03], [0.07, 1.10], [-0.07, 1.10], [-0.12, 1.02], [-0.27, 0.80]]
       .map(([z, y]) => [z - PIVOT_Z, y - AXLE_Y]));
     const pg = new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: false });
     pg.rotateY(-Math.PI / 2);                                  // (shape x → z; depth → -x)
@@ -321,54 +395,227 @@ export function buildHowitzer(m, tex) {
     cap.scale.set(1, 1.05, 1);
     for (const dz of [-0.06, 0.06]) mesh(cylZ(0.009, 0.03, 6).rotateX(Math.PI / 2), m.steel, trav, T(s * (SX + 0.012), TRUNNION.y + 0.03, TRUNNION.z + dz));
     // the rear shoe on its guide
-    mesh(new THREE.BoxGeometry(0.04, 0.02, 0.07), m.steel, trav, T(s * 0.20, 0.611, 0.205));
+    mesh(new THREE.BoxGeometry(0.04, 0.02, 0.07), m.steel, trav, T(s * 0.215, 0.607, 0.205));
     // stiffening flange along the foot, turned in
-    mesh(new THREE.BoxGeometry(0.03, 0.015, 0.49), m.paintB, trav, T(s * (SX - 0.015), 0.628, -0.025));
+    mesh(new THREE.BoxGeometry(0.03, 0.015, 0.49), m.paintB, trav, T(s * (SX - 0.015), 0.608, -0.025));
   }
   // front plate joining the sides, on the pivot
   mesh(new THREE.BoxGeometry(SX * 2 + 0.04, 0.10, 0.025), m.paintB, trav, T(0, 0.67, PIVOT_Z - 0.01));
   mesh(cylZ(0.04, 0.05, 20).rotateX(Math.PI / 2), m.paintB, trav, T(0, 0.635, PIVOT_Z));
-  // the traversing nut, on an arm back from the front plate
-  mesh(new THREE.BoxGeometry(0.06, 0.04, 0.09), m.paintB, trav, T(0, TS_Y + 0.02, (PIVOT_Z + TS_Z) / 2));
-  const nut = mesh(new THREE.BoxGeometry(0.08, 0.07, 0.07), m.steel, trav, T(0, TS_Y, TS_Z));
+  // the traversing nut, swivelled on an upright pin to a bracket back from the left side plate's rear
+  bar(0.03, 0.03, TV(-SX - 0.01, 0.665, 0.19), TV(TN_X, 0.645, TS_Z), m.paintB, trav);
+  mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 10), m.steel, trav, T(TN_X, 0.66, TS_Z));
+  const nut = mesh(new THREE.BoxGeometry(0.07, 0.06, 0.06), m.steel, trav, T(TN_X, TS_Y, TS_Z));
 
-  // ---- shield ----
-  // From museum photographs (IWM London, 1914 gun; Auckland War Memorial Museum): a vertical lower part
-  // with its side wings angled back, an upper part inclined steeply back, a slot up the middle for the
-  // cradle and barrel (down almost to its foot, as the cradle dips through it at -5°), and a window for
-  // the dial sight across the fold on the left. Grouped so the cutaway can take it away.
+  // ---- shield (handbook text; Plates III and IV; photographs: Auckland War Memorial Museum's gun from the
+  // front, a Spanish museum's from front and rear, IWM Q4413 on the Somme in 1916) ----
+  // Fixed in front of the axletree on four brackets and held by two stays from sockets on brackets at the
+  // front of the trail, so it does not traverse with the saddle. Plate III: it stands upright about 3½ in.
+  // in front of the axle from the axletree to about 47 in., then leans back at about 45°; the upper part,
+  // hinged to fold at about 56 in., goes on at the same slope to 5 ft 9 in. (Plate IV), 19 in. behind the
+  // axle. Plate IV: about 4 ft 7 in. wide, the top dipping 2½ in. in the middle, a framed window in the
+  // upper part left of centre; under it a hood, riveted on in front, covers the dial sight's carrier. The
+  // opening for the cradle runs from the foot to just above the barrel (Auckland); its outline here, and
+  // the hood's width, are fitted to the model's moving parts. Grouped so the cutaway can take it away.
   const shieldAll = new THREE.Group();
-  trav.add(shieldAll);
+  body.add(shieldAll);
   const shield = new THREE.Group();
-  shield.position.set(0, 0.0, -0.42 - PIVOT_Z);
   shieldAll.add(shield);
   m.plateDS = m.plateDS || Object.assign(m.plate.clone(), { side: THREE.DoubleSide });
-  const HC = 0.42, WING = 0.28, HV = 0.78, HT = 0.36, SLOT = 0.175, SLOT_Y = 0.045;
-  const TA = THREE.MathUtils.degToRad(40), WA = THREE.MathUtils.degToRad(18);
-  const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-  const WX0 = -0.425, WX1 = -0.275;      // the sight window, notched into both panels across the fold
-  shieldPanel(shield, m.plate, [[-HC, 0], [-SLOT, 0], [-SLOT, HV], [WX1, HV], [WX1, 0.52], [WX0, 0.52], [WX0, HV], [-HC, HV]]);
-  shieldPanel(shield, m.plate, [[SLOT, 0], [HC, 0], [HC, HV], [SLOT, HV]]);
-  const top = new THREE.Group(); top.position.set(0, HV, 0); top.rotation.x = TA; shield.add(top);
-  shieldPanel(top, m.plate, [[-HC, 0], [WX0, 0], [WX0, 0.24], [WX1, 0.24], [WX1, 0], [-SLOT, 0], [-SLOT, HT], [-HC + 0.05, HT], [-HC, HT - 0.05]]);
-  shieldPanel(top, m.plate, [[SLOT, 0], [HC, 0], [HC, HT - 0.05], [HC - 0.05, HT], [SLOT, HT]]);
-  const up = new THREE.Vector3(0, Math.cos(TA) * HT, Math.sin(TA) * HT);
+  const SW = 0.70, FOOT = 0.83, SZ = -0.088, BEND = 1.19;   // half-width; foot; the upright part's front face; the bend
+  const SA = Math.atan2(0.243, 0.24);                        // the lean back, from the upright (about 45°)
+  const HINGE_T = 0.342, TOP_U = 0.455, DIP = 0.087, RC = 0.07;   // along the slope: bend to hinge, hinge to top
+  const slopeZ = (y) => SZ + (y - BEND) * Math.tan(SA);
+  const onSlope = (x, t) => V(x, BEND + t * Math.cos(SA), SZ + t * Math.sin(SA));   // front face, t up the slope
+  const N_UP = V(0, 0, -1), N_SLOPE = V(0, Math.sin(SA), -Math.cos(SA)), BACK = V(0, -Math.sin(SA), Math.cos(SA));
+  const HP = onSlope(0, HINGE_T);
+  const dipAt = (x) => (Math.abs(x + 0.01) < 0.18 ? DIP * 0.5 * (1 + Math.cos(Math.PI * (x + 0.01) / 0.18)) : 0);
+  const arcPts = (cx, cy, r, a0, a1, n = 6) => Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+  // the upright part, either side of the opening (open at the foot and at the bend), notched for the worm
+  const SLOT_LOW = [[-0.245, 1.135], [-0.20, 1.152], [-0.165, 1.172], [-0.15, BEND]];
+  shieldPanel(shield, m.plate, [[-SW, FOOT], [-0.425, FOOT], [-0.425, 0.905], [-0.355, 0.905], [-0.355, FOOT],
+    [-0.245, FOOT], ...SLOT_LOW, [-SW, BEND]], [], [0, 0, SZ]);
+  shieldPanel(shield, m.plate, [[0.245, FOOT], [SW, FOOT], [SW, BEND], ...SLOT_LOW.map(([x, y]) => [-x, y]).reverse()], [], [0, 0, SZ]);
+  // the sloping part up to the hinge: the opening arched over the barrel, and on the left, under the hood,
+  // the opening for the dial sight and its carrier
+  const SLOT_UP = [[-0.15, 0], [-0.135, 0.04], [-0.12, 0.09], [-0.10, 0.125], [-0.08, 0.146], [-0.05, 0.16], [0, 0.166]];
+  const SIGHT_X0 = -0.44, SIGHT_X1 = -0.155;
+  shieldPanel(shield, m.plate, [[-SW, 0], ...SLOT_UP, ...SLOT_UP.slice(0, -1).reverse().map(([x, t]) => [-x, t]), [SW, 0],
+    [SW, HINGE_T], [SIGHT_X1, HINGE_T], [SIGHT_X1, 0.05], [SIGHT_X0, 0.05], [SIGHT_X0, HINGE_T], [-SW, HINGE_T]], [], [0, BEND, SZ], [SA, 0, 0]);
+  // the upper part, hinged to fold: rounded corners, the dip in the top, the window
+  const upper = new THREE.Group();
+  upper.position.copy(HP);
+  upper.rotation.x = SA;
+  shield.add(upper);
+  // The window (wide enough for the layer's helmet). Plate IV draws its upper corners about 1½ in. round;
+  // the photographs (AK, ES and FP, at the Firepower museum) show the inner one swept round in a long
+  // curve under the dip in the top and the outer one tighter, and the edge framed by an angle on the back.
+  // The radii and the frame's depth are ASSUMED from them.
+  const WX0 = -0.46, WX1 = -0.13, WTOP = TOP_U - 0.068;
+  const WRI = [0.085, 0.12], WRO = [0.035, 0.05], WFR = 0.02;   // corners across and up the slope; the frame
+  const ellPts = (cx, cy, rx, ry, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+  });
+  const winEdge = (d) => [[WX0 - d, 0], ...ellPts(WX0 + WRO[0], WTOP - WRO[1], WRO[0] + d, WRO[1] + d, Math.PI, Math.PI / 2, 8),
+    ...ellPts(WX1 - WRI[0], WTOP - WRI[1], WRI[0] + d, WRI[1] + d, Math.PI / 2, 0, 16), [WX1 + d, 0]];   // up, across, down
+  const topEdge = [];
+  for (let i = 1; i < 28; i++) { const x = SW - RC - (i * 2 * (SW - RC)) / 28; topEdge.push([x, TOP_U - dipAt(x)]); }
+  shieldPanel(upper, m.plate, [[-SW, 0], ...winEdge(0), [SW, 0], ...arcPts(SW - RC, TOP_U - RC, RC, 0, Math.PI / 2),
+    ...topEdge, ...arcPts(-SW + RC, TOP_U - RC, RC, Math.PI / 2, Math.PI)]);
+  // the hood (AK from the front; ES and FP from the front left; Plates III and IV): a cowl of thin plate
+  // over the dial sight's carrier, its front turned round into its sides, deepest at the top, where the
+  // shield leans away behind it, and narrowing to a rounded foot on the upright part; open at the top, its
+  // rim at about 57 in. (Plate III), and riveted to the shield along a flange. ASSUMED: its plan (a
+  // superellipse), the curve of its foot, the bead round its rim and the rivets on its face.
+  const HX0 = -0.445, HX1 = -0.15, HROOF = 1.425, HY0 = 1.14, HYW = 1.225;   // sides; rim; foot; full width from
+  const HCX = (HX0 + HX1) / 2, HW = (HX1 - HX0) / 2, HE = 2 / 2.6;
+  const hoodFront = [[SZ - 0.003, 1.14], [-0.12, 1.152], [-0.145, 1.178], [-0.158, 1.215], [-0.16, 1.25],
+    [-0.16, 1.395], [-0.155, 1.414], [-0.142, HROOF]];   // (z, y), bottom to top: the front on its centre line
+  const frontZ = (y) => {
+    let i = 0;
+    while (i < hoodFront.length - 2 && y > hoodFront[i + 1][1]) i++;
+    const [z0, y0] = hoodFront[i], [z1, y1] = hoodFront[i + 1];
+    return z0 + (z1 - z0) * THREE.MathUtils.clamp((y - y0) / (y1 - y0), 0, 1);
+  };
+  const backZ = (y) => (y <= BEND ? SZ : slopeZ(y));
+  const hoodW = (y) => HW * Math.sqrt(Math.max(0, 1 - (1 - THREE.MathUtils.clamp((y - HY0) / (HYW - HY0), 0, 1)) ** 2));
+  const hoodAt = (y, u) => {   // u from -1 (its left side, on the shield) through 0 (the front) to 1
+    const sn = Math.sin((u * Math.PI) / 2), cs = Math.cos((u * Math.PI) / 2), zb = backZ(y);
+    return V(HCX + hoodW(y) * Math.sign(sn) * Math.abs(sn) ** HE, y, zb + (frontZ(y) - zb) * Math.abs(cs) ** HE);
+  };
+  const hoodYs = [...Array.from({ length: 10 }, (_, i) => HY0 + (HYW - HY0) * (1 - Math.cos((i / 10) * (Math.PI / 2)))),
+    ...Array.from({ length: 25 }, (_, i) => HYW + ((HROOF - HYW) * i) / 24)];
+  {
+    const NU = 28, pos = [], idx = [];
+    for (const y of hoodYs) for (let j = 0; j <= NU; j++) pos.push(...hoodAt(y, -1 + (2 * j) / NU).toArray());
+    for (let i = 0; i + 1 < hoodYs.length; i++) {
+      for (let j = 0; j < NU; j++) {
+        const a = i * (NU + 1) + j, c = a + NU + 1;
+        idx.push(a, a + 1, c + 1, a, c + 1, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    mesh(geo, m.plateDS, shield);
+    const rim = Array.from({ length: 29 }, (_, j) => hoodAt(HROOF, -1 + j / 14));
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim), 48, 0.005, 6), m.plate, shield);
+  }
+  // its flange, lying on the shield round its foot and up its sides (not over the opening for the cradle)
+  const hoodRv = [];
+  {
+    const slotX = (y) => {   // the upright part's edge by the opening for the cradle
+      if (y <= SLOT_LOW[0][1]) return SLOT_LOW[0][0];
+      let i = 0;
+      while (i < SLOT_LOW.length - 2 && y > SLOT_LOW[i + 1][1]) i++;
+      const [x0, y0] = SLOT_LOW[i], [x1, y1] = SLOT_LOW[i + 1];
+      return x0 + (x1 - x0) * THREE.MathUtils.clamp((y - y0) / (y1 - y0), 0, 1);
+    };
+    const onPlate = ([x, y]) => y > BEND || x < slotX(y);
+    const at = ([x, y], dz = 0.0015) => V(x, y, backZ(y) - dz);
+    const path = [...[...hoodYs].reverse().map((y) => [HCX - hoodW(y), y]), ...hoodYs.slice(1).map((y) => [HCX + hoodW(y), y])];
+    const rows = path.map((pt, k) => {
+      const a = path[Math.max(0, k - 1)], b = path[Math.min(path.length - 1, k + 1)];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l;
+      return [pt, [pt[0] + nx * 0.022, pt[1] + ny * 0.022], [pt[0] + nx * 0.011, pt[1] + ny * 0.011]];
+    });
+    const p = [];
+    for (let k = 0; k + 1 < rows.length; k++) {
+      const [a, b] = rows[k], [c, d] = rows[k + 1];
+      if (![a, b, c, d].every(onPlate)) continue;
+      p.push(...at(a).toArray(), ...at(b).toArray(), ...at(d).toArray(), ...at(a).toArray(), ...at(d).toArray(), ...at(c).toArray());
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    geo.computeVertexNormals();
+    mesh(geo, m.plateDS, shield);
+    // rivets along it, and two rows on the hood's face where it turns into its sides (AK)
+    for (let k = 1, l = 0; k < rows.length; k++) {
+      const a = rows[k - 1][2], b = rows[k][2];
+      l += Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 0.05 || !onPlate(rows[k][1])) continue;
+      l = 0;
+      hoodRv.push({ p: at(b, 0.0005).addScaledVector(b[1] > BEND ? N_SLOPE : N_UP, 0.001), n: b[1] > BEND ? N_SLOPE : N_UP });
+    }
+    for (const u of [-0.62, 0.62]) {
+      for (const y of [1.20, 1.265, 1.33, 1.395]) {
+        const c = hoodAt(y, u), d = 0.004;
+        const n = hoodAt(y, u + d).sub(hoodAt(y, u - d)).cross(hoodAt(y + d, u).sub(hoodAt(y - d, u))).normalize();
+        if (n.dot(c.clone().sub(V(HCX, y, backZ(y)))) < 0) n.negate();
+        hoodRv.push({ p: c.addScaledVector(n, 0.001), n });
+      }
+    }
+  }
+  const strip = (rows) => {   // quads between successive [left, right] pairs of points
+    const p = [];
+    for (let i = 0; i + 1 < rows.length; i++) {
+      const [a, b] = rows[i], [c, d] = rows[i + 1];
+      p.push(...a.toArray(), ...b.toArray(), ...d.toArray(), ...a.toArray(), ...d.toArray(), ...c.toArray());
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    geo.computeVertexNormals();
+    return mesh(geo, m.plateDS, shield);
+  };
+  upper.add(strip(winEdge(0).map(([x, t]) => [V(x, t, 0.007), V(x, t, 0.007 + WFR)])));   // the window's frame
+  // rivets: round the edges, along the hinge, round the window and the hood's flanges
   const rv = [];
+  const upright = (x, y) => {   // (none in the openings)
+    if ((x > -0.435 && x < -0.345 && y < 0.915) || (Math.abs(x) < 0.255 && y < BEND)) return;
+    rv.push({ p: V(x, y, SZ - 0.001), n: N_UP });
+  };
+  const sloped = (x, t) => {
+    if ((x > (t < HINGE_T ? SIGHT_X0 : WX0) - 0.01 && x < (t < HINGE_T ? SIGHT_X1 : WX1) + 0.01 && t > 0.04 && t < HINGE_T + WTOP + 0.005)
+      || (Math.abs(x) < 0.16 && t < 0.18)) return;
+    rv.push({ p: onSlope(x, t).addScaledVector(N_SLOPE, 0.001), n: N_SLOPE });
+  };
   for (const s of [-1, 1]) {
-    shieldPanel(shield, m.plate, s < 0 ? rect(-WING, 0, 0, HV) : rect(0, 0, WING, HV), [], [s * HC, 0, 0], [0, -s * WA, 0]);
-    const p1 = V(s * HC, HV, 0.0035), p2 = V(s * (HC + WING * Math.cos(WA)), HV, WING * Math.sin(WA) + 0.0035);
-    quadPlate(shield, m.plateDS, s < 0 ? [p2, p1, p1.clone().add(up), p2.clone().add(up).add(V(0, -0.05, 0))]
-      : [p1, p2, p2.clone().add(up).add(V(0, -0.05, 0)), p1.clone().add(up)]);
-    for (let i = 0; i <= 8; i++) rv.push({ p: V(s * (0.2 + i * 0.027), 0.02, -0.002), n: V(0, 0, -1) });
-    for (let i = 0; i <= 11; i++) rv.push({ p: V(s * (HC - 0.012), 0.03 + i * 0.065, -0.002), n: V(0, 0, -1) });
+    for (let y = FOOT + 0.025; y < BEND; y += 0.07) upright(s * (SW - 0.015), y);
+    for (let t = 0.03; t < HINGE_T + TOP_U - RC; t += 0.07) sloped(s * (SW - 0.015), t);
+    for (let x = 0.29; x < SW - 0.03; x += 0.06) { upright(s * x, FOOT + 0.015); sloped(s * x, HINGE_T - 0.015); sloped(s * x, HINGE_T + 0.015); }
   }
-  for (const [x0, x1] of [[-HC, WX0], [WX1, -SLOT], [SLOT, HC]]) mesh(new THREE.BoxGeometry(x1 - x0, 0.03, 0.03), m.paintB, shield, [(x0 + x1) / 2, HV - 0.005, 0.02]);
-  for (const s of [-1, 1]) {
-    mesh(new THREE.BoxGeometry(HC - SLOT, 0.035, 0.03), m.paintB, shield, [s * (HC + SLOT) / 2, 0.02, 0.02]);
-    mesh(new THREE.BoxGeometry(0.03, HV - SLOT_Y, 0.03), m.paintB, shield, [s * (SLOT + 0.015), (HV + SLOT_Y) / 2, 0.02]);
+  for (let x = -0.10; x < 0.27; x += 0.06) { sloped(x, HINGE_T - 0.015); sloped(x, HINGE_T + 0.015); }
+  {   // round the window, through its frame, evenly spaced along its edge
+    const e = winEdge(0.018), len = [0];
+    for (let i = 1; i < e.length; i++) len.push(len[i - 1] + Math.hypot(e[i][0] - e[i - 1][0], e[i][1] - e[i - 1][1]));
+    for (let l = 0.03, i = 1; l < len[len.length - 1] - 0.02; l += 0.06) {
+      while (len[i] < l) i++;
+      const f = (l - len[i - 1]) / (len[i] - len[i - 1]);
+      const x = e[i - 1][0] + f * (e[i][0] - e[i - 1][0]), t = HINGE_T + e[i - 1][1] + f * (e[i][1] - e[i - 1][1]);
+      rv.push({ p: onSlope(x, t).addScaledVector(N_SLOPE, 0.001), n: N_SLOPE });
+    }
   }
+  rv.push(...hoodRv);
   rivets(shield, m.paintB, rv, 0.008);
-  for (const s of [-1, 1]) bar(0.025, 0.025, TV(s * 0.5, 1.26, -0.405), TV(s * (SX + 0.03), 0.80, -0.12), m.paintB, shieldAll);
+  // on the back: the hinges, the sliding bolts that hold the upper part up, the edge angles
+  for (const x of [-0.04, 0.27]) {
+    mesh(cylX(0.013, 0.10, 12), m.paintB, shield, HP.clone().addScaledVector(BACK, 0.02).setX(x).toArray());
+    for (const dt of [-0.045, 0.045]) {
+      mesh(new THREE.BoxGeometry(0.09, 0.08, 0.006), m.paintB, shield, onSlope(x, HINGE_T + dt).addScaledVector(BACK, 0.010).toArray(), [SA, 0, 0]);
+    }
+  }
+  for (const s of [-1, 1]) {
+    mesh(new THREE.BoxGeometry(0.035, 0.17, 0.008), m.paintB, shield, onSlope(s * 0.56, HINGE_T + 0.14).addScaledVector(BACK, 0.011).toArray(), [SA, 0, 0]);
+    rod(0.008, onSlope(s * 0.56, HINGE_T - 0.035).addScaledVector(BACK, 0.02), onSlope(s * 0.56, HINGE_T + 0.20).addScaledVector(BACK, 0.02), m.steel, shield);
+    mesh(new THREE.BoxGeometry(0.05, 0.04, 0.03), m.paintB, shield, onSlope(s * 0.56, HINGE_T - 0.04).addScaledVector(BACK, 0.022).toArray(), [SA, 0, 0]);
+    mesh(new THREE.BoxGeometry(0.025, BEND - FOOT, 0.02), m.paintB, shield, [s * (SW - 0.0125), (FOOT + BEND) / 2, SZ + 0.017]);
+    mesh(new THREE.BoxGeometry(0.025, HINGE_T + TOP_U - RC, 0.02), m.paintB, shield,
+      onSlope(s * (SW - 0.0125), (HINGE_T + TOP_U - RC) / 2).addScaledVector(BACK, 0.017).toArray(), [SA, 0, 0]);
+    // the brackets down to the axletree (the outer two at the pipe boxes)
+    for (const x of [0.50, 0.62]) mesh(new THREE.BoxGeometry(0.02, 0.20, 0.032), m.paintB, shield, [s * x, 0.80, SZ + 0.023]);
+    // the stays, from sockets on brackets in front of the trail up to eyes on the shield's face
+    const foot = V(s * 0.27, 0.655, -0.36), head = V(s * 0.55, 1.215, slopeZ(1.215) - 0.03);
+    rod(0.012, foot, head, m.paintB, shield);
+    mesh(new THREE.BoxGeometry(0.03, 0.045, 0.034), m.paintB, shield, [s * 0.55, 1.215, slopeZ(1.215) - 0.016]);
+    mesh(cylZ(0.021, 0.05, 12).rotateX(Math.PI / 2), m.paintB, shield, [s * 0.27, 0.655, -0.36]);
+    mesh(new THREE.BoxGeometry(0.04, 0.035, 0.17), m.paintB, shield, [s * 0.27, 0.63, -0.285]);
+  }
+  // the spare-parts case in its leather, strapped low on the face, right of the opening (a museum photograph)
+  mesh(new THREE.BoxGeometry(0.30, 0.14, 0.11), m.leather, shield, [0.45, 0.79, SZ - 0.062]);
+  for (const x of [0.36, 0.54]) mesh(new THREE.BoxGeometry(0.025, 0.16, 0.004), m.leather, shield, [x, 0.87, SZ - 0.003]);
 
   // ---- elevating gear (left): handwheel → bevel pair → worm and wormwheel → cross shaft with two pinions ----
   // The cross shaft runs under the cradle just clear of it at every elevation; its pinions work two
@@ -417,6 +664,11 @@ export function buildHowitzer(m, tex) {
   const elev = new THREE.Group();
   elev.position.set(...T(TRUNNION.x, TRUNNION.y, TRUNNION.z));
   trav.add(elev);
+  // the elevating arcs, pivoted on the trunnions, with the sight carrier on the left one's bearing: they
+  // stay at the elevation laid when the cradle is freed from them and brought down to load
+  const arcs = new THREE.Group();
+  arcs.position.copy(elev.position);
+  trav.add(arcs);
 
   // ---- cradle: a hollow U-shaped trough under the howitzer ----
   const CW = 0.114, CWI = 0.102, CB = -0.196;      // half-widths outside and in; centre of the round bottom
@@ -474,30 +726,39 @@ export function buildHowitzer(m, tex) {
   // ---- elevating arcs, pivoted on the trunnions (in action locked to the cradle by its spring plungers) ----
   const ARC_A0 = THREE.MathUtils.degToRad(-30), ARC_A1 = THREE.MathUtils.degToRad(32);   // behind / ahead of straight down
   const arcPt = (a, r) => [-r * Math.sin(a), -r * Math.cos(a)];        // (z, y) in the cradle's frame
+  const plungers = [];
   for (const s of [-1, 1]) {
     const pts = [];
     for (let i = 0; i <= 24; i++) pts.push(arcPt(ARC_A0 + (ARC_A1 - ARC_A0) * (i / 24), ARC_R - 0.006));
     for (let i = 24; i >= 0; i--) pts.push(arcPt(ARC_A0 + (ARC_A1 - ARC_A0) * (i / 24), ARC_R - 0.05));
     const ag = new THREE.ExtrudeGeometry(shapeOf(pts), { depth: 0.016, bevelEnabled: false });
     ag.rotateY(-Math.PI / 2);
-    mesh(ag, m.paintB, elev, [s * ARC_X + 0.008, 0, 0]);
+    mesh(ag, m.paintB, arcs, [s * ARC_X + 0.008, 0, 0]);
     for (let i = 0; i <= 34; i++) {
       const a = ARC_A0 + 0.02 + (ARC_A1 - ARC_A0 - 0.04) * (i / 34), [z, y] = arcPt(a, ARC_R);
-      mesh(new THREE.BoxGeometry(0.016, 0.011, 0.008), m.steel, elev, [s * ARC_X, y, z], [-a, 0, 0]);
+      mesh(new THREE.BoxGeometry(0.016, 0.011, 0.008), m.steel, arcs, [s * ARC_X, y, z], [-a, 0, 0]);
     }
     // the arm up to the bearing on the trunnion, with a strut to the arc's front end
-    mesh(new THREE.BoxGeometry(0.016, ARC_R - 0.09, 0.05), m.paintB, elev, [s * ARC_X, -(ARC_R - 0.05 + 0.045) / 2, 0]);
-    const st = mesh(new THREE.BoxGeometry(0.014, 0.03, 1), m.paintB, elev);
+    mesh(new THREE.BoxGeometry(0.016, ARC_R - 0.09, 0.05), m.paintB, arcs, [s * ARC_X, -(ARC_R - 0.05 + 0.045) / 2, 0]);
+    const st = mesh(new THREE.BoxGeometry(0.014, 0.03, 1), m.paintB, arcs);
     { const [z1, y1] = arcPt(ARC_A1 - 0.04, ARC_R - 0.03); const a = V(s * ARC_X, -0.04, -0.03), b = V(s * ARC_X, y1, z1); placeBetween(st, a, b); st.scale.z = a.distanceTo(b); }
-    mesh(cylX(0.052, 0.022), m.paintB, elev, [s * ARC_X, 0, 0]);
-    // the locking gear's spring plunger, on the cradle, into the arc's rear end
+    mesh(cylX(0.052, 0.022), m.paintB, arcs, [s * ARC_X, 0, 0]);
+    // the locking gear's spring plunger, in a housing on the cradle, shot into a hole in the arc's rear end
     const [pz, py] = arcPt(ARC_A0 + 0.1, ARC_R - 0.028);
-    mesh(new THREE.BoxGeometry(ARC_X - 0.08, 0.03, 0.05), m.paintB, elev, [s * (0.08 + ARC_X) / 2, py, pz]);
-    mesh(cylX(0.008, 0.03), m.steel, elev, [s * (ARC_X - 0.018), py, pz]);
+    mesh(new THREE.BoxGeometry(ARC_X - 0.092, 0.03, 0.05), m.paintB, elev, [s * (0.08 + ARC_X - 0.012) / 2, py, pz]);
+    const pl = new THREE.Group();
+    pl.position.set(s * (ARC_X - 0.018), py, pz);
+    pl.userData.side = s;
+    elev.add(pl);
+    mesh(cylX(0.008, 0.03), m.steel, pl);
+    plungers.push(pl);
   }
-  // the cradle locking gear's hand lever, across the rear of the cradle
-  mesh(cylX(0.008, 0.25), m.steel, elev, [0, -0.325, 0.52]);
-  mesh(new THREE.BoxGeometry(0.02, 0.012, 0.12), m.steel, elev, [0.13, -0.325, 0.56]);
+  // the locking gear's hand lever, across the rear of the cradle: raised, it draws the plungers
+  const lockLever = new THREE.Group();
+  lockLever.position.set(0, -0.325, 0.52);
+  elev.add(lockLever);
+  mesh(cylX(0.008, 0.25), m.steel, lockLever);
+  mesh(new THREE.BoxGeometry(0.02, 0.012, 0.12), m.steel, lockLever, [0.13, 0, 0.04]);
   for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.012, 0.05, 0.03), m.paintB, elev, [s * 0.06, -0.31, 0.52]);
 
   // ---- variable recoil: cam, bar, crank and rod (the handbook's description and plates) ----
@@ -514,7 +775,7 @@ export function buildHowitzer(m, tex) {
   mesh(new THREE.BoxGeometry(0.014, ROLL_Y - MM.y + 0.01, 0.022), m.steel, cutBar, [0, (ROLL_Y + MM.y) / 2, 0]);
   mesh(cylX(0.005, CAM_X - BAR.x + 0.004), m.steel, cutBar, [(CAM_X - BAR.x) / 2, ROLL_Y, 0]);
   mesh(cylX(0.01, 0.01, 16), m.steel, cutBar, [CAM_X - BAR.x - 0.002, ROLL_Y, 0]);          // roller
-  for (const y of [-0.06, 0.04]) mesh(new THREE.BoxGeometry(0.03, 0.025, 0.04), m.paintB, elev, [BAR.x, y, BAR.z]);   // guides
+  for (const y of [-0.06, 0.04]) mesh(new THREE.BoxGeometry(0.018, 0.025, 0.04), m.paintB, elev, [BAR.x, y, BAR.z]);   // guides
   mesh(new THREE.BoxGeometry(0.02, 0.18, 0.035), m.paintB, elev, [0.147, -0.03, BAR.z - 0.034]);                     // on the bracket
   // the cam: a plate on the capsquare with the groove the roller follows from -5° to 45°
   {
@@ -605,18 +866,20 @@ export function buildHowitzer(m, tex) {
   // ---- reciprocating sight carrier (left) with elevation drum, sight clinometer and dial sight ----
   // It hangs on the bracket fixed to the bearing of the left-hand arc. The layer sets the elevation on the
   // drum, which tilts the sight down on its carrier by that amount; he then elevates until the sight is
-  // back on the aiming point (and the clinometer bubble central). The eyepiece is 4 ft 8 in. up.
-  const CAR = V(-0.30, 0.02, 0.10);
+  // back on the aiming point (and the clinometer bubble central). Plates III and IV stand the dial sight in
+  // the window of the shield's upper part, its head about 61 in. up, 5½ in. behind the axle and 11 in. left
+  // of the centre line, with the carrier under it behind the hood; the bracket's shape is ASSUMED.
+  const SIGHT_AT = V(-0.285, 0.345, 0.15);                                    // the dial sight's base, at 0°
+  const CAR = V(SIGHT_AT.x + 0.06, SIGHT_AT.y - 0.14, SIGHT_AT.z + 0.08);     // the carrier's pivot
   {
-    const up1 = mesh(new THREE.BoxGeometry(0.02, 0.12, 0.04), m.paintB, elev, [-ARC_X - 0.012, 0.055, 0.03]);
-    up1.rotation.x = -0.25;
-    mesh(new THREE.BoxGeometry(-CAR.x - ARC_X + 0.01, 0.03, 0.045), m.paintB, elev, [(CAR.x - ARC_X) / 2, 0.11, 0.06]);
-    mesh(new THREE.BoxGeometry(0.03, 0.10, 0.04), m.paintB, elev, [CAR.x + 0.02, 0.07, 0.08]);
+    const BX = -ARC_X - 0.011;                                                // up from the arc's bearing
+    bar(0.012, 0.045, V(BX, 0.035, 0.0), V(BX, CAR.y - 0.015, CAR.z - 0.025), m.paintB, arcs);
+    mesh(cylX(0.03, 0.026), m.paintB, arcs, [BX, CAR.y, CAR.z]);
   }
-  mesh(cylX(0.022, 0.06), m.steel, elev, [CAR.x + 0.02, CAR.y, CAR.z]);
+  mesh(cylX(0.022, 0.06), m.steel, arcs, [CAR.x + 0.02, CAR.y, CAR.z]);
   const recip = new THREE.Group();
   recip.position.copy(CAR);
-  elev.add(recip);
+  arcs.add(recip);
   mesh(new THREE.BoxGeometry(0.05, 0.11, 0.10), m.paintB, recip, [-0.02, 0.05, 0]);
   mesh(new THREE.BoxGeometry(0.03, 0.02, 0.2), m.paintB, recip, [-0.02, 0.0, 0.04]);
   const elevDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.04, 48).rotateZ(Math.PI / 2),
@@ -634,9 +897,10 @@ export function buildHowitzer(m, tex) {
   mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 16).rotateX(Math.PI / 2), m.vial, clino, [0, 0.012, 0]);
   const bubble = mesh(new THREE.SphereGeometry(0.0055, 12, 8), m.bubble, clino, [0, 0.015, 0]);
   bubble.scale.set(1, 0.7, 1.6);
-  mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.08, 16), m.paintB, recip, [-0.06, 0.13, -0.05]);
+  mesh(new THREE.BoxGeometry(0.04, 0.025, 0.05), m.paintB, recip, [-0.045, 0.075, -0.06]);   // the sight socket's arm
+  mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.064, 16), m.paintB, recip, [-0.06, 0.094, -0.08]);
   const sight = buildDialSight(m);
-  sight.position.set(-0.06, 0.19, -0.05);
+  sight.position.set(-0.06, 0.14, -0.08);
   recip.add(sight);
   gun.sightEye = new THREE.Object3D();
   gun.sightEye.position.set(0, 0.10, -0.065);
@@ -884,24 +1148,25 @@ export function buildHowitzer(m, tex) {
     breech: anchor(recoil, -0.06, BY + 0.15, 0.69),
     lever: anchor(lever, 0.004, 0.155, -LEVER_LEN + 0.006),
     cradle: anchor(elev, 0.0, -0.35, -0.55),
-    shield: anchor(shield, 0.45, HV + 0.32, 0.25),
+    shield: anchor(shield, 0.40, 1.62, 0.30),
     sight: anchor(sight, 0, 0.13, 0),
     carrier: anchor(recip, -0.09, 0.08, 0.08),
     clino: anchor(clino, 0, 0.04, 0),
     elevWheel: anchor(elevWheel, -0.02, 0.1, 0),
-    travWheel: anchor(travWheel, -0.02, 0.1, 0),
-    arc: anchor(elev, -ARC_X - 0.01, -ARC_R - 0.02, -0.05),
-    trail: anchor(body, 0.0, 0.62, 1.6),
-    spade: anchor(body, 0, 0.32, 2.9),
+    travWheel: anchor(travWheel, -0.035, TW_R, 0),
+    arc: anchor(arcs, -ARC_X - 0.01, -ARC_R - 0.02, -0.05),
+    ql: anchor(lockLever, 0.13, 0.0, 0.09),
+    trail: anchor(body, 0.0, 0.40, 1.45),
+    spade: anchor(body, 0, 0.04, 2.30),
     wheel: anchor(wheels[1], 0.1, 0.72, 0),
   };
 
   Object.assign(gun, {
-    root, jump, body, trav, elev, recoil, shield, lever, block, firingLever, trigger, wheels, recip, sightAim: recip,
+    root, jump, body, trav, elev, arcs, recoil, shield, lever, block, firingLever, trigger, wheels, recip, sightAim: recip,
     elevWheel, travWheel, pinion: pinions[0], nut, chamber, muzzle, breechFace, internals,
     qeDeg: 20, qeTarget: 20, drumDeg: 20, aosDeg: 0, aosTarget: 0, elevDeg: 20, travDeg: 0, travTarget: 0,
     yardsForQE: (qe) => qe * 150,
-    recoilPos: 0, breechT: 0, jumpAngle: 0, leverPull: 0, strikerT: 0, cutaway: false,
+    cradleDeg: 20, recoilPos: 0, breechT: 0, jumpAngle: 0, leverPull: 0, strikerT: 0, cutaway: false,
   });
 
   const cradleParts = [];
@@ -922,7 +1187,7 @@ export function buildHowitzer(m, tex) {
   const step = (v, tgt, rate, dt) => v + THREE.MathUtils.clamp(tgt - v, -rate * dt, rate * dt);
   const X = V(1, 0, 0), Y = V(0, 1, 0);
   const _g = V(), _b = V(), _t = V(), _q = new THREE.Quaternion(), _z = V(0, 0, 1);
-  const HANG = V(-0.05, -0.16, -0.08), PULLED = V(-0.20, -0.10, -0.28);   // the toggle, from the grip
+  const HANG = V(-0.13, -0.15, -0.07), PULLED = V(-0.20, -0.10, -0.28);   // the toggle, from the grip
   const toSaddle = (p, e) => p.applyAxisAngle(X, e).add(elev.position);
   gun.update = (dt) => {
     const d0 = gun.drumDeg, q0 = gun.qeDeg, a0 = gun.aosDeg, t0 = gun.travDeg;
@@ -934,7 +1199,16 @@ export function buildHowitzer(m, tex) {
       || Math.abs(gun.qeDeg - gun.qeTarget) > 1e-4;
     gun.elevDeg = THREE.MathUtils.clamp(gun.qeDeg + gun.aosDeg, -5, 45);
     const e = THREE.MathUtils.degToRad(gun.elevDeg);
-    elev.rotation.x = e;
+    // the quick-loading gear: the hand lever raised and the plungers drawn, the cradle and howitzer brought
+    // down to the loading position; the arcs (and the sights on them) stay as laid
+    const t = gun.breechT;
+    const free = THREE.MathUtils.smoothstep(t, 0, 0.1), ql = THREE.MathUtils.smoothstep(t, 0.08, QUICK_LOAD);
+    gun.cradleDeg = gun.elevDeg + (LOAD_DEG - gun.elevDeg) * ql;
+    const ec = THREE.MathUtils.degToRad(gun.cradleDeg);
+    arcs.rotation.x = e;
+    elev.rotation.x = ec;
+    lockLever.rotation.x = -0.5 * free;
+    for (const p of plungers) p.position.x = p.userData.side * (ARC_X - 0.018 - 0.022 * free);
     // the carrier is tilted back by the drum setting, so the sight looks along the line of sight
     // (the angle of sight) once the howitzer has been elevated to the drum's reading
     recip.rotation.x = -THREE.MathUtils.degToRad(gun.drumDeg);
@@ -944,9 +1218,9 @@ export function buildHowitzer(m, tex) {
     for (const p of pinions) p.rotation.x = -e * (ARC_R / PIN_R);
     wormWheel.rotation.x = -e * (ARC_R / PIN_R);
     elevWheel.rotation.x = -e * 40;
-    travWheel.rotation.x = THREE.MathUtils.degToRad(gun.travDeg) * 60;
-    // the cut-off gear follows the elevation
-    const dy = cutDy(gun.elevDeg), th = Math.asin(dy / CRANK);
+    travWheel.rotation.x = gun.travDeg * TRAV_TURNS * Math.PI * 2;
+    // the cut-off gear follows the cradle's elevation
+    const dy = cutDy(gun.cradleDeg), th = Math.asin(dy / CRANK);
     cutBar.position.y = BAR.y + dy;
     cutRod.rotation.z = th;
     coupling.rotation.z = -th * (SECTOR / COLLAR);
@@ -959,11 +1233,12 @@ export function buildHowitzer(m, tex) {
     springs.forEach((sp, i) => { sp.position.z = zF + i * (len + PT); sp.scale.z = Math.max(0.02, len); });
     parting.forEach((p, i) => p.position.set(0, BUF_Y, zF + (i + 1) * len + i * PT));
 
-    // breech: 0 = closed, 1 = open. The lever swings out and back; its cam draws the block across
-    const t = gun.breechT, u = THREE.MathUtils.smoothstep(t, 0, 1);
+    // breech: shut until the cradle is down, then open at 1. The lever swings out and back; its cam draws
+    // the block across
+    const tb = THREE.MathUtils.clamp((t - QUICK_LOAD) / (1 - QUICK_LOAD), 0, 1), u = THREE.MathUtils.smoothstep(tb, 0, 1);
     lever.rotation.y = -LEVER_MAX * u;
     block.position.x = BLOCK_TRAVEL * blockS(u);
-    extractor.rotation.y = 0.55 * THREE.MathUtils.smoothstep(t, 0.86, 0.97);
+    extractor.rotation.y = 0.55 * THREE.MathUtils.smoothstep(tb, 0.86, 0.97);
     striker.position.z = 0.008 - 0.012 * gun.strikerT;   // cocked: tip just inside the face; fired: through it
     mainspring.scale.z = BLOCK_Z1 - 0.012 - (MZ0 + 0.0645 + striker.position.z);   // from the collar to the back of the block
     firingK.rotation.y = -0.4 * gun.leverPull;
@@ -971,8 +1246,8 @@ export function buildHowitzer(m, tex) {
 
     // the lanyard: hanging under the grip, or drawn forward by the layer
     const pull = gun.leverPull;
-    _g.copy(gripEnd).applyAxisAngle(Y, trigger.rotation.y).add(TRIG); _g.z += gun.recoilPos; toSaddle(_g, e);
-    _b.copy(gripEnd).add(TRIG); toSaddle(_b, e);
+    _g.copy(gripEnd).applyAxisAngle(Y, trigger.rotation.y).add(TRIG); _g.z += gun.recoilPos; toSaddle(_g, ec);
+    _b.copy(gripEnd).add(TRIG); toSaddle(_b, ec);
     _t.copy(_g).add(HANG).lerp(_b.add(PULLED), pull);
     firingLever.position.set(_t.x, _t.y - 0.165, _t.z);
     cord.position.copy(_g);

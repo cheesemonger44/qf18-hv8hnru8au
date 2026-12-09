@@ -212,16 +212,23 @@ export class Piece {
     };
   }
   async openBreech() {
-    const gun = this.gun, B = this.B;
+    const gun = this.gun, B = this.B, S = this.spec;
     if (gun.breechT >= 1) return;
     const face = gun.breechFace.getWorldPosition(new THREE.Vector3());
-    B.audio.breech(face, true, this.type);
+    // (the howitzer: over breechT 0 → quickLoad its quick-loading gear brings the cradle down to load,
+    // and only then is the block drawn)
+    const ql = S.quickLoad || 0;
+    let clanked = gun.breechT >= ql;
+    if (clanked) B.audio.breech(face, true, this.type);
+    else if (B.audio.heavy) B.audio.heavy('qlDown', face, { gain: 0.45, dur: 0.7 });
     let ejected = false;
     const from = gun.breechT;
-    await B.sched.tween(0.85 * (1 - from), (k) => {
+    await B.sched.tween((S.breechOpenS || 0.85) * (1 - from), (k) => {
       gun.breechT = from + (1 - from) * k;
-      gun.strikerT = Math.min(gun.strikerT, Math.max(0, 1 - gun.breechT / 0.3));   // opening re-cocks the striker
-      if (!ejected && gun.breechT > (this.spec.ejectAt || 0.62) && this.spentCase) { ejected = true; this.ejectCase(); }
+      const open = Math.max(0, (gun.breechT - ql) / (1 - ql));
+      if (!clanked && open > 0) { clanked = true; B.audio.breech(gun.breechFace.getWorldPosition(face), true, this.type); }
+      gun.strikerT = Math.min(gun.strikerT, Math.max(0, 1 - open / 0.3));   // opening re-cocks the striker
+      if (!ejected && gun.breechT > (S.ejectAt || 0.62) && this.spentCase) { ejected = true; this.ejectCase(); }
     }, B.ease.inOut);
     if (!ejected && this.spentCase) this.ejectCase();
     B.hooks.onBreech && B.hooks.onBreech(this);
@@ -229,10 +236,20 @@ export class Piece {
   async closeBreech() {
     const gun = this.gun, B = this.B;
     if (gun.breechT <= 0) return;
-    const from = gun.breechT;
-    await B.sched.tween(0.7 * from, (k) => { gun.breechT = from * (1 - k); }, B.ease.inOut);
-    const face = gun.breechFace.getWorldPosition(new THREE.Vector3());
-    B.audio.breech(face, false, this.type);
+    const from = gun.breechT, S = this.spec, ql = S.quickLoad || 0;
+    const face = new THREE.Vector3();
+    // (the howitzer: the block shut, the cradle goes back up to the elevation laid and locks to the arcs)
+    let shut = gun.breechT <= ql && ql > 0;
+    await B.sched.tween((S.breechCloseS || 0.7) * from, (k) => {
+      gun.breechT = from * (1 - k);
+      if (!shut && ql && gun.breechT <= ql) {
+        shut = true; gun.breechFace.getWorldPosition(face);
+        B.audio.breech(face, false, this.type);
+        if (B.audio.heavy) B.audio.heavy('qlUp', face, { gain: 0.45, dur: 0.55 });
+      }
+    }, B.ease.inOut);
+    gun.breechFace.getWorldPosition(face);
+    if (!ql) B.audio.breech(face, false, this.type);
     B.hooks.onBreech && B.hooks.onBreech(this);
   }
   async toggleBreech() {

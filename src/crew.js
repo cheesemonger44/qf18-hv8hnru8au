@@ -143,20 +143,21 @@ export class Man {
           const hd = Math.hypot(ex, ez) || 1, k = Math.min(kneelNow ? 0.17 : 0.2, excess * 0.75) / hd;
           if (Math.abs(ex * k) > Math.abs(shiftX)) shiftX = ex * k;
           if (Math.abs(ez * k) > Math.abs(shiftZ)) shiftZ = ez * k;
-          if (ey < 0) lean += Math.min(0.35, excess * 0.9);
+          if (ey < 0 && !this.eyeHeld) lean += Math.min(0.35, excess * 0.9);
         }
       }
       // a man lifting from the ground bends his knees as well as his back, and stands wider
       // (a soldier lifting a round from the ground squats to it, knees well bent and back no more than
       // half way to level, rather than folding at the waist with straight legs)
+      // (a man holding his eye to a sight reaches with his arm, not by bending: see Detachment.update)
       const need = hipsY + 0.47 - 0.5 - low;
-      if (need > 0) {
+      if (need > 0 && !this.eyeHeld) {
         this.stoop = Math.min(1, need / 0.5);
         lean += Math.min(kneelNow ? 1.0 : 0.75, need * (kneelNow ? 2.0 : 0.95));
         if (!kneelNow) hipsY -= Math.min(0.46, need * 1.05);
       }
       // and leaning forward to something out in front of him
-      if (far > 0.4) lean += Math.min(0.7, (far - 0.4) * 1.4);
+      if (far > 0.4 && !this.eyeHeld) lean += Math.min(0.7, (far - 0.4) * 1.4);
       // turning his shoulders towards what his hands are on
       if (n && !this.noTwist && Math.hypot(ax, az) > 0.15) twist += THREE.MathUtils.clamp(Math.atan2(-ax / n, -az / n) * 0.45, -0.55, 0.55);
     }
@@ -480,6 +481,7 @@ class Detachment {
     m.kneel = kneel;
     m.hipsY = kneel ? 0.53 : 0.925;
     m.lean = kneel ? 0.18 : 0.04;
+    m.eyeHeld = false;
   }
   world(x, y, z, out = new THREE.Vector3()) { return out.set(x, y, z).applyMatrix4(this.p.site.matrixWorld); }
   update(dt, t, detail) {
@@ -533,6 +535,12 @@ class Detachment {
       const m = R.no3; this.place(m, S.no3.x, S.no3.z, S.no3.yaw, kneels ? 'L' : null);
       // fit his body so that his eye comes to the eyepiece
       const eye = g.sightEye.getWorldPosition(new THREE.Vector3());
+      if (how) {   // (while the drum is set ahead of the elevation the sight is tilted down on its carrier, and
+        //          he watches the clinometer, his eye where the sight comes back to as he elevates)
+        const piv = g.recip.getWorldPosition(new THREE.Vector3());
+        const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(g.arcs.getWorldQuaternion(new THREE.Quaternion()));
+        eye.sub(piv).applyAxisAngle(ax, THREE.MathUtils.degToRad(g.drumDeg - g.qeDeg)).add(piv);
+      }
       const head = m.b.head.getWorldPosition(new THREE.Vector3());
       // his right eye (his nose and chin then clear the sight's body, to the left of it)
       const eyeNow = head.clone().add(new THREE.Vector3(0.032, 0.094, -0.09).applyQuaternion(m.b.head.getWorldQuaternion(new THREE.Quaternion())));
@@ -543,14 +551,18 @@ class Detachment {
       m.root.x += m.fit.x; m.root.z += m.fit.z;
       {   // kneeling between the wheel and the trail, behind the shield: never in the wheel
         const lc = p.site.worldToLocal(m.root.clone());
-        lc.x = THREE.MathUtils.clamp(lc.x, -0.52, -0.3); lc.z = THREE.MathUtils.clamp(lc.z, 0.05, 0.95);
+        // (standing at the howitzer, no further back than his reach to the handwheels lets him stand upright)
+        lc.x = THREE.MathUtils.clamp(lc.x, -0.52, -0.3); lc.z = THREE.MathUtils.clamp(lc.z, 0.05, how ? 0.6 : 0.95);
         m.root.copy(p.site.localToWorld(lc)); m.root.y = H(m.root.x, m.root.z);
       }
       m.hipsY = kneels ? THREE.MathUtils.clamp(0.53 + m.fit.y, 0.42, 0.7) : THREE.MathUtils.clamp(0.86 + m.fit.y, 0.62, 0.95);
       m.lean = 0.3;
-      m.look.copy(ahead); m.lookSet = true;
+      m.eyeHeld = how;   // (standing, his eye kept at the sight while his hand goes round the handwheel)
+      // (at the howitzer his head turned a little to the left, his right eye to the eyepiece and his face
+      // in the middle of the shield's window)
+      m.look.copy(how ? this.world(-15, 1.2, -60) : ahead); m.lookSet = true;
       m.squintBase = 0.35;
-      // The handwheels are by his right hip: his right hand works whichever is turning (the elevating
+      // At the 18-pr the handwheels are by his right hip: his right hand works whichever is turning (the elevating
       // wheel, or the traversing wheel while the line is laid) and pulls the firing lever; his left rests
       // on his knee. His shoulders stay square to the sight.
       const travTurning = Math.abs(g.travDeg - (this.travPrev ?? g.travDeg)) > 1e-4;
@@ -558,9 +570,19 @@ class Detachment {
       this.travPrev = g.travDeg; this.elevPrev = how ? g.elevDeg : g.aosDeg;
       if (travTurning) this.layHand = 'trav'; else if (elevTurning || !this.layHand) this.layHand = 'elev';
       const fire = ready || g.leverPull > 0.02;
-      m.hand.L.on = false;
-      m.hand.R.on = true; m.hand.R.grip = 0.8;
-      (fire ? this.fireKnob : this.layHand === 'trav' ? g.anchors.travWheel : g.anchors.elevWheel).getWorldPosition(m.hand.R.t);
+      if (how) {
+        // At the howitzer his eye is at the sight in the shield's window, the elevating handwheel by his
+        // left hip and the traversing handwheel by his left knee: his left hand lays, and his right takes
+        // the lanyard to fire.
+        m.hand.L.on = true; m.hand.L.grip = 0.8;
+        (this.layHand === 'trav' ? g.anchors.travWheel : g.anchors.elevWheel).getWorldPosition(m.hand.L.t);
+        m.hand.R.on = fire; m.hand.R.grip = 0.8;
+        if (fire) this.fireKnob.getWorldPosition(m.hand.R.t);
+      } else {
+        m.hand.L.on = false;
+        m.hand.R.on = true; m.hand.R.grip = 0.8;
+        (fire ? this.fireKnob : this.layHand === 'trav' ? g.anchors.travWheel : g.anchors.elevWheel).getWorldPosition(m.hand.R.t);
+      }
       m.noTwist = true;
       m.task = fire ? (how ? 'pulls the lanyard' : 'pulls the firing lever') : p.laying ? (how ? 'lays: line, elevation and angle of sight' : 'lays for line and angle of sight') : 'keeps his eye at the dial sight';
     }
