@@ -7,15 +7,22 @@
 // shaped ellipsoid (brow, eye sockets, cheekbones, nose, lips, chin) with eyes and eyelids; expressions
 // are blend shapes (morph targets) on top of the skinning.
 //
-// Dress (variants): the 1902-pattern service-dress tunic (stand-and-fall collar and its badges, brass
-// buttons, pleated breast pockets and skirt pockets with buttoned flaps, shoulder straps and their brass
-// titles) with a leather belt; or, for the men doing the heavy work in summer, the grey-back flannel shirt
-// tucked into the trousers, sleeves rolled up, braces crossed behind. Trousers with puttees wound from the
-// ankle to below the knee; laced ankle boots; the steel helmet (Brodie pattern) or, for the No. 1 (a
-// sergeant, with three chevrons on his sleeve), the soft trench cap. The officer: an open collar over shirt
-// and tie, a Sam Browne belt, breeches and field boots. Equipment: the leather bandolier, the water bottle,
-// and the satchel or haversack of the gas helmet or respirator. Straps, pockets and belts are laid on the
-// body's surface (the torso's section, the shoulders and collar), so they lie on the cloth and bend with it.
+// Dress (variants): the 1902-pattern service-dress tunic (stand-and-fall collar and its grenade badges, five
+// brass buttons, pleated breast pockets and skirt pockets with buttoned flaps, the rifle patches doubled over
+// the front of the shoulders, shoulder straps and their brass titles), or the plainer 1914 pattern (no pleats,
+// no rifle patches), with a leather belt; or, for the men doing the heavy work in summer, the grey-back
+// flannel shirt tucked into the breeches, sleeves rolled up, braces crossed behind. The Royal Field Artillery
+// were mounted troops: riding breeches, flared over the thigh, doubled inside the knee and laced below it,
+// with puttees wound from the knee down and tied at the ankle (infantry wound them from the ankle up and
+// tied them at the knee); laced ankle boots; the steel helmet (Brodie pattern) or, for the No. 1 (a
+// sergeant, with three chevrons and the brass gun above them on his sleeve, and spurs), the soft trench cap.
+// On the left forearm, good-conduct chevrons (point up) and, from July 1916, brass wound stripes; round the
+// left shoulder, the gunner's white lanyard, its end in the breast pocket. The officer: an open collar over
+// shirt and tie, a Sam Browne belt, breeches, field boots and spurs. Equipment: the leather bandolier, the
+// water bottle, and the satchel or haversack of the gas helmet or respirator. Straps, pockets and belts are
+// laid on the body's surface (the torso's section, the shoulders and collar), so they lie on the cloth and
+// bend with it. The cloth is faded where the sun catches it, and the boots, puttees and kneeling knee carry
+// the ground of the map. Sources and estimates: docs/uniform-notes.md.
 import * as THREE from 'three';
 import { MAP } from './maps.js';
 
@@ -274,7 +281,10 @@ const frameAt = (path, i) => {
 
 // ---------------- the man ----------------
 // opts: { dress: 'tunic' | 'shirt', hat: 'helmet' | 'cap', chevrons, moustache, skin: 0…1, build: 0…1, hair,
-//   stubble, tilt and roll (how he wears his helmet), gas: 'hip' | 'chest', officer, bandolier, bottle }
+//   stubble, tilt and roll (how he wears his helmet), gas: 'hip' | 'chest', officer, bandolier, bottle,
+//   mounted (default true: breeches and mounted puttees; false: trousers and infantry puttees), simplified
+//   (the 1914 pattern tunic), lanyard, gc (good-conduct chevrons), wound (wound stripes), spurs,
+//   kneel: 'L' | 'R' (the knee he kneels on, muddied) }
 export function soldierGeometry(opts = {}) {
   const M = new Mesher();
   const dress = opts.dress || 'tunic', shirt = dress === 'shirt', officer = !!opts.officer;
@@ -290,6 +300,10 @@ export function soldierGeometry(opts = {}) {
   const brass = C(0.62, 0.43, 0.15), puttee = C(0.13, 0.1, 0.055), putteeLine = C(0.085, 0.065, 0.035), horn = C(0.17, 0.13, 0.085);
   const canvas = C(0.17, 0.14, 0.085), canvasDk = C(0.12, 0.1, 0.06), offShirt = C(0.3, 0.25, 0.15), tieC = C(0.075, 0.06, 0.03), brown = C(0.15, 0.065, 0.026);
   const hair = C(0.03, 0.021, 0.014).lerp(C(0.17, 0.1, 0.045), Math.pow(opts.hair ?? 0.5, 1.6)), lips = skin.clone().multiply(C(0.86, 0.6, 0.58));
+  // breeches and mounted puttees for the men (the officer has his own breeches and boots); the 1902 or the
+  // 1914 pattern tunic; worsted chevrons; the white cotton lanyard (soiled); spur steel
+  const MOUNTED = !officer && opts.mounted !== false, OLD = !opts.simplified;
+  const lace = C(0.4, 0.36, 0.26), lanyardC = C(0.5, 0.48, 0.41), steelC = C(0.3, 0.3, 0.31);
   const girth = 1 + ((opts.build ?? 0.5) - 0.5) * 0.12;
   const W1 = (bn) => [[b[bn], 1]];
   const W2 = (a, c, k) => [[b[a], 1 - k], [b[c], k]];
@@ -422,10 +436,10 @@ export function soldierGeometry(opts = {}) {
   };
   // a piece of cloth on the torso (a pocket, its flap, a lapel): P(u, v) → [x, y] over u, v in 0…1,
   // standing `off` proud of the tunic, its edges turned down to it
-  const patch = (P, { off, col, mat = MAT.serge, nu = 6, nv = 4, back = false, edge = null }) => {
+  const patch = (P, { off, col, mat = MAT.serge, nu = 6, nv = 4, back = false, edge = null, push = false }) => {
     const top = [], base = [], at = [], ctr = V(0, 0, 0);
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-      const [x, y] = P(i / nu, j / nv), s = surf(x, y, back), w = skirtW(s.p, shoulderW(s.p, torsoW(y))), c = typeof col === 'function' ? col(i / nu, j / nv) : col;
+      const [x, y] = P(i / nu, j / nv), s = push ? pushOut(surf(x, y, back)) : surf(x, y, back), w = skirtW(s.p, shoulderW(s.p, torsoW(y))), c = typeof col === 'function' ? col(i / nu, j / nv) : col;
       const pt = s.p.clone().addScaledVector(s.n, off);
       top.push(M.vert(pt, c, w, x, y));
       at.push({ n: s.n, p: pt, base: s.p.clone().addScaledVector(s.n, off * 0.15), c: edge || c, w, x, y }); ctr.add(pt);
@@ -462,6 +476,7 @@ export function soldierGeometry(opts = {}) {
       if (ax < xe) return offShirt;
     }
     if (front && ax < 0.004) return khakiDk;   // the front opening
+    if (y < 0.812) return khaki.clone().multiplyScalar(0.8);   // the hem, turned up
     return khaki;
   };
   // the cloth gathers a little under the belt (and the shirt bags over the waistband)
@@ -498,30 +513,41 @@ export function soldierGeometry(opts = {}) {
       tube(M, [{ c: V(0, 1.425, -0.006), rx: 0.074, rz: 0.07, w: W2('chest', 'neck', 0.5), col: khakiDk }, { c: V(0, 1.494, -0.006), rx: 0.066, rz: 0.063, w: W1('neck'), col: khakiDk }], { segs: 16 });
       tube(M, [{ c: V(0, 1.457, -0.006), rx: 0.081, rz: 0.077, w: W2('chest', 'neck', 0.55), col: (th, i, p) => (p.z < -0.07 && Math.abs(p.x) < 0.01 ? khakiDk.clone().multiplyScalar(0.6) : khaki) },
         { c: V(0, 1.498, -0.006), rx: 0.069, rz: 0.066, w: W2('chest', 'neck', 0.8), col: (th, i, p) => (p.z < -0.06 && Math.abs(p.x) < 0.008 ? khakiDk : khaki) }], { segs: 20 });
-      // collar badges: the Royal Artillery's grenade, in brass
-      for (const s of [-1, 1]) stud(M, V(s * 0.052, 1.474, -0.068), V(s * 0.6, 0.1, -0.8), 0.0065, 0.003, brass, W2('chest', 'neck', 0.6));
+      // collar badges: the Royal Artillery's grenade, in brass: the bomb, and its flames above
+      for (const s of [-1, 1]) {
+        const n = V(s * 0.6, 0.1, -0.8).normalize(), up = V(0, 1, 0).addScaledVector(n, -n.y).normalize(), w = W2('chest', 'neck', 0.6);
+        const c0 = V(s * 0.052, 1.474, -0.068).addScaledVector(n, 0.0015).addScaledVector(up, -0.004);
+        blob(M, c0, 0.0052, 0.0052, 0.0045, { w, col: brass, mat: MAT.brass, segU: 10, segV: 6 });
+        tube(M, [[0.003, 0.0048], [0.0065, 0.0042], [0.0095, 0.0022], [0.0115, 0.0006]].map(([d, r]) => ({ c: c0.clone().addScaledVector(up, d), rx: r, rz: r * 0.55, w, col: brass })), { segs: 7, mat: MAT.brass, cap1: true });
+      }
     }
     // brass buttons down the front (four below the officer's V)
     for (const y of officer ? [1.095, 1.15, 1.205, 1.262] : [1.1, 1.18, 1.26, 1.34, 1.415]) {
       const s = surf(0, y);
-      stud(M, s.p.addScaledVector(s.n, 0.002), s.n, 0.0075, 0.004, brass, torsoW(y));
+      stud(M, s.p.addScaledVector(s.n, 0.002), s.n, 0.0105, 0.0045, brass, torsoW(y));
     }
     // pockets: on the breast, box-pleated, with pointed flaps; on the skirt, larger, the flaps plain
     for (const s of [-1, 1]) {
       const x = (v) => s * v;
-      patch((u, v) => [x(0.046 + u * 0.082), 1.218 + v * 0.1], { off: 0.004, col: (u) => (Math.abs(u - 0.5) > 0.06 && Math.abs(u - 0.5) < 0.1 ? khakiDk : khaki), nu: 8, nv: 3 });
+      patch((u, v) => [x(0.046 + u * 0.082), 1.218 + v * 0.1], { off: 0.004, col: (u) => (OLD && Math.abs(u - 0.5) > 0.06 && Math.abs(u - 0.5) < 0.1 ? khakiDk : khaki), edge: khakiDk, nu: 8, nv: 3 });
+      // the rifle patches (1902 pattern): the cloth doubled over the front of the shoulder, stitched round
+      if (OLD && !officer) {
+        const hb = (y) => { const [a, c, t] = rowsAt(y); return (a[1] + (c[1] - a[1]) * t) * girth; };
+        patch((u, v) => { const y = 1.352 + v * 0.072 + (1 - u) * 0.01 * (1 - v); return [x(Math.min(0.074 + u * 0.105, 0.9 * hb(y))), y]; },
+          { off: 0.0028, col: (u, v) => khaki.clone().multiplyScalar(u < 0.12 || u > 0.9 || v < 0.2 ? 0.9 : 1.04), edge: khakiDk, nu: 7, nv: 4, push: true });
+      }
       patch((u, v) => { const y0 = 1.3 - 0.012 * (1 - Math.abs(2 * u - 1)); return [x(0.043 + u * 0.088), y0 + v * (1.346 - y0)]; }, { off: 0.0075, col: khaki, edge: khakiDk, nu: 8, nv: 2 });
       let f = surf(x(0.087), 1.296);
-      stud(M, f.p.addScaledVector(f.n, 0.0075), f.n, 0.0065, 0.0035, brass, torsoW(1.296));
+      stud(M, f.p.addScaledVector(f.n, 0.0075), f.n, 0.0085, 0.004, brass, torsoW(1.296));
       patch((u, v) => [x(0.055 + u * 0.095), 0.852 + v * 0.12], { off: 0.004, col: khaki, nu: 6, nv: 3 });
       patch((u, v) => { const y0 = 0.958 - 0.008 * (1 - Math.abs(2 * u - 1)); return [x(0.052 + u * 0.101), y0 + v * (0.994 - y0)]; }, { off: 0.0075, col: khaki, edge: khakiDk, nu: 6, nv: 2 });
       f = surf(x(0.1025), 0.955);
-      stud(M, f.p.addScaledVector(f.n, 0.0075), f.n, 0.0065, 0.0035, brass, skirtW(f.p, torsoW(0.955)));
+      stud(M, f.p.addScaledVector(f.n, 0.0075), f.n, 0.0085, 0.004, brass, skirtW(f.p, torsoW(0.955)));
       // shoulder straps, buttoned by the collar, with the brass title "R.F.A." across the end
       const sh = course([V(x(0.085), 1.44, 0.004), V(x(0.14), 1.43, 0.004), V(x(0.205), 1.405, 0.004)], 0.001);
       ribbon(M, sh, { width: 0.042, thick: 0.004, col: khaki, w: bodyW, mat: MAT.serge });
       const [bp, bq] = frameAt(sh, 2), bn = V(0, 0, 1).applyQuaternion(bq);
-      stud(M, bp.addScaledVector(bn, 0.004), bn, 0.006, 0.0035, brass, bodyW(bp));
+      stud(M, bp.addScaledVector(bn, 0.004), bn, 0.0075, 0.0035, brass, bodyW(bp));
       const [tp, tq] = frameAt(sh, sh.length - 4), tn = V(0, 0, 1).applyQuaternion(tq);
       box(M, tp.addScaledVector(tn, 0.006), 0.034, 0.008, 0.003, brass, bodyW(tp), MAT.brass, tq);
     }
@@ -558,11 +584,6 @@ export function soldierGeometry(opts = {}) {
     const R = s > 0 ? 'R' : 'L', arm = 'arm' + R, fore = 'fore' + R, hand = 'hand' + R, fing = 'fing' + R;
     const x = (v) => s * v;
     const sleeve = (y) => (th, i, p) => {
-      // three chevrons on the right sleeve for the sergeant
-      if (opts.chevrons && s > 0 && y < 1.33 && y > 1.2 && p.x > 0.22) {
-        const zz = -p.z * 3, d = (1.31 - y) - Math.abs(zz) * 0.6;
-        if (d > 0 && d < 0.075 && (d % 0.025) < 0.011) return C(0.42, 0.38, 0.28);
-      }
       // the officer's rank on his cuffs: rows of braid
       // (a field officer, major and above, wears a third row)
       if (officer && ((y > 0.928 && y < 0.935) || (y > 0.942 && y < 0.949) || (opts.field && y > 0.956 && y < 0.963))) return C(0.24, 0.19, 0.1);
@@ -624,12 +645,59 @@ export function soldierGeometry(opts = {}) {
     ], { segs: 7, mat: MAT.skin, cap1: true });
   }
 
+  // ---- on the sleeves: chevrons, badges, wound stripes ----
+  if (!shirt && !officer) {
+    // a point on the tunic's sleeve, `off` proud of it: s the side, y the height, a round from the outside of
+    // the arm (0) towards the front (π/2); its outward normal; and the bone weights there (as the sleeve's rings)
+    const SLV = [[1.395, 0.192, 0.005, 0.05, 0.056], [1.35, 0.194, 0.006, 0.057, 0.058], [1.25, 0.197, 0.008, 0.052, 0.054], [1.18, 0.201, 0.01, 0.051, 0.053],
+      [1.13, 0.203, 0.01, 0.05, 0.052], [1.06, 0.207, 0.008, 0.047, 0.049], [0.96, 0.212, 0.004, 0.042, 0.043], [0.93, 0.214, 0.002, 0.041, 0.042]];
+    const SLW = (R) => [[['sh' + R, 0.85], ['clav' + R, 0.15]], [['sh' + R, 0.55], ['arm' + R, 0.45]], [['arm' + R, 1]], [['arm' + R, 0.55], ['elb' + R, 0.45]],
+      [['elb' + R, 1]], [['elb' + R, 0.3], ['fore' + R, 0.7]], [['fore' + R, 1]], [['fore' + R, 1]]];
+    const seg = (y) => { let i = 0; while (i < SLV.length - 2 && y < SLV[i + 1][0]) i++; return [i, THREE.MathUtils.clamp((SLV[i][0] - y) / (SLV[i][0] - SLV[i + 1][0]), 0, 1)]; };
+    const sleeveAt = (s, y, a, off) => {
+      const [i, t] = seg(y), A = SLV[i], B = SLV[i + 1], L = (k) => A[k] + (B[k] - A[k]) * t;
+      const n = V(s * Math.cos(a) / L(3), 0, -Math.sin(a) / L(4)).normalize();
+      return { p: V(s * (L(1) + Math.cos(a) * L(3)), y, L(2) - Math.sin(a) * L(4)).addScaledVector(n, off), n };
+    };
+    const sleeveW = (s, y) => {
+      const [i, t] = seg(y), T = SLW(s > 0 ? 'R' : 'L'), w = {};
+      for (const [bn, wt] of T[i]) w[b[bn]] = (w[b[bn]] || 0) + wt * (1 - t);
+      for (const [bn, wt] of T[i + 1]) w[b[bn]] = (w[b[bn]] || 0) + wt * t;
+      return Object.entries(w).map(([bn, wt]) => [+bn, wt]);
+    };
+    // a chevron of worsted lace round the outside of the sleeve: point down (rank) or up (good conduct)
+    const chevron = (s, apexY, rise, spread, pointUp, width) => {
+      const path = [];
+      for (let k = 0; k <= 16; k++) { const t = -1 + k / 8; path.push(sleeveAt(s, apexY + (pointUp ? -1 : 1) * rise * Math.sqrt(t * t + 0.003), spread * t, 0.0022)); }
+      ribbon(M, path, { width, thick: 0.0016, col: lace, w: (q) => sleeveW(s, q.y), mat: MAT.serge });
+    };
+    if (opts.chevrons) {
+      // the sergeant's three chevrons, half way up the right arm, and the Royal Artillery's brass gun above them
+      for (let k = 0; k < 3; k++) chevron(1, 1.19 + k * 0.0145, 0.042, 0.85, false, 0.0095);
+      // (the gun side on, its muzzle to the front: the barrel over the wheel, the trail sloping down behind)
+      const g = sleeveAt(1, 1.29, 0, 0.0025), up = V(0, 1, 0), fwd = up.clone().cross(g.n).normalize(), mk = (a) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fwd, up, g.n)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), a));
+      const gw = sleeveW(1, 1.29);
+      box(M, g.p.clone().addScaledVector(fwd, 0.008).addScaledVector(up, 0.007).addScaledVector(g.n, 0.0025), 0.046, 0.0065, 0.003, brass, gw, MAT.brass, mk(0.06));   // the barrel
+      stud(M, g.p.clone().addScaledVector(up, -0.002), g.n, 0.012, 0.003, brass, gw);   // the wheel
+      box(M, g.p.clone().addScaledVector(fwd, -0.021).addScaledVector(up, -0.004).addScaledVector(g.n, 0.001), 0.026, 0.005, 0.0025, brass, gw, MAT.brass, mk(0.38));   // the trail
+    }
+    // on the left forearm: good-conduct chevrons, point up; below them the wound stripes, brass, upright
+    for (let k = 0; k < (opts.gc || 0); k++) chevron(-1, 1.05 + k * 0.012, 0.03, 0.8, true, 0.0075);
+    const wounds = MAP.id === 'plain' ? 0 : (opts.wound || 0);   // (first worn in July 1916, after the summer map's day)
+    for (let k = 0; k < wounds; k++) {
+      const g = sleeveAt(-1, 0.968, 0.3 + k * 0.13, 0.0015), up = V(0, 1, 0), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(g.n).normalize(), up, g.n));
+      box(M, g.p, 0.0035, 0.05, 0.0015, brass, sleeveW(-1, 0.968), MAT.brass, q);
+    }
+  }
+
   // ---- legs ----
   for (const s of [1, -1]) {
     const R = s > 0 ? 'R' : 'L', thigh = 'thigh' + R, shin = 'shin' + R, foot = 'foot' + R;
     const x = (v) => s * v;
-    // trousers: cut full in the thigh, gathered into the puttees below the knee. The officer's breeches
-    // flare out over the thigh and are laced tight below the knee, into his boots.
+    // The men's riding breeches (the R.F.A. were mounted troops) flare out over the thigh below the tunic's
+    // skirt, are doubled inside the knee where it grips the saddle, and are laced tight below it, under the
+    // puttees; trousers (for anyone not mounted) are cut full in the thigh and gathered into the puttees.
+    // The officer's breeches flare further and are laced tight below the knee, into his boots.
     const legRings = officer ? [
       { c: V(x(0.088), 0.97, 0.0), rx: 0.092, rz: 0.1, w: W1('hips') },
       { c: V(x(0.094), 0.9, 0.0), rx: 0.093, rz: 0.097, w: W2('hips', thigh, 0.6) },
@@ -639,6 +707,16 @@ export function soldierGeometry(opts = {}) {
       { c: V(x(0.097), 0.52, -0.008), rx: 0.057, rz: 0.061, w: W1('knee' + R) },
       { c: V(x(0.097), 0.46, -0.004), rx: 0.056, rz: 0.06, w: W2('knee' + R, shin, 0.7) },
       { c: V(x(0.097), 0.44, -0.002), rx: 0.054, rz: 0.058, w: W1(shin) },
+    ] : MOUNTED ? [
+      { c: V(x(0.088), 0.97, 0.0), rx: 0.092, rz: 0.1, w: W1('hips') },
+      { c: V(x(0.092), 0.9, 0.0), rx: 0.09, rz: 0.095, w: W2('hips', thigh, 0.6) },
+      { c: V(x(0.096), 0.8, -0.002), rx: 0.085, rz: 0.089, w: W1(thigh) },
+      { c: V(x(0.108), 0.72, -0.004), rx: 0.096, rz: 0.087, w: W1(thigh) },
+      { c: V(x(0.106), 0.645, -0.005), rx: 0.085, rz: 0.079, w: W1(thigh) },
+      { c: V(x(0.098), 0.57, -0.006), rx: 0.065, rz: 0.067, w: W2(thigh, 'knee' + R, 0.35) },
+      { c: V(x(0.097), 0.5, -0.008), rx: 0.058, rz: 0.062, w: W1('knee' + R) },
+      { c: V(x(0.097), 0.455, -0.004), rx: 0.057, rz: 0.06, w: W2('knee' + R, shin, 0.75) },
+      { c: V(x(0.097), 0.437, -0.002), rx: 0.0555, rz: 0.058, w: W1(shin) },
     ] : [
       { c: V(x(0.088), 0.97, 0.0), rx: 0.092, rz: 0.1, w: W1('hips') },
       { c: V(x(0.092), 0.9, 0.0), rx: 0.09, rz: 0.095, w: W2('hips', thigh, 0.6) },
@@ -650,15 +728,20 @@ export function soldierGeometry(opts = {}) {
       { c: V(x(0.097), 0.437, -0.002), rx: 0.062, rz: 0.064, w: W1(shin) },
       { c: V(x(0.097), 0.43, -0.002), rx: 0.056, rz: 0.058, w: W1(shin) },
     ];
-    tube(M, legRings.map((r) => ({ ...r, col: khakiTrous })).flatMap((r, i, a) => (i < a.length - 2 ? densify([r, a[i + 1]], 0.025).slice(0, -1) : [r])).map((r) => {
+    // (the breeches' strapping: the cloth doubled inside the knee, from the calf to above the knee)
+    const strapping = (th, i, p) => (MOUNTED && p.y > 0.45 && p.y < 0.64 && s * Math.cos(th) < -0.35 ? khakiTrous.clone().multiplyScalar(s * Math.cos(th) < -0.42 ? 0.86 : 0.72) : khakiTrous);
+    tube(M, legRings.map((r) => ({ ...r, col: strapping })).flatMap((r, i, a) => (i < a.length - 2 ? densify([r, a[i + 1]], 0.025).slice(0, -1) : [r])).map((r) => {
       const knee = folds(0.44, 0.62, -Math.PI / 2, 0.06, s * 1.7), hip = folds(0.82, 0.98, Math.PI / 2, 0.04, s * 0.6);
       return { ...r, disp: (th, i, p) => knee(th, i, p) * hip(th, i, p) };
     }), { segs: 16 });
-    // puttees: a long cloth strip wound spirally from the ankle up to below the knee
-    // each turn of the strip overlaps the one below: the lower edge of each turn stands proud and shaded
+    // puttees: a long cloth strip wound spirally between the knee and the ankle. Wound from the ankle up
+    // (infantry), each turn overlaps the one below and its lower edge stands proud; wound from the knee down
+    // (mounted troops), each turn overlaps the one above and its upper edge stands proud, the crease under it
+    // in shadow.
     const turn = (th, p) => ((p.y * 30 + th / (Math.PI * 2) * s) % 1 + 1) % 1;
-    const wind = (th, i, p) => { const k = turn(th, p); return puttee.clone().lerp(putteeLine, sstep(0.75, 1, k)); };
-    const windDisp = (th, i, p) => 1 + 0.06 * (1 - turn(th, p)) * (1 - turn(th, p));
+    const wind = MOUNTED ? (th, i, p) => puttee.clone().lerp(putteeLine, 1 - sstep(0, 0.22, turn(th, p)))
+      : (th, i, p) => { const k = turn(th, p); return puttee.clone().lerp(putteeLine, sstep(0.75, 1, k)); };
+    const windDisp = MOUNTED ? (th, i, p) => 1 + 0.06 * turn(th, p) ** 2 : (th, i, p) => 1 + 0.06 * (1 - turn(th, p)) * (1 - turn(th, p));
     const prof = [[0.44, 0.057, 0.059, -0.002], [0.36, 0.054, 0.058, 0.004], [0.26, 0.046, 0.049, 0.006], [0.17, 0.04, 0.042, 0.006], [0.12, 0.039, 0.042, 0.008]];
     const pr = [];
     for (let y = 0.44; y >= 0.119; y -= 0.012) {
@@ -672,8 +755,14 @@ export function soldierGeometry(opts = {}) {
       stud(M, V(x(0.097 + 0.062), 0.455, -0.004), V(s, 0, 0), 0.007, 0.003, brass, W1(shin));
     } else {
       tube(M, pr, { segs: 18 });
-      // the tape at the top, wound round twice and tied
-      tube(M, [0.418, 0.426, 0.434].map((y, i) => ({ c: V(x(0.097), y, -0.002), rx: 0.0605 + (i === 1 ? 0.0012 : 0), rz: 0.0625 + (i === 1 ? 0.0012 : 0), w: W1(shin), col: putteeLine })), { segs: 18 });
+      if (MOUNTED) {
+        // the tape at the ankle, wound round twice over the last turn and tied on the outside
+        tube(M, [0.136, 0.143, 0.15].map((y, i) => ({ c: V(x(0.1), y, 0.0072), rx: 0.0418 + (i === 1 ? 0.0012 : 0), rz: 0.0448 + (i === 1 ? 0.0012 : 0), w: W2(shin, foot, 0.25), col: putteeLine })), { segs: 18 });
+        box(M, V(x(0.1 + 0.043), 0.143, 0.004), 0.006, 0.012, 0.01, putteeLine, W2(shin, foot, 0.25), MAT.serge);
+      } else {
+        // the tape at the top, wound round twice and tied
+        tube(M, [0.418, 0.426, 0.434].map((y, i) => ({ c: V(x(0.097), y, -0.002), rx: 0.0605 + (i === 1 ? 0.0012 : 0), rz: 0.0625 + (i === 1 ? 0.0012 : 0), w: W1(shin), col: putteeLine })), { segs: 18 });
+      }
     }
     // the ankle boot: laced up the front, a toecap, a stout sole and heel
     const up = officer ? brown : bootC;
@@ -706,6 +795,12 @@ export function soldierGeometry(opts = {}) {
     for (let k = 0; k < 5; k++) {
       const z = -0.088 + k * 0.019, y = 0.0805 + k * 0.0035;
       box(M, V(x(0.101), y + 0.002, z), 0.03, 0.004, 0.005, C(0.02, 0.014, 0.01), W1(foot), MAT.leather, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -0.22));
+    }
+    if (opts.spurs) {
+      // spurs: a steel band round the heel, a short neck behind and its rowel
+      tube(M, Array.from({ length: 9 }, (_, k) => { const a = -Math.PI / 2 + (k / 8) * Math.PI; return { c: V(x(0.1) + Math.sin(a) * 0.05, 0.05, 0.022 + Math.cos(a) * 0.049), rx: 0.0022, rz: 0.004, w: W1(foot), col: steelC }; }), { segs: 6, mat: MAT.brass });
+      tube(M, [{ c: V(x(0.1), 0.05, 0.068), rx: 0.0028, rz: 0.0028, w: W1(foot), col: steelC }, { c: V(x(0.1), 0.044, 0.094), rx: 0.0024, rz: 0.0024, w: W1(foot), col: steelC }], { segs: 6, mat: MAT.brass, cap1: true });
+      blob(M, V(x(0.1), 0.043, 0.098), 0.0018, 0.009, 0.009, { w: W1(foot), col: steelC, mat: MAT.brass, segU: 10, segV: 6 });
     }
   }
 
@@ -747,6 +842,13 @@ export function soldierGeometry(opts = {}) {
     const [fr, bk] = e1.z < e2.z ? [e1, e2] : [e2, e1];
     const sling = course([{ p: fr, n }, V(0.12, 1.08, -0.2), V(0.02, 1.2, -0.2), V(-0.08, 1.33, -0.2), V(-0.12, 1.43, -0.02), V(-0.115, 1.43, 0.04), V(-0.06, 1.3, 0.2), V(0.06, 1.12, 0.2), { p: bk, n }], 0.004 + (opts.bandolier ? 0.006 : 0));
     ribbon(M, sling, { width: 0.02, thick: 0.003, col: leather, w: bodyW });
+  }
+
+  if (opts.lanyard && !shirt && !officer) {
+    // the gunner's white lanyard: a loop round the left shoulder under the shoulder strap, its end down the
+    // chest and into the left breast pocket (where a clasp knife hung on it)
+    const ly = course([V(-0.16, 1.33, 0.11), V(-0.175, 1.4, 0.06), V(-0.15, 1.438, 0.0), V(-0.152, 1.405, -0.085), V(-0.13, 1.365, -0.118), V(-0.108, 1.338, -0.124), V(-0.094, 1.33, -0.126)], 0.0018);
+    ribbon(M, ly, { width: 0.0055, thick: 0.0035, col: lanyardC, w: bodyW, mat: MAT.canvas });
   }
 
   // ---- protection against gas ----
@@ -964,7 +1066,60 @@ export function soldierGeometry(opts = {}) {
       tube(M, [-0.018, -0.009, 0, 0.009, 0.018].map((x) => ({ c: at(x, -0.0125 + 0.0025 * (x / 0.018) ** 2, 0.0004), rx: 0.0028, rz: 0.0009, w: W, col: metal })), { segs: 6, mat: MAT.brass });
     }
   }
-  return M.geometry();
+  const g = M.geometry();
+  weather(g, M, opts, officer);
+  return g;
+}
+
+// ---- wear ----
+// The cloth is faded where the sun and the weather have caught it, across the shoulders and the tops of the
+// arms and thighs; the boots and puttees carry the ground of the map, thickest at the boots and splashed up
+// the puttees; and the knee a man kneels on (and less so the other) is caked with it. ASSUMED throughout:
+// the amounts, and the ground's colour (the summer map's dry dust, the spring map's chalky mud, the hills'
+// pale dust).
+const hash3 = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+function vnoise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), fx = x - xi, fy = y - yi, fz = z - zi;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+  const L = (a, c, t) => a + (c - a) * t;
+  const h = (dx, dy, dz) => hash3(xi + dx, yi + dy, zi + dz);
+  return L(L(L(h(0, 0, 0), h(1, 0, 0), u), L(h(0, 1, 0), h(1, 1, 0), u), v), L(L(h(0, 0, 1), h(1, 0, 1), u), L(h(0, 1, 1), h(1, 1, 1), u), v), w);
+}
+function weather(g, M, opts, officer) {
+  const matOf = new Int8Array(M.n).fill(-1);
+  M.idx.forEach((list, m) => { for (const i of list) matOf[i] = m; });
+  const P = g.attributes.position, N = g.attributes.normal, Cc = g.attributes.color;
+  const ground = MAP.dry ? C(0.2, 0.16, 0.105) : MAP.id === 'downs' ? C(0.125, 0.115, 0.095) : C(0.11, 0.085, 0.055);
+  const wet = MAP.id === 'downs' ? 0.7 : 0.5;   // (the spring map's mud is thicker than the summer's dust)
+  const seed = (opts.skin ?? 0.5) * 31.7 + (opts.build ?? 0.5) * 17.3 + (opts.hair ?? 0.5) * 7.1;
+  const kneeZ = -0.072, knees = [1, -1].map((s) => ({ x: s * 0.097, k: opts.kneel === (s > 0 ? 'R' : 'L') ? 0.85 : 0.3 }));
+  const p = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color(), grey = new THREE.Color();
+  for (let i = 0; i < P.count; i++) {
+    const m = matOf[i];
+    if (m < 0 || m === MAT.skin || m === MAT.brass) continue;
+    p.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i); c.fromBufferAttribute(Cc, i);
+    if (m === MAT.serge || m === MAT.canvas) {
+      // faded: lighter and greyer where it faces the sky, more on the shoulders than lower down
+      const f = Math.max(0, n.y) * (0.5 + 0.5 * sstep(0.8, 1.42, p.y)) * (0.75 + 0.5 * vnoise(p.x * 18 + seed, p.y * 18, p.z * 18)) * (officer ? 0.5 : 1);
+      const l = (c.r + c.g + c.b) / 3;
+      c.multiplyScalar(1 + 0.22 * f).lerp(grey.setRGB(l, l, l).multiplyScalar(1 + 0.22 * f), 0.25 * f);
+    }
+    if (p.y < 0.62) {
+      // the ground: up from the soles, in splashes
+      const splash = vnoise(p.x * 55 + seed, p.y * 55, p.z * 55) * 0.65 + vnoise(p.x * 140, p.y * 140 + seed, p.z * 140) * 0.35;
+      let k = sstep(0.42, 0.02, p.y) ** 1.6 * sstep(0.42, 0.68, splash + 0.1 * sstep(0.06, 0.0, p.y));
+      if (m === MAT.leather) k *= 0.55 + 0.45 * sstep(0.05, 0.015, p.y);   // (on the boots, caked along the welt, patchy above)
+      // and the knees, on the front
+      for (const kn of knees) {
+        const d = Math.hypot(p.x - kn.x, p.y - 0.49, (p.z - kneeZ) * 0.7);
+        k = Math.max(k, kn.k * Math.exp(-(d * d) / (2 * 0.028 * 0.028)) * sstep(0.25, 0.6, splash) * sstep(0.1, -0.5, n.z));
+      }
+      if (officer) k *= 0.4;   // (his boots cleaned by his servant)
+      c.lerp(ground, Math.min(0.7, k * wet));
+    }
+    Cc.setXYZ(i, c.r, c.g, c.b);
+  }
+  Cc.needsUpdate = true;
 }
 
 // The head: an ellipsoid modelled into a skull and face (front −z), with eyes, lids, brows and ears.

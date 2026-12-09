@@ -1214,24 +1214,28 @@ class BrigadeHQ {
 }
 
 // What each man wears and looks like. In summer the men doing the heavy work stripped to their shirts;
-// in the cold of April all are in tunics.
+// in the cold of April all are in tunics. Each man's distinctions are his own (ASSUMED, as is who wears
+// which tunic): the sergeant's chevrons, gun badge and spurs (he rode); good-conduct chevrons for years
+// of service (worn by men below sergeant); a wound stripe for a man back from hospital; the white
+// lanyard; the older 1902 tunic with its pleats and rifle patches, or the plainer one of 1914.
+// kneel: the knee each kneels on at his station (docs/uniform-notes.md).
 export function KINDS(summer) {
   const kinds = {
-    no1: { dress: 'tunic', hat: 'cap', chevrons: true, moustache: true, skin: 0.7, build: 0.7, hair: 0.2, bottle: true },
-    no2: { dress: 'tunic', skin: 0.4, build: 0.4, hair: 0.6, stubble: true, tilt: -0.08, roll: 0.03, bandolier: true },
-    no3: { dress: 'tunic', skin: 0.55, build: 0.5, moustache: true, hair: 0.3, tilt: 0.42 },   // helmet pushed back, to get his eye to the sight
-    no4: { dress: summer ? 'shirt' : 'tunic', skin: 0.8, build: 0.9, hair: 0.8, stubble: true, tilt: -0.14, roll: -0.04 },
-    no5: { dress: summer ? 'shirt' : 'tunic', skin: 0.3, build: 0.3, hair: 0.1, tilt: 0.1, roll: 0.05 },
-    no6: { dress: summer ? 'shirt' : 'tunic', skin: 0.6, build: 0.6, moustache: true, hair: 0.5, stubble: true, tilt: -0.04, bottle: true },
+    no1: { dress: 'tunic', hat: 'cap', chevrons: true, moustache: true, skin: 0.7, build: 0.7, hair: 0.2, bottle: true, spurs: true },
+    no2: { dress: 'tunic', skin: 0.4, build: 0.4, hair: 0.6, stubble: true, tilt: -0.08, roll: 0.03, bandolier: true, kneel: 'R', simplified: true },
+    no3: { dress: 'tunic', skin: 0.55, build: 0.5, moustache: true, hair: 0.3, tilt: 0.42, lanyard: true, gc: 1, kneel: 'L' },   // helmet pushed back, to get his eye to the sight
+    no4: { dress: summer ? 'shirt' : 'tunic', skin: 0.8, build: 0.9, hair: 0.8, stubble: true, tilt: -0.14, roll: -0.04, lanyard: true, wound: 1 },
+    no5: { dress: summer ? 'shirt' : 'tunic', skin: 0.3, build: 0.3, hair: 0.1, tilt: 0.1, roll: 0.05, simplified: true, kneel: 'R' },
+    no6: { dress: summer ? 'shirt' : 'tunic', skin: 0.6, build: 0.6, moustache: true, hair: 0.5, stubble: true, tilt: -0.04, bottle: true, lanyard: true, gc: 1, kneel: 'L' },
   };
-  kinds.off = { dress: 'tunic', hat: 'cap', officer: true, skin: 0.45, build: 0.45, hair: 0.4, moustache: true };
-  kinds.tel = { dress: 'tunic', skin: 0.5, build: 0.4, hair: 0.7, tilt: 0.05, bandolier: true };
+  kinds.off = { dress: 'tunic', hat: 'cap', officer: true, skin: 0.45, build: 0.45, hair: 0.4, moustache: true, spurs: true };
+  kinds.tel = { dress: 'tunic', skin: 0.5, build: 0.4, hair: 0.7, tilt: 0.05, bandolier: true, kneel: 'L', wound: 1 };
   // the battery commanders (majors) at their posts, in steel helmets; the brigade commander (a
   // lieutenant-colonel) at headquarters, in his cap; and their signallers
-  kinds.maj = { dress: 'tunic', officer: true, field: true, skin: 0.6, build: 0.55, hair: 0.25, moustache: true };
-  kinds.maj2 = { dress: 'tunic', officer: true, field: true, skin: 0.35, build: 0.4, hair: 0.6, tilt: 0.06 };
-  kinds.col = { dress: 'tunic', hat: 'cap', officer: true, field: true, skin: 0.75, build: 0.8, hair: 0.05, moustache: true };
-  kinds.sig = { dress: 'tunic', skin: 0.45, build: 0.45, hair: 0.35, tilt: -0.05, stubble: true };
+  kinds.maj = { dress: 'tunic', officer: true, field: true, skin: 0.6, build: 0.55, hair: 0.25, moustache: true, spurs: true };
+  kinds.maj2 = { dress: 'tunic', officer: true, field: true, skin: 0.35, build: 0.4, hair: 0.6, tilt: 0.06, spurs: true };
+  kinds.col = { dress: 'tunic', hat: 'cap', officer: true, field: true, skin: 0.75, build: 0.8, hair: 0.05, moustache: true, spurs: true };
+  kinds.sig = { dress: 'tunic', skin: 0.45, build: 0.45, hair: 0.35, tilt: -0.05, stubble: true, kneel: 'L', simplified: true, lanyard: true };
   for (const k of Object.values(kinds)) k.gas = summer && !MAP.dry ? 'hip' : 'chest';   // (Palestine is 1917: the box respirator)
   return kinds;
 }
