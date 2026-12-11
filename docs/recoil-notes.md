@@ -41,8 +41,20 @@ No source gives a recoil or run-out time in seconds for any of the four guns.
 | 6-in, charge 4 | 13 m/s | 52 in level in 0.20 s, 24 in at 45° in 0.09 s | 0.09 s |
 | 60-pr, full / reduced | 11 / 8 m/s | 55 in in 0.25 / 0.36 s | 0.09 s |
 
-- The recoil length is still set by elevation alone. With springs and friction a lower charge would
-  recoil a little short as well; not modelled.
+- The recoil length is still set by elevation alone, and a lower charge's stroke is still taken at an even
+  pull. Worked through for a buffer throttled for an even pull at full charge, with the springs or the
+  recuperator and friction a fifth of that pull (ASSUMED), a lower charge starting back at 0.7 of the full
+  charge's speed recoils about 96% of the length and takes about 15% longer than the even pull gives; at
+  half the speed, about three-quarters of the length in about 0.9 of the time. Not modelled.
+
+### Why the 60-pr's stroke is the slowest
+
+The user found the 60-pr's recoil "a little sluggish". Its gun weighs about four times the 18-pr's, and its
+shell and charge carry about four and a half times the momentum at full charge, so it starts back at about
+the same speed (11 m/s) but has 55 in to go against 41: about 0.25 s. At the ranges it is usually laid for
+it fires the reduced charge (1,550 ft/s), and starts back at about 8 m/s: about 0.35 s, half the stroke in
+the first 0.1 s. A real buffer would make that a little slower still, not faster (above). The barrel's
+stroke was left as it is.
 
 ## The run-out
 
@@ -72,5 +84,7 @@ reloads as the gun runs up, and the 18-pr could be fired within 2 in of it (H18-
 
 - The sounds close to the gun follow it: the slide back for the stroke, the buffer at its end, the
   springs or the recuperator through the run-out, the clank home when it is back (src/audio.js).
-- The heavy carriage rocks back on its spade through the stroke and settles after it (src/heavies.js).
+- The heavy carriage is thrown up about its spade and back as soon as the buffer's pull comes on (in about
+  0.04 s), held there through the stroke, and settles when the stroke ends (src/heavies.js). (On 11 Dec it
+  was first made to rise slowly through the whole stroke, which made the 60-pr look sluggish.)
 - The 60-pr's No. 4 lowers the gun to load once it is back (src/heavy/drill60.js, from 2.0 s; was 1.6 s).

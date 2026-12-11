@@ -330,13 +330,15 @@ export function buildHeavies(scene, m, targets) {
       // the 6-in drill's, and for the 60-pr ASSUMED)
       const lift = TY.lift * Math.PI / 180 * Math.cos(g.qeDeg * Math.PI / 180) ** 2;
       const bed = n <= 1 ? 0.05 : n === 2 ? 0.025 : 0.003, slide0 = p.slide || 0;
-      // the jolt: up about the spade and a kick to the rear as the shock goes into the carriage, then a few
-      // quick dying shudders as it settles (ASSUMED amounts: TYPES.lift; no source measures them)
+      // the jolt: the buffer's pull comes on with the shot and holds through the stroke, so the carriage is
+      // thrown up about the spade and back at once, held there till the stroke ends, then settles with a few
+      // quick dying shudders (ASSUMED amounts: TYPES.lift; no source measures them)
       const kick = 0.012 * Math.cos(g.qeDeg * Math.PI / 180) ** 2, r = cyc.tR, D = r + 0.65;
       sched.tween(D, (k) => {
-        const tt = k * D, up = tt < r ? Math.sin(Math.PI / 2 * tt / r) : Math.exp(-(tt - r) * 6.5) * Math.abs(Math.cos((tt - r) * Math.PI * 4.5));   // (bounces: it can't go below the ground)
+        const tt = k * D, on = Math.min(1, Math.sin(Math.PI / 2 * Math.min(1, tt / 0.04)));
+        const up = tt < r ? on : Math.exp(-(tt - r) * 6.5) * Math.abs(Math.cos((tt - r) * Math.PI * 4.5));   // (bounces: it can't go below the ground)
         p.jumpA = lift * up;
-        p.slide = slide0 + bed * Math.min(1, tt / 0.25) + kick * (tt < 0.05 ? tt / 0.05 : Math.exp(-(tt - 0.05) * 11));
+        p.slide = slide0 + bed * Math.min(1, tt / 0.25) + kick * (tt < r ? on : Math.exp(-(tt - r) * 11));
         placeRoot(p); out.moved(p);
       }, (x) => x).then(() => { p.jumpA = 0; p.slide = slide0 + bed; placeRoot(p); out.moved(p); });
       await sched.tween(cyc.T, (k) => { g.setRecoil(short * cyc.at(k * cyc.T)); out.moved(p); }, (x) => x);
