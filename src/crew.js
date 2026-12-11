@@ -23,6 +23,7 @@ import { MAP } from './maps.js';
 import { commandPost, OPS, BRIGADE_HQ, HQ_LOCAL, opFace } from './ops.js';
 import { TARGETS } from './targets.js';
 import { BATTERIES } from './positions.js';
+import { mulberry, sstep } from './util.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const _m = new THREE.Matrix4(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -38,8 +39,6 @@ function spring(s, target, omega, dt) {
   return x;
 }
 const sp = (x = 0) => ({ x, v: 0 });
-export const sstep = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
-
 // the rotation (world) that takes a bone's rest direction to `dir`, with its hinge axis (local X) along `hinge`
 const restFix = {};
 function boneQuat(name, child, dir, hinge, out) {
@@ -1347,11 +1346,3 @@ export function buildCrews(scene, brigade, opts = {}) {
   return crew;
 }
 
-function mulberry(a) {
-  return () => {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}

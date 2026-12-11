@@ -13,7 +13,8 @@
 // rammer's butt, the shell), and what he looks at. The figures are the same as the field detachments'
 // (src/crew.js), their arms and legs solved to fit.
 import * as THREE from 'three';
-import { Man, KINDS, sstep, faceYaw, BEHIND } from '../crew.js';
+import { Man, KINDS, faceYaw, BEHIND } from '../crew.js';
+import { sstep } from '../util.js';
 import { soldierGeometry, soldierMaterials } from '../soldier.js';
 import { H } from '../ground.js';
 import { MAP } from '../maps.js';

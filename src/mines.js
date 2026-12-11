@@ -14,8 +14,8 @@ import { MAP } from './maps.js';
 import { zBritish, zGerman, inRear } from './front.js';
 import { nearRoad } from './roadplan.js';
 import { OLD_NML } from './oldline.js';
+import { lcg } from './util.js';
 
-const rng = (seed) => { let k = seed; return () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; }; };
 
 // [{ x, z, r, d, age, water, turf }] (r: radius at ground level, d: depth, m; age 0 fresh to 1 grown over; turf:
 // grassed right over);
@@ -23,7 +23,7 @@ const rng = (seed) => { let k = seed; return () => { k = (k * 16807) % 214748364
 export const MINES = (() => {
   const out = [];
   if (MAP.mines) {
-    const rand = rng(1915), { x0, x1 } = MAP.mines;
+    const rand = lcg(1915), { x0, x1 } = MAP.mines;
     // the middle of no man's land between the two sides' wire (ours to 45 m out, theirs to 92 m: src/targets.js)
     const mid = (x) => (zBritish(x) - 45 + zGerman(x) + 92) / 2;
     // a cluster, not a row: big and small, blown at different times along about 250 yds, each clear of its
@@ -39,7 +39,7 @@ export const MINES = (() => {
     out.field = { x: (x0 + x1) / 2, z: mid((x0 + x1) / 2) - 40 };
   }
   if (OLD_NML) {
-    const rand = rng(1917);
+    const rand = lcg(1917);
     for (const cx of [-1850, -480, 760, 2050]) {
       const x = cx + (rand() - 0.5) * 200, r = 8 + rand() * 4, z = OLD_NML.near(x) + 30 + r * 1.3;
       if (nearRoad(x, z) < r * 2 + 6 || inRear(x, z)) continue;

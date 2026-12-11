@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { MAP } from './maps.js';
 import { H } from './ground.js';
-import { mulberry } from './environment.js';
+
 import { strip, faceWay, merge, mergeAll, sandbagTexture, spoilTexture } from './trenches.js';
 import { bakeObject, bakeGun, Instancer, Rack } from './bake.js';
 import { ballisticsFor } from './ballistics.js';
@@ -27,6 +27,7 @@ import { Drill6 } from './heavy/drill6.js';
 import { buildGun60, buildShell60, H60, RECOIL60 } from './heavy/gun60.js';
 import { Drill60 } from './heavy/drill60.js';
 import { STACK60, BOX60 } from './heavy/crew60.js';
+import { mulberry } from './util.js';
 
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
 // The 6-in H.E. burst and crater against the 4.5-in's (4.3 lb of amatol: a crater about 3 m across and

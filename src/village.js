@@ -24,7 +24,7 @@ import * as THREE from 'three';
 import { MAP } from './maps.js';
 import { H } from './ground.js';
 import { waterMaterial } from './water.js';
-import { mulberry } from './environment.js';
+import { mulberry } from './util.js';
 
 export const VILLAGE_C = new THREE.Vector2(MAP.village.x, MAP.village.z);
 const CHALK = MAP.id === 'downs';

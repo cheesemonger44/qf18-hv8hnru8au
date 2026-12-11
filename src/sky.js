@@ -8,9 +8,9 @@
 //
 // Compass, as everywhere here: the guns face east (−z), so north is −x, south +x and west +z.
 import * as THREE from 'three';
+import { mulberry, sstep } from './util.js';
 
 const D2R = Math.PI / 180;
-const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // day of the year (1 January = 1)
 const dayOfYear = (month, day) => [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][month - 1] + day;
@@ -203,7 +203,7 @@ export function lightFor(elev, W) {
 // ---------------- stars and the moon ----------------
 export function buildNight(scene) {
   const N = 2600, pos = new Float32Array(N * 3), size = new Float32Array(N);
-  const rnd = mulberry32(1917);
+  const rnd = mulberry(1917);
   for (let i = 0; i < N; i++) {
     const u = rnd(), v = rnd();
     const th = u * Math.PI * 2, y = 0.02 + v * 0.98;   // upper hemisphere only
@@ -276,7 +276,7 @@ export function buildPrecip(scene) {
     // the square: x across (−1 to 1), y along (0 to 1: the drop itself, then its streak)
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
-    const seed = new Float32Array(N * 4), rnd = mulberry32(rain ? 7 : 11);
+    const seed = new Float32Array(N * 4), rnd = mulberry(rain ? 7 : 11);
     for (let i = 0; i < N * 4; i++) seed[i] = rnd();
     geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4));
     geo.instanceCount = N;
@@ -357,11 +357,3 @@ export function buildPrecip(scene) {
   };
 }
 
-function mulberry32(a) {
-  return () => {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}

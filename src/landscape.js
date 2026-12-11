@@ -3,7 +3,7 @@
 // These repeated, familiar-sized objects are what give the eye its sense of distance.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry } from './environment.js';
+
 import { inWorks, SHELLED_GLSL, HOSTILE, CAMP, RAILHEAD, ruinAt, nearTrench, zBritish, zGerman, shelledBehind } from './front.js';
 import { MAP } from './maps.js';
 import { dimmed } from './sky.js';
@@ -11,6 +11,7 @@ import { nearRoad, roadPlan, HEAD, laneZ } from './roadplan.js';
 import { H as GH, groundNormal } from './ground.js';
 import { swayInWind } from './wind.js';
 import { nearVillageSpot, VILLAGE_SPOTS } from './village.js';
+import { mulberry } from './util.js';
 
 // The fields. Northern France, Picardy and Artois, where both the Western Front maps lie, was open-field
 // country: no hedges between the fields, which were long narrow strips, a few tens of yards wide and
@@ -818,9 +819,12 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
 
   // --- instanced trees (crowns + trunks) ---
   // a crown of several masses of foliage, not one ball: an irregular outline against the sky
-  const crownNear = lobed((seed) => smoothBlob(3, 0.16, seed));
+  // (close to, the dark core inside the leaf cards, below: seen only through their gaps, so coarse will do)
+  const crownCore = lobed((seed) => smoothBlob(1, 0.16, seed)).scale(0.86, 0.86, 0.86);
   // (further off, lighter: shaded smooth, not in facets, and mottled as foliage is)
   const crownFar = lobed((seed) => smoothBlob(1, 0.2, seed));
+  // (and the tiles of them more than 700 m off coarser still: farLod, below)
+  const crownFarther = lobed((seed) => smoothBlob(0, 0.2, seed));
   const tree = { stiffness: 0.0016, flutter: 0.012 };
   const crownMat = dimSheen(foliageShade(swayInWind(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), tree)));
   const crownMatNear = dimSheen(foliageShade(swayInWind(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), tree)));
@@ -833,7 +837,7 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
   let ti = 0, farCrown = null;
   const crowns = [];
-  for (const [list, geo, mat] of [[nearT, crownNear, crownMatNear], [farT, crownFar, crownMat]]) {
+  for (const [list, geo, mat] of [[nearT, crownCore, crownMatNear], [farT, crownFar, crownMat]]) {
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((t, i) => {
       const poplar = t.kind === 1;
@@ -858,7 +862,6 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     // cards' normals point out from the crown, so it is lit as one rounded mass, light on the sun's side;
     // through the gaps the core and the sky show. Each card sways with the tree.
     if (list === nearT && list.length) {
-      im.geometry = crownNear.clone().scale(0.86, 0.86, 0.86);
       const leaves = new THREE.InstancedMesh(leafCards(), leafMat, list.length);
       leaves.customDepthMaterial = new THREE.MeshDepthMaterial({ map: leafTex, alphaTest: 0.42, depthPacking: THREE.RGBADepthPacking });
       for (let i = 0; i < list.length; i++) {
@@ -871,17 +874,19 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   }
   let farWhere = null;
   for (const im of [...crowns, trunks]) { im.castShadow = true; const w = addChunked(scene, im); if (im === farCrown) farWhere = w; }
+  const farTiles = farWhere ? [...new Set(farWhere.map((w) => w[0]))] : [];
+  const farLod = (cam) => { for (const t of farTiles) t.geometry = t.boundingSphere.center.distanceTo(cam) - t.boundingSphere.radius > 700 ? crownFarther : crownFar; };
   // Wherever the camera goes, the trees near it are in leaf as those near the guns are: the leaf cards
   // and the shaded core put on the nearest of the far trees (within about 260 yds), their lighter crowns
   // put out of the way meanwhile, and swapped back as the camera moves on.
   const leafyTrees = (() => {
     if (!farCrown || !farT.length) return null;
     const LEAFY_R = 240, CAP = 1400, N = farT.length;
-    const core = new THREE.InstancedMesh(crownNear.clone().scale(0.86, 0.86, 0.86), crownMatNear, CAP);
+    const core = new THREE.InstancedMesh(crownCore, crownMatNear, CAP);
     const leaves = new THREE.InstancedMesh(leafCards(), leafMat, CAP);
     leaves.customDepthMaterial = new THREE.MeshDepthMaterial({ map: leafTex, alphaTest: 0.42, depthPacking: THREE.RGBADepthPacking });
     c.setRGB(0, 0, 0); core.setColorAt(0, c); leaves.setColorAt(0, c);
-    for (const m of [core, leaves]) { m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); }
+    for (const m of [core, leaves]) { m.count = 0; m.castShadow = true; scene.add(m); }
     const M = new Float32Array(N * 16), C = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) { farCrown.getMatrixAt(i, m4); m4.toArray(M, i * 16); farCrown.getColorAt(i, c); c.toArray(C, i * 3); }
     const zero = new THREE.Matrix4().makeScale(0, 0, 0), last = new THREE.Vector2(Infinity, Infinity);
@@ -907,7 +912,7 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
         c.multiplyScalar(0.55 / 1.25); core.setColorAt(k, c);
       });
       core.count = leaves.count = near.length;
-      for (const m of [core, leaves]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+      for (const m of [core, leaves]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); }
     };
   })();
 
@@ -1226,8 +1231,8 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   return {
     counts: { bushes: bushes.length, trees: trees.length, stacks: stacks.length },
     foliageNear,
-    // (each frame: the trees near the camera put in leaf)
-    update(cam) { if (leafyTrees) leafyTrees(cam); },
+    // (each frame: the trees near the camera put in leaf, and the far ones coarser)
+    update(cam) { if (leafyTrees) leafyTrees(cam); farLod(cam); },
   };
 }
 

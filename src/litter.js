@@ -12,11 +12,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { H } from './ground.js';
 import { MAP } from './maps.js';
 import { BATTERIES, GUN_INTERVAL, GUNS_PER_BATTERY } from './positions.js';
+import { lcg } from './util.js';
 
-const rng = (seed) => { let k = seed; return () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; }; };
 
 export function buildLitter(scene, { heavies, latrines = [] }) {
-  const parts = [], rand = rng(1917);
+  const parts = [], rand = lcg(1917);
   const C = (hex) => new THREE.Color(hex);
   const KHAKI = C(0x4a4430), GREY = C(0x4c4a46), BLANKET = C(0x5a4c3c), TIN = C(0x3e4a3a), STEEL = C(0x3a3a38), WOOD = C(0x6a5238),
     HANDLE = C(0x7a6040), BAG = MAP.dry ? C(0xb8a888) : C(0x8a7c62), SACK = C(0x9a8a66), ASH = C(0x3a3632), BLACK = C(0x1c1a18), STONE = C(0x6e6a62);

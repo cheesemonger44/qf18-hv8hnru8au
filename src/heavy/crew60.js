@@ -12,7 +12,8 @@
 // at the left rear, so that it comes up "on the left of the trail", the cartridges at the right rear).
 // Posed every frame from the drill's clock (src/heavy/drill60.js), as the 6-in's detachment is (crew6.js).
 import * as THREE from 'three';
-import { sstep, faceYaw, BEHIND } from '../crew.js';
+import { faceYaw, BEHIND } from '../crew.js';
+import { sstep } from '../util.js';
 import { H } from '../ground.js';
 import { T60 as T, ORDER, win, inWin, RAMMER60_LEN } from './drill60.js';
 

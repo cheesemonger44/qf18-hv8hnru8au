@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { zBritishReserve, oldRoadCrossings, GERMAN_MG, zGermanWire, zBritish, zBritishSupport, zGerman, zSupport, zSecond, SECOND_X0, SECOND_X1, FRONT_X0, FRONT_X1, HOSTILE, COLUMN, CAMP, RAILHEAD, RAIL_HALF, OPEN, REDOUBTS, OUTPOSTS } from './front.js';
 import { VILLAGE, prism } from './landscape.js';
-import { mulberry } from './environment.js';
+
 import { buildTrenches, buildPillbox, buildSangar } from './trenches.js';
 import { OLD_LINES, OLD_X0, OLD_X1, oldLineLanes } from './oldline.js';
 import { buildWire } from './wire.js';
 import { MAP, ENEMY } from './maps.js';
 import { H } from './ground.js';
 import { TRENCH_HEADS } from './roadplan.js';
+import { mulberry } from './util.js';
 
 // group: how they are listed in the Target box
 const FRONT = 'Their front system', BEHIND = 'Behind their front', DEEP = 'Their second line and beyond';

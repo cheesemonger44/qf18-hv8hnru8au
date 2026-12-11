@@ -21,7 +21,7 @@ import { nearFootpath } from './footpaths.js';
 import { nearOldLine } from './oldline.js';
 import { onEmplacement } from './emplacements.js';
 import { windUniforms } from './wind.js';
-import { mulberry } from './environment.js';
+import { mulberry, sstep } from './util.js';
 
 const CS = 16;                   // (m) the cells
 const STEP = 0.43;               // (m) the clumps' spacing near the camera
@@ -44,7 +44,6 @@ function vnoise(x, y) {
   const a = hash12(ix, iy), b = hash12(ix + 1, iy), c = hash12(ix, iy + 1), d = hash12(ix + 1, iy + 1);
   return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
-const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------- the texture: stalks, leaves and ears, drawn ----------
 // r: how light; g: how much of it is ear (ripening sooner than the straw and leaves); b: a flower (1 a poppy,

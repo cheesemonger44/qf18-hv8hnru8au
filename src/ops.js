@@ -4,7 +4,6 @@
 // they are placed on the ground, built, and wired back to the batteries they observe for.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MAP } from './maps.js';
 import { dimmed } from './sky.js';
 import { H } from './ground.js';
 import { sandbagTexture, spoilTexture } from './trenches.js';

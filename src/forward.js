@@ -24,15 +24,15 @@ import { H } from './ground.js';
 import { zBritish, zBritishSupport, zBritishReserve, nearTrench, OPEN } from './front.js';
 import { nearRoad, nearestOn, roadPlan, TRENCH_HEADS } from './roadplan.js';
 import { buildTrenches } from './trenches.js';
+import { lcg } from './util.js';
 
-const rng = (seed) => { let k = seed; return () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; }; };
 const col = (r, g, b) => new THREE.Color(r, g, b);
 const NAMES = ['CHEAPSIDE', 'BOND ST.', 'PICCADILLY', 'REGENT ST.', 'OXFORD ST.', 'HIGH HOLBORN', 'STRAND', 'FLEET ST.'];
 
 export function buildForward(scene, { groundMat } = {}) {
   const group = new THREE.Group(); group.name = 'forward';
   if (OPEN || !MAP.commTrenchesB) return group;
-  const rand = rng(1915);
+  const rand = lcg(1915);
   const parts = [];
   const add = (geo, c, x, y, z, ry = 0, rx = 0, rz = 0) => {
     const g = (geo.index ? geo.toNonIndexed() : geo.clone());

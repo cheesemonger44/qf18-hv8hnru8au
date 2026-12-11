@@ -29,9 +29,9 @@ import { MAP } from './maps.js';
 import { H } from './ground.js';
 import { waterMaterial } from './water.js';
 import { zBritish, zGerman, zSupport, zBritishSupport, zBritishReserve, OPEN, inWorks, shelledBehind, oldRoadCrossings, nearTrench } from './front.js';
-import { roadPlan, COUNTRY, HEAD, TRENCH_HEADS, HALF, laneZ, nearRoad, roadsAt, sunkenAt, SUNK_DEPTH, SUNKEN } from './roadplan.js';
+import { roadPlan, COUNTRY, TRENCH_HEADS, HALF, laneZ, nearRoad, roadsAt, sunkenAt } from './roadplan.js';
+import { lcg } from './util.js';
 
-const rng = (seed) => { let k = seed; return () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; }; };
 const col = (r, g, b) => new THREE.Color(r, g, b);
 
 // colours by country (dark: they are lit by a bright sun, as the rest of the ground's things are)
@@ -44,7 +44,7 @@ const PAL = {
 // ---------------- textures (grey, the colour comes from the vertices) ----------------
 function canvasTex(size, draw, repeat = true) {
   const c = document.createElement('canvas'); c.width = c.height = size;
-  draw(c.getContext('2d'), size, rng(size * 7 + draw.length));
+  draw(c.getContext('2d'), size, lcg(size * 7 + draw.length));
   const t = new THREE.CanvasTexture(c);
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -132,7 +132,7 @@ function profile(kind) {
 const MAT_OF = { P: 'sett', M: 'metal', R: 'metal', E: 'earth', V: 'earth', D: 'earth' };
 
 export function buildRoads(scene, opts = {}) {
-  const rand = rng(1917);
+  const rand = lcg(1917);
   const group = new THREE.Group(); group.name = 'roads';
   const plan = roadPlan();
   if (!plan.length) return { group, craterSpots: [], plan, screens: { metres: 0, runs: [] } };
@@ -152,7 +152,7 @@ export function buildRoads(scene, opts = {}) {
   // one every 25 m by the front line (ASSUMED), fewer further back.
   const holes = new Map();   // road id → [{ x, z, r }]
   {
-    const hr = rng(1916);
+    const hr = lcg(1916);
     for (const road of plan) {
       if (!['main', 'old', 'lane', 'sunken'].includes(road.kind)) continue;
       const s = resample(road.pts, 8), list = [];
@@ -290,7 +290,6 @@ export function buildRoads(scene, opts = {}) {
   const STONE = COUNTRY === 'wet' ? col(0.13, 0.125, 0.115) : COUNTRY === 'dry' ? col(0.2, 0.175, 0.14) : col(0.16, 0.15, 0.135), CHALK = col(0.3, 0.295, 0.27), WOOD = col(0.08, 0.06, 0.04), IRON = col(0.045, 0.045, 0.042);
   const HESSIAN = col(0.052, 0.043, 0.027), PAINT = col(0.05, 0.06, 0.035), TIMBER = col(0.09, 0.068, 0.045);
   const byId = Object.fromEntries(plan.map((r) => [r.id, r]));
-  const roadAt = (id, frac) => { const s = resample(byId[id].pts, 2); return s[Math.min(s.length - 1, Math.max(0, Math.round(frac * (s.length - 1))))]; };
 
   // ---- heaps of road metal beside the metalled roads, for the repairs (every 120 m or so, ASSUMED) ----
   const stoneLump = new THREE.DodecahedronGeometry(0.12, 0);
@@ -357,7 +356,7 @@ export function buildRoads(scene, opts = {}) {
 
   // ---- round each hole in a road: earth and broken road thrown out over the surface ----
   for (const [id, hs] of holes) for (const h of hs) {
-    const rr = rng(Math.floor(h.x * 13 + h.z * 7));
+    const rr = lcg(Math.floor(h.x * 13 + h.z * 7));
     // the spoil: low heaps of earth and broken road round the lip, thrown furthest one way
     for (let k = 0; k < 5; k++) {
       const a = rr() * Math.PI * 2, d = h.r * (1.05 + rr() * 0.4), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d, rs = h.r * (0.45 + rr() * 0.35);

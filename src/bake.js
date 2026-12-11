@@ -176,6 +176,7 @@ export class Instancer {
   // call after world matrices are up to date
   update(cam) {
     let any = false;
+    const put = (im, j, mesh) => im.setMatrixAt(j, im.userData.mirror ? _m.multiplyMatrices(MIRROR, mesh.matrixWorld) : mesh.matrixWorld);
     for (let k = 0; k < this.members.length; k++) {
       const e = this.members[k].root.matrixWorld.elements;
       const near = (e[12] - cam.x) ** 2 + (e[13] - cam.y) ** 2 + (e[14] - cam.z) ** 2 < BORE_LOD * BORE_LOD;
@@ -184,13 +185,17 @@ export class Instancer {
       this.dirty[k] = false; any = true;
       const drawn = this.members[k].drawn;
       for (let i = 0; i < this.parts.length; i++) {
-        const im = this.parts[i], mesh = drawn[i];
-        if (this.own[k] || !shown(mesh) || (this.lod[i] && !this.near[k])) im.setMatrixAt(k, ZERO);
-        else if (im.userData.mirror) im.setMatrixAt(k, _m.multiplyMatrices(MIRROR, mesh.matrixWorld));
-        else im.setMatrixAt(k, mesh.matrixWorld);
+        if (this.lod[i]) continue;
+        if (this.own[k] || !shown(drawn[i])) this.parts[i].setMatrixAt(k, ZERO); else put(this.parts[i], k, drawn[i]);
       }
     }
-    if (any) for (const im of this.parts) im.instanceMatrix.needsUpdate = true;
+    if (!any) return;
+    // (the bores of the guns near the camera only, packed at the front: the rest not drawn at all)
+    for (let i = 0; i < this.parts.length; i++) {
+      const im = this.parts[i];
+      if (this.lod[i]) { let n = 0; this.members.forEach((g, k) => { if (!this.own[k] && this.near[k] && shown(g.drawn[i])) put(im, n++, g.drawn[i]); }); im.count = n; }
+      im.instanceMatrix.needsUpdate = true;
+    }
   }
 }
 

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { AIR } from './air.js';
 import { H } from './ground.js';
 import { ballisticsFor } from './ballistics.js';
-import { mulberry } from './environment.js';
+import { mulberry } from './util.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

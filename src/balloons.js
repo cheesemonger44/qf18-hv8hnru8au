@@ -37,6 +37,7 @@ import { zBritish, zGerman } from './front.js';
 import { WIND } from './environment.js';
 import { Man, KINDS, fieldGlasses } from './crew.js';
 import { soldierGeometry, soldierMaterials } from './soldier.js';
+import { lcg } from './util.js';
 
 const FT = 0.3048, MI = 1609.3;
 const Y = new THREE.Vector3(0, 1, 0);
@@ -78,7 +79,7 @@ const mat = (color, extra = {}) => thinFog(new THREE.MeshStandardMaterial({ colo
 function fabric(colour, gores, panels, seed) {
   const W = 1024, Hh = 512, c = document.createElement('canvas'); c.width = W; c.height = Hh;
   const g = c.getContext('2d');
-  let k = seed; const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+  const rand = lcg(seed);
   const col = new THREE.Color(colour), rgb = (f, a = 1) => `rgba(${Math.min(255, col.r * 255 * f) | 0},${Math.min(255, col.g * 255 * f) | 0},${Math.min(255, col.b * 255 * f) | 0},${a})`;
   g.fillStyle = rgb(1); g.fillRect(0, 0, W, Hh);
   // weathering: soft blotches, and streaks running round the body (down its sides as it flies)
@@ -202,7 +203,7 @@ function basketMesh() {
   // wicker: upright stakes, and the weavers passing in front of and behind them by turns, row by row
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d');
-  let k = 77; const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+  const rand = lcg(77);
   x.fillStyle = '#5e4a32'; x.fillRect(0, 0, 128, 128);
   const rows = 32, stakes = 12, rh = 128 / rows, sw = 128 / stakes;
   for (let j = 0; j < rows; j++) for (let i = 0; i < stakes; i++) {

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { H } from './ground.js';
-import { mulberry } from './environment.js';
+import { mulberry } from './util.js';
 
 // One man, feet at the origin, facing −z (towards the enemy). Legs carry aLeg = ±1 and swing about the hip.
 function tommyGeometry() {

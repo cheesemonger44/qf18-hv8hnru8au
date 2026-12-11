@@ -23,11 +23,11 @@ import * as THREE from 'three';
 import { H } from './ground.js';
 import { MAP } from './maps.js';
 import { BATTERIES, GUN_INTERVAL, GUNS_PER_BATTERY } from './positions.js';
+import { lcg } from './util.js';
 
 const PX = 8;                                  // texels to the metre
 const AREAS = [], FANS = [];
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const rng = (seed) => { let k = seed; return () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; }; };
 // the wagons' track back from a battery's centre, as the ground's shader draws it (src/landscape.js)
 const trackX = (sx, along) => sx + 9 * Math.sin(along / 55 + sx * 0.01) + along * 0.08 * Math.sin(sx * 0.37);
 
@@ -54,13 +54,13 @@ export function wearAt(x, z) {
 function fanTexture() {
   const W = 128, Hh = 256;
   const c = document.createElement('canvas'); c.width = W; c.height = Hh;
-  const g = c.getContext('2d'), rand = rng(4471);
+  const g = c.getContext('2d'), rand = lcg(4471);
   // scorched and scoured close in; beyond it the grass beaten flat and bleached; neither even
   const scorch = MAP.dry ? [92, 80, 62] : MAP.summer ? [62, 52, 38] : [40, 33, 26];
   const pale = MAP.dry ? [120, 106, 82] : MAP.summer ? [100, 92, 60] : [80, 72, 52];
   // value noise on a coarse grid, smoothly interpolated (blotches a metre or two across)
   const noise = (gw, gh, seed) => {
-    const r = rng(seed), v = Array.from({ length: (gw + 1) * (gh + 1) }, r);
+    const r = lcg(seed), v = Array.from({ length: (gw + 1) * (gh + 1) }, r);
     return (u, w) => {
       const x = u * gw, y = w * gh, i = Math.min(gw - 1, Math.floor(x)), j = Math.min(gh - 1, Math.floor(y)), fx = x - i, fy = y - j;
       const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), at = (a, b2) => v[b2 * (gw + 1) + a];
@@ -100,7 +100,7 @@ export function buildWear(scene, { brigade, heavies, craters }) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const W = Math.ceil((u1 - u0) * PX), Hh = Math.ceil((w1 - w0) * PX);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
-    const g = cv.getContext('2d'), rand = rng(seed);
+    const g = cv.getContext('2d'), rand = lcg(seed);
     const toPx = (u, w) => [(u - u0) * PX, (w - w0) * PX];
     // a path: worn along a wandering line, heavier where used most, broken and faint in places
     for (const { pts, k = 1, wd = 0.7 } of paths) {

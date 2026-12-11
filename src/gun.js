@@ -15,7 +15,6 @@
 // the rope-wound spring case lies above the barrel and stops well short of the muzzle, and the breech
 // overhangs the axle by about 3 ft.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { opticMaterials, buildTelescope, buildDialSight, buildForesight, buildBacksight, buildBore } from './optics.js';
 import { bakeGun } from './bake.js';
 
@@ -892,8 +891,8 @@ export function buildAmmoPoint(m, tex) {
     r.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   }
   // a second, closed box underneath and to the side
-  const box2 = mesh(new THREE.BoxGeometry(W, H, D), m.crateDark, g, [2.75, H / 2, 2.2], [0, 0.4, 0]);
-  const lid2 = mesh(new THREE.PlaneGeometry(W * 0.9, D * 0.6), new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.9, transparent: true, opacity: 0.9 }), g, [2.75, H + 0.001, 2.2], [-Math.PI / 2, 0, 0.4]);
+  mesh(new THREE.BoxGeometry(W, H, D), m.crateDark, g, [2.75, H / 2, 2.2], [0, 0.4, 0]);
+  mesh(new THREE.PlaneGeometry(W * 0.9, D * 0.6), new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.9, transparent: true, opacity: 0.9 }), g, [2.75, H + 0.001, 2.2], [-Math.PI / 2, 0, 0.4]);
 
   // the ready-use row: rounds laid side by side on the tarpaulin, bases to the rear
   const slots = [];
@@ -904,41 +903,6 @@ export function buildAmmoPoint(m, tex) {
   return { group: g, slots };
 }
 
-export function mergeStatic(root, skip = new Set()) {
-  const groups = [];
-  root.traverse((o) => { if (o.children.length > 1) groups.push(o); });
-  for (const g of groups) {
-    const buckets = new Map();
-    for (const c of g.children) {
-      if (!c.isMesh || c.isInstancedMesh || c.children.length || skip.has(c) || Array.isArray(c.material) || !c.visible) continue;
-      const key = c.material.uuid + (c.castShadow ? 's' : 'n') + (c.receiveShadow ? 'r' : 'n');
-      if (!buckets.has(key)) buckets.set(key, []);
-      buckets.get(key).push(c);
-    }
-    for (const list of buckets.values()) {
-      if (list.length < 2) continue;
-      const geos = [];
-      let ok = true;
-      for (const c of list) {
-        c.updateMatrix();
-        const geo = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
-        geo.applyMatrix4(c.matrix);
-        for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
-        geo.clearGroups();
-        if (!geo.attributes.uv || !geo.attributes.normal) { ok = false; break; }
-        geos.push(geo);
-      }
-      if (!ok) continue;
-      const merged = mergeGeometries(geos, false);
-      if (!merged) continue;
-      const mm = new THREE.Mesh(merged, list[0].material);
-      mm.castShadow = list[0].castShadow;
-      mm.receiveShadow = list[0].receiveShadow;
-      for (const c of list) g.remove(c);
-      g.add(mm);
-    }
-  }
-}
 
 // Range drum scale: graduated every 100 yds, figured every 500 in hundreds of yards (0–6,900).
 export function rangeScaleTexture() {

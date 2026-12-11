@@ -50,7 +50,6 @@ export const H60 = {
   loadAngle: 5,                          // ("4 brings the gun to a convenient position for loading": ASSUMED 5°)
 };
 export const RECOIL60 = H60.recoil * IN;
-export const SPADE60_Z = H60.spadeZ * IN;
 
 // ---------------- the shell and cartridge ----------------
 // From H60-1909 Plates XX and XXI (1/3 scale, read at about 83 px to the inch). Common lyddite, Mk II (the Mk III

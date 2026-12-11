@@ -34,7 +34,7 @@
 //   → elev (cradle, arcs, sight carrier) → recoil (howitzer, block, buffer cylinder)
 import * as THREE from 'three';
 import { bakeGun } from './bake.js';
-import { mesh, latheZ, cylX, cylZ, taperBox, placeBetween, rivets, buildWheel, buildHandwheel, buildSpring, shieldPanel, quadPlate } from './gun.js';
+import { mesh, latheZ, cylX, cylZ, taperBox, placeBetween, rivets, buildWheel, buildHandwheel, buildSpring, shieldPanel } from './gun.js';
 import { opticMaterials, buildDialSight, buildBore } from './optics.js';
 
 export const AXLE_Y = 0.71;                                   // wheels 4 ft 8 in.

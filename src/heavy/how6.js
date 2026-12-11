@@ -45,9 +45,7 @@ export const H6 = {
   loadAngle: 7.5,
 };
 export const TRUNNION = v(0, H6.trunnion.y, H6.trunnion.z);
-export const BY = H6.bore * IN;
 export const recoilLength = (deg) => (H6.recoilLevel - (H6.recoilLevel - H6.recoil45) * THREE.MathUtils.clamp(deg / 45, 0, 1)) * IN;
-export const SPADE_Z = H6.spadeZ * IN;
 
 // ---------------- the shell and cartridge (Plates XXXIII and XLVII) ----------------
 // Shell, B.L., H.E., 6-inch Howitzer, Light, Mk XVI: 100 lb filled and fuzed, 21.03 in long without the

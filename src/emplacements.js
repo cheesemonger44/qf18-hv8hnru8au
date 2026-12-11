@@ -19,8 +19,9 @@ import * as THREE from 'three';
 import { BATTERIES, GUN_INTERVAL, GUNS_PER_BATTERY } from './positions.js';
 import { H } from './ground.js';
 import { MAP } from './maps.js';
-import { mulberry } from './environment.js';
+
 import { strip, faceWay, merge, mergeAll, sandbagTexture, spoilTexture, duckboardTexture } from './trenches.js';
+import { mulberry } from './util.js';
 
 // every gun's place, and the line its battery is laid on (0: straight ahead, −z)
 export const GUN_SPOTS = Object.entries(BATTERIES).flatMap(([b, bat]) => Array.from({ length: GUNS_PER_BATTERY }, (_, i) => ({ b, no: i + 1, x: bat.x - i * GUN_INTERVAL, z: bat.z, how: bat.type === 'how45' })));

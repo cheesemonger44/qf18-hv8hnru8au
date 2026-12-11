@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { windUniforms } from './wind.js';
 import { sunAt } from './sky.js';
 import { MAP } from './maps.js';
+import { sstep } from './util.js';
 
 const PUFFS = 12, LIFE = 16;
 
@@ -77,7 +78,6 @@ export function buildStoves(scene, sources) {
   const mesh = new THREE.Mesh(g, mat);
   mesh.frustumCulled = false; mesh.name = 'stove smoke'; mesh.renderOrder = 2;
   scene.add(mesh);
-  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   return {
     mesh,
     update(dt, tod) {

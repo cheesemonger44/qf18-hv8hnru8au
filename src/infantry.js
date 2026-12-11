@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLUMN } from './front.js';
 import { ENEMY } from './maps.js';
 import { trackX } from './landscape.js';
-import { mulberry } from './environment.js';
+import { mulberry } from './util.js';
 
 const STAND_R = 0.24, STAND_H = 1.72;          // a standing man, as the balls see him
 const KILL_SPEED = 115;                        // m/s: ~60 ft-lb in a 41-to-the-lb ball, the period's figure for disabling a man

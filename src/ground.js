@@ -10,8 +10,8 @@ import * as THREE from 'three';
 import { MAP } from './maps.js';
 import { BATTERIES, GUN_INTERVAL, GUNS_PER_BATTERY } from './positions.js';
 import { sunkenAt, SUNK_DEPTH } from './roadplan.js';
+import { sstep } from './util.js';
 
-const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // smooth value noise, −1…1
 function hash(i, j) {

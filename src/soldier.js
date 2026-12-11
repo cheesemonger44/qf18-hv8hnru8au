@@ -25,6 +25,7 @@
 // the ground of the map. Sources and estimates: docs/uniform-notes.md.
 import * as THREE from 'three';
 import { MAP } from './maps.js';
+import { mulberry, sstep } from './util.js';
 
 // (the last six are helpers at the shoulders, elbows and knees, each turned half as far as the limb below
 // it: the skin about the joint follows them, so it keeps its volume as the joint bends, instead of
@@ -145,7 +146,6 @@ function occlude(g) {
     Cc.setXYZ(i, Cc.getX(i) * k, Cc.getY(i) * k, Cc.getZ(i) * k);
   }
 }
-const sstep = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
 const gauss = (d, s) => Math.exp(-(d * d) / (2 * s * s));
 
 // A tube through a chain of rings: { c: centre, rx, rz, w: weights, col: Color or (theta, ring, point) => Color,
@@ -1385,7 +1385,7 @@ function head(M, { skin, lips, hair, opts }) {
 function canvasTex(size, fn, normal = false, strength = 2) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d'), img = g.createImageData(size, size), h = new Float32Array(size * size);
-  const rnd = mulberry32(size * 7 + (normal ? 1 : 0));
+  const rnd = mulberry(size * 7 + (normal ? 1 : 0));
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) h[y * size + x] = fn(x, y, rnd);
   const at = (x, y) => h[((y + size) % size) * size + ((x + size) % size)];
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -1404,7 +1404,7 @@ function canvasTex(size, fn, normal = false, strength = 2) {
   return t;
 }
 function smoothNoise(size, cells, seed) {
-  const r = mulberry32(seed), grid = Array.from({ length: cells * cells }, () => r());
+  const r = mulberry(seed), grid = Array.from({ length: cells * cells }, () => r());
   return (x, y) => {
     const fx = (x / size) * cells, fy = (y / size) * cells, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
     const g = (a, b) => grid[((b % cells + cells) % cells) * cells + ((a % cells + cells) % cells)];
@@ -1448,12 +1448,4 @@ export function soldierMaterials() {
       roughness: 0.93, metalness: 0, sheen: 0.2, sheenRoughness: 0.8, sheenColor: new THREE.Color(0.5, 0.47, 0.4) }),       // webbing, canvas
   ];
   return MATS;
-}
-function mulberry32(a) {
-  return () => {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }

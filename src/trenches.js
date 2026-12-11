@@ -19,8 +19,9 @@
 // as the dark, hazy band a belt of wire was, and close to as a tangle of strands and barbs.
 import * as THREE from 'three';
 import { H } from './ground.js';
-import { mulberry } from './environment.js';
+
 import { MAP } from './maps.js';
+import { mulberry } from './util.js';
 
 // ---------------- textures ----------------
 const canvasTex = (w, h, draw, repeat = true) => {
@@ -245,10 +246,16 @@ export const merge = (list) => {
     const src = g.index ? g : null;
     if (!src) { (byMat.get(-1) || byMat.set(-1, []).get(-1)).push(g); continue; }
     for (const gr of g.groups) {
-      const sub = new THREE.BufferGeometry();
-      for (const k of Object.keys(g.attributes)) sub.setAttribute(k, g.attributes[k]);
-      sub.setIndex(Array.from(g.index.array.slice(gr.start, gr.start + gr.count)));
-      (byMat.get(gr.materialIndex) || byMat.set(gr.materialIndex, []).get(gr.materialIndex)).push(sub.toNonIndexed());
+      // (only the vertices this group uses, still indexed)
+      const at = new Map(), idx = [], sub = new THREE.BufferGeometry();
+      for (let i = gr.start; i < gr.start + gr.count; i++) { const v = g.index.array[i]; let j = at.get(v); if (j === undefined) at.set(v, (j = at.size)); idx.push(j); }
+      for (const k of Object.keys(g.attributes)) {
+        const a = g.attributes[k], n = a.itemSize, arr = new Float32Array(at.size * n);
+        for (const [v, j] of at) for (let c = 0; c < n; c++) arr[j * n + c] = a.array[v * n + c];
+        sub.setAttribute(k, new THREE.BufferAttribute(arr, n));
+      }
+      sub.setIndex(idx);
+      (byMat.get(gr.materialIndex) || byMat.set(gr.materialIndex, []).get(gr.materialIndex)).push(sub);
     }
   }
   return byMat;
@@ -583,7 +590,7 @@ export function buildTrenches(scene, lines, opts = {}) {
   }
   // (the end walls have no groups: earth)
   add(merge(insideG), insideMats, ORDER.inside, true, true);
-  const openGeo = mergeAll(openG.map((g) => g.toNonIndexed()));
+  const openGeo = mergeAll(openG);
   for (const [mat, order] of [[mark, ORDER.mark], [clear, ORDER.clear]]) {
     const m = new THREE.Mesh(openGeo, mat);
     m.renderOrder = order; m.matrixAutoUpdate = false;
@@ -595,7 +602,7 @@ export function buildTrenches(scene, lines, opts = {}) {
 }
 // a geometry coloured all over (for mergeAll: position, normal, uv, colour)
 function dcol(g, c) {
-  const n = (g.index ? (g = g.toNonIndexed()) : g).attributes.position.count;
+  const n = g.attributes.position.count;
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
   const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
@@ -623,49 +630,28 @@ export const CHAR = {
   outpost: { wallF: 0, wallB: 1, parFace: 'bags', parK: 0.85, pdoK: 1.0, jitter: 0.3, damage: 0.05, repair: 0.2 },
   old: { wallF: 6, wallB: 6, parFace: 'grass', parK: 0.5, pdoK: 0.6, jitter: 0.45, damage: 0, repair: 0, old: true, wF: 1.35, wB: 1.25 },
 };
+// one geometry of many (position, normal, uv and colour; indexed, so shared vertices are drawn once)
 export function mergeAll(list) {
-  const geos = list.map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) n.deleteAttribute(k); return n; });
-  const out = new THREE.BufferGeometry();
-  for (const k of ['position', 'normal', 'uv', 'color']) {
-    const size = k === 'uv' ? 2 : 3;
-    const total = geos.reduce((a, g) => a + (g.attributes[k] ? g.attributes[k].count : g.attributes.position.count) * size, 0);
-    const arr = new Float32Array(total);
-    let off = 0;
-    for (const g of geos) {
-      const n = g.attributes.position.count;
-      if (g.attributes[k]) arr.set(g.attributes[k].array, off); else if (k === 'color') arr.fill(1, off, off + n * size);
-      off += n * size;
+  const SIZE = { position: 3, normal: 3, uv: 2, color: 3 };
+  let nv = 0, ni = 0;
+  for (const g of list) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+  const arrs = Object.fromEntries(Object.entries(SIZE).map(([k, n]) => [k, new Float32Array(nv * n)])), idx = new Uint32Array(ni);
+  let vo = 0, io = 0;
+  for (const g of list) {
+    const n = g.attributes.position.count;
+    for (const [k, size] of Object.entries(SIZE)) {
+      if (g.attributes[k]) arrs[k].set(g.attributes[k].array, vo * size);
+      else if (k === 'color') arrs[k].fill(1, vo * size, (vo + n) * size);
     }
-    out.setAttribute(k, new THREE.BufferAttribute(arr, size));
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx[io++] = g.index.array[i] + vo;
+    else for (let i = 0; i < n; i++) idx[io++] = i + vo;
+    vo += n;
   }
+  const out = new THREE.BufferGeometry();
+  for (const [k, size] of Object.entries(SIZE)) out.setAttribute(k, new THREE.BufferAttribute(arrs[k], size));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
   out.computeBoundingSphere();
   return out;
-}
-
-// ---------------- the wire ----------------
-// belts: [{ zf, off, depth, x0, x1, height }]: a belt `depth` metres deep, its middle `off` metres from the
-// trench line zf(x) (towards +z positive)
-export function buildWireTangle(scene, belts) {
-  const tex = wireTexture();
-  // (blended, not cut out: strands far thinner than a pixel would otherwise wink on and off as the view
-  // moves; blended, a distant belt is a steady haze and a near one a tangle)
-  const mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, roughness: 0.7, metalness: 0.4, side: THREE.DoubleSide,
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-  const geos = [];
-  for (const b of belts) {
-    const pts = [];
-    for (let x = b.x0; x <= b.x1; x += 6) pts.push([x, b.zf(x) + b.off]);
-    const d = b.depth / 2, h = b.height;
-    // a low tent of tangle over the belt, and a fence of it down the middle
-    for (const prof of [[[-d, 0.05], [-d * 0.35, h * 0.85], [0, h]], [[0, h], [d * 0.35, h * 0.85], [d, 0.05]], [[0, 0.02], [0, h * 0.95]]]) {
-      geos.push(strip(pts, prof, { uLen: 4 }));
-    }
-  }
-  const geo = mergeAll(geos);
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
-  scene.add(mesh);
-  return mesh;
 }
 
 // ---------------- a concrete machine-gun post ----------------

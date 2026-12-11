@@ -53,6 +53,7 @@ import { buildFirePlan, COLOURS as FP_COLOURS } from './fireplan.js';
 import { buildWear } from './wear.js';
 import { buildBalloons } from './balloons.js';
 import { buildLitter } from './litter.js';
+import { lcg } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 // Each piece of ordnance supplies its model, ballistics, labels, views and tutorial (src/guns/*.js).
@@ -289,8 +290,7 @@ async function main() {
   // sides' trench lines, of every size from the field guns' to the heavies' (with water standing in
   // some). Kept off the trench lines themselves and the brigade's targets, so both still show.
   {
-    let k = 1916;
-    const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+    const rand = lcg(1916);
     const mx = layout.mid.x;
     // Sizes run from the field guns' to the heavies' with every size between (charges, fuzes and ground all
     // differ), most of them small; shells fall where others fell, so many lie in clusters, their lips
@@ -318,8 +318,7 @@ async function main() {
   // line and thinning out towards the guns (src/front.js, shelledBehind), in clusters where shells fell
   // together; off the trenches, the roads (their holes are src/roads.js's) and the battery positions.
   {
-    let k = 1918;
-    const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+    const rand = lcg(1918);
     const mx = layout.mid.x, recent = [];
     for (let tries = 0, placed = 0; tries < 24000 && placed < 1150; tries++) {
       let x, z;
@@ -340,8 +339,7 @@ async function main() {
   // offensive's bombardment and of the months of trench war before it, two years grown over, softened to green
   // hollows, thickest by the old lines. Off the roads, the rear's sites and the batteries. How many: ASSUMED.
   if (OLD_NML) {
-    let k = 1915;
-    const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+    const rand = lcg(1915);
     const sites = [...layout.sites, ...heavySites()], recent = [];
     for (let tries = 0, placed = 0; tries < 20000 && placed < 850; tries++) {
       let x, z;
@@ -365,8 +363,7 @@ async function main() {
   // scrape, about 6 ft by 2, half filled since with blown dust, lying front to back as the man lay, in a ragged line by sections,
   // with gaps; weathered to the colour of the dust. Sizes and spacing ASSUMED.
   if (MAP.scrapes) {
-    let k = 1917;
-    const rand = () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; };
+    const rand = lcg(1917);
     const { x0, x1, short } = MAP.scrapes;
     for (let x = x0; x < x1; x += 3.5 + rand() * 4) {
       if (rand() < 0.12) { x += 15 + rand() * 25; continue; }   // (a gap between sections)
@@ -466,8 +463,9 @@ async function main() {
       // metres far off), turned a different way at each pixel; faded out far away, where the depth is coarse.
       if (uAO > 0.5) {
         float d0 = texture2D(tDepth, vUv).x;
-        if (d0 < 0.99999) {
-          vec3 p = viewAt(vUv);
+        vec3 p = viewAt(vUv);
+        // (none right up close, where on a face it is only noise, nor far off: no samples taken there)
+        if (d0 < 0.99999 && -p.z > 1.5 && -p.z < 700.0) {
           // (the surface's facing from the two neighbouring pixels, whichever side is nearer, so edges stay clean)
           vec3 px1 = viewAt(vUv + vec2(uTexel.x, 0.0)) - p, px0 = p - viewAt(vUv - vec2(uTexel.x, 0.0));
           vec3 py1 = viewAt(vUv + vec2(0.0, uTexel.y)) - p, py0 = p - viewAt(vUv - vec2(0.0, uTexel.y));
@@ -484,7 +482,7 @@ async function main() {
             sum += max(0.0, dot(v, n) - 0.015 - 0.006 * -p.z) / (vv + 0.05 * R * R) * R * (1.0 - smoothstep(R * R, 4.0 * R * R, vv));
           }
           float ao = pow(clamp(1.0 - 2.0 * sum / 8.0, 0.0, 1.0), 1.2);
-          ao = mix(1.0, ao, 0.9 * smoothstep(1.5, 3.5, -p.z) * (1.0 - smoothstep(250.0, 700.0, -p.z)));   // (not right up close: on a face it is only noise)
+          ao = mix(1.0, ao, 0.9 * smoothstep(1.5, 3.5, -p.z) * (1.0 - smoothstep(250.0, 700.0, -p.z)));
           gl_FragColor.rgb *= ao;
         }
       }
@@ -3467,6 +3465,7 @@ async function main() {
     barrage.update(dt);
     if (fplan) fplan.update();
     debris.update(camera.position);
+    craters.update(camera.position); if (mineCraters) mineCraters.update(camera.position);
     barStatusT -= rdt;
     if (barStatusT <= 0 && barrage.started) { barStatusT = 0.5; syncBarrage(); if (state.camMode === 'op') renderOpLog(); }
     // the weather moves on; a new report every two and a half minutes, and the guns are re-laid to it
@@ -3790,14 +3789,14 @@ async function main() {
     barrage, OPS, applySky, crew, roads, wire: targetWorks.wire, trenchLife, corn, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
     setRange, setAOS, setDefl, setCharge, trajectory, table, rangeMax, setArc, arc, setCamMode, flyTo,
     tutStep: (i, kind = 'lay') => { if (!tut.open) openTutorial(kind); showStep(i); },
-    tut, gate,
     mission,
     // advance the simulation by hand (useful when the tab is in the background and rAF is paused)
     advance: async (seconds, stepT = 1 / 30) => {
       for (let t = 0; t < seconds; t += stepT) { tick(stepT, false); for (let k = 0; k < 12; k++) await null; }
       clock.getDelta();
     },
-  };  // development tools for the men's movement (src/devtools.js), with ?dev in the address
+  };
+  // development tools for the men's movement (src/devtools.js), with ?dev in the address
   if (/[?&]dev\b/.test(location.search)) import('./devtools.js').then((m) => m.installDevtools(window.__qf));
 
 }

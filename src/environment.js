@@ -11,6 +11,7 @@ import { nearRoad } from './roadplan.js';
 import { nearFootpath } from './footpaths.js';
 import { WATER_GLSL, WATER_UNIFORMS, updateWater } from './water.js';
 import { WEATHER, lightFor, dirFrom, buildNight, buildPrecip, FX, FX_UNIFORMS, FX_NOISE_GLSL, FX_MIST_GLSL, fxPatch, fxMistTau, setUnlitLight } from './sky.js';
+import { mulberry } from './util.js';
 
 // where the sun starts (degrees; azimuth from north, clockwise), until env.setSky places it for the time of day
 export const SUN_ELEVATION = 19;
@@ -892,11 +893,3 @@ function buildClouds(scene, sunDir) {
   return clouds;
 }
 
-export function mulberry(a) {
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}

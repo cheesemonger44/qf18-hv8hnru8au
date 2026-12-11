@@ -18,7 +18,6 @@ import { BATTERIES, GUN_INTERVAL } from './positions.js';
 
 const Q = MAP.rear, NET = MAP.net;
 const YD = 0.9144;
-export const ROAD_X0 = -3350, ROAD_X1 = 3350;
 
 // the surface of the country's roads: the farmland and the downs had metalled roads (the main road's crown
 // paved, as many in the north of France were); the dry hills only tracks

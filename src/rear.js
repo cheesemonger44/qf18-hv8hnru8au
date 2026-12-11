@@ -22,11 +22,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './maps.js';
 import { H } from './ground.js';
-import { mulberry } from './environment.js';
+
 import { prism } from './landscape.js';
 import { profileStrip, coloured, M } from './targets.js';
 import { zBritishSupport, OPEN } from './front.js';
 import { roadPlan } from './roadplan.js';
+import { mulberry } from './util.js';
 
 const col = (r, g, b) => new THREE.Color(r, g, b);
 // (dark, as the German works are: these are lit by a bright sun and read much lighter than the numbers)

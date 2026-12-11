@@ -13,10 +13,8 @@
 // Behind it all: the wind (#wind): a soft rush over the country round about, the grass and the corn about
 // you, the leaves of the trees and hedges heard from where they stand, and, in a stiff breeze or high up,
 // the buffeting round your ears. It swells and fades slowly, never fast (a fast flutter on a low rumble
-// sounded like a metal sheet being shaken). (Skylarks were taken out on 7 Dec 2026: synthesised, their song came
-// through as a strange tweeting and gurgling. The unseen rumble of guns along the rest of the front, and a
-// machine gun now and then far off, were taken out on 8 Dec 2026: what is heard now is what is fired in the
-// demonstration, and the bursts of Fire along the front (in Settings), which can be seen.)
+// sounded like a metal sheet being shaken). No skylarks (synthesised, they sounded false) and no unseen guns
+// or machine guns: what is heard is what is fired here, and the bursts of Fire along the front (in Settings).
 // Close by: the buzz of the field telephones, the words of command, spoken aloud, and the clank and
 // groan of the 6-in howitzers' loading drill.
 //
@@ -810,8 +808,8 @@ export class Audio {
   //    with the speed: see docs/wind-notes.md), louder on the side the wind comes from.
   // All of it swells and fades over seconds as the gusts come over, the grass and the trees as each gust
   // reaches them, in step with how they are seen to sway (src/wind.js). Nothing in it flutters faster than
-  // about once a second: fast, deep wobbles in a low noise are what a theatre's thunder sheet sounds like,
-  // and the first version of this wind (8 Dec 2026) sounded like one. The levels are ASSUMED, by ear and
+  // about once a second: fast, deep wobbles in a low noise are what a theatre's thunder sheet sounds like.
+  // The levels are ASSUMED, by ear and
   // against the rain and the guns.
   // around: { above: the ears' height above the ground (m), grass, crisp (env.groundCover), trees:
   // [{ x, y, z, w, k }], wood and far (the landscape's foliageNear) }
@@ -1019,9 +1017,8 @@ export class Audio {
     // little crater it makes closes. Many small drops trap a tiny bubble that rings very high (about 14 kHz
     // for drops about a millimetre across) and very briefly: together a faint fizz over the water, not a
     // note. Only now and then does a big drop trap a larger bubble that rings lower, the "plink", its pitch
-    // rising as it rings (MINNAERT, PROSPERETTI, PHILLIPS in docs/water-notes.md). (8 Dec 2026: the plink
-    // was first given to a third of the drops, low; near the guns, where much of the ground is puddled, it
-    // came through as a constant squeaking, and was taken down to what is described here.)
+    // rising as it rings (MINNAERT, PROSPERETTI, PHILLIPS in docs/water-notes.md). (Rare and quiet: given to
+    // many drops, over the puddled ground by the guns it is a constant squeaking.)
     const ring = (g, d0, f0, rise, tau, amp) => {
       let ph = 0;
       for (let i = d0; i < g.length; i++) {
@@ -1046,7 +1043,7 @@ export class Audio {
     };
     // a drop on the guns' steel: a click and the plate ringing briefly at a few of its modes (where the drop
     // lands decides which, and their pitch). A shield is thick, painted plate, wet and filmed with water, so
-    // it is a short, dull tink, not a bright ping (8 Dec 2026: the ring and its level taken down by ear)
+    // it is a short, dull tink, not a bright ping (the ring and its level set by ear)
     const ping = () => {
       const f1 = 600 + R() * 1000, tau = 0.012 + R() * 0.02, len = Math.floor(sr * tau * 3), g = new Float32Array(len);
       for (let i = 0, n = Math.floor(sr * 0.001); i < n; i++) g[i] = (R() * 2 - 1) * Math.exp(-i / (sr * 0.0002));

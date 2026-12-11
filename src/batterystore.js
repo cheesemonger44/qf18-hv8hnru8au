@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { H } from './ground.js';
 import { BATTERIES } from './positions.js';
+import { lcg } from './util.js';
 
 const IN = 0.0254;
 function caneTexture() {
@@ -44,7 +45,7 @@ function canvasTexture() {
 }
 
 export function buildBatteryStores(scene, layout) {
-  const rand = (() => { let k = 4242; return () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; }; })();
+  const rand = lcg(4242);
   const cane = caneTexture(), tarpTex = canvasTexture();
   const mCane = new THREE.MeshStandardMaterial({ map: cane, roughness: 0.95, side: THREE.DoubleSide });
   const mLeather = new THREE.MeshStandardMaterial({ color: 0x3a2516, roughness: 0.8 });
@@ -175,7 +176,7 @@ export function buildBatteryStores(scene, layout) {
 //     heaped for return. Their heap, the layout and the tarpaulins are ASSUMED.
 export function buildHeavyStores(scene, heavies, m) {
   if (!heavies) return null;
-  const rand = (() => { let k = 6060; return () => { k = (k * 16807) % 2147483647; return (k - 1) / 2147483646; }; })();
+  const rand = lcg(6060);
   const YD = 0.9144;
   const mWood = new THREE.MeshStandardMaterial({ color: 0x5a4532, roughness: 1 });
   const mBox = new THREE.MeshStandardMaterial({ color: 0x4e3d2b, roughness: 0.95 });
