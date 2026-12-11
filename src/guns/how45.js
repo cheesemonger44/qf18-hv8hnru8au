@@ -34,6 +34,10 @@ export default {
   breechOpenS: 1.6, breechCloseS: 1.3,   // (seconds: cradle down and block out; block in and cradle up)
   recoilLength,
   caseRadius: 0.064, caseMouth: -0.086,
+  // what recoils (docs/recoil-notes.md): the howitzer and breech, 972 lb, with the buffer cylinder and the
+  // compressor (ASSUMED 60 kg more); the 35 lb shell; the full charge ASSUMED 1.1 lb of cordite (the 18-pr's
+  // and the 6-in's give about the same muzzle energy for each pound)
+  recoilMass: { kg: 500, shell: 15.88, cord: 0.5 },
   heBurst: 1.45,                    // 4.3 lb of amatol against the 18-pr's much smaller H.E. filling
   // shrapnel: about 490 balls (a Great War Forum account of one; ASSUMED), the puff by the cube root of the
   // shell's weight against the 18-pr's (35 lb against 18½: ASSUMED)

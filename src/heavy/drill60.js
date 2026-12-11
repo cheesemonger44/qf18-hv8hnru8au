@@ -20,8 +20,8 @@ const IN = 0.0254;
 export { win, inWin, ORDER };
 // the work after each shot, in seconds
 export const T60 = {
-  recoil: [0, 1.8],
-  lower: [1.6, 4.4],                      // No. 4 brings the gun down to load (if it is laid higher)
+  recoil: [0, 2.0],
+  lower: [2.0, 4.4],                      // No. 4 brings the gun down to load (if it is laid higher)
   open: [2.0, 2.8], tube: [2.8, 4.0],     // No. 2: one pull, the old tube out
   issue: [0.6, 2.6], carry: [2.6, 6.0],   // No. 9 issues, No. 5 or 7 brings it on the left of the trail
   hand: [6.0, 7.0],                       // to No. 4 on the footboard

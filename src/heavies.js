@@ -27,7 +27,7 @@ import { Drill6 } from './heavy/drill6.js';
 import { buildGun60, buildShell60, H60, RECOIL60 } from './heavy/gun60.js';
 import { Drill60 } from './heavy/drill60.js';
 import { STACK60, BOX60 } from './heavy/crew60.js';
-import { mulberry } from './util.js';
+import { mulberry, freeRecoil, recoilCycle } from './util.js';
 
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
 // The 6-in H.E. burst and crater against the 4.5-in's (4.3 lb of amatol: a crater about 3 m across and
@@ -115,7 +115,10 @@ export const TYPES = {
   how6: {
     id: 'how6', prefix: 'S', unit: 'Siege battery', short: 'Siege battery', piece: 'howitzer', pieces: 'howitzers',
     build: buildHow6, shell: buildShell6, spec: HOW6_SPEC, full: FULL, Drill: Drill6, natures: ['he', 'gas'],
-    recoil: (deg) => recoilLength(deg), runup: (deg) => 1.8 - 0.6 * Math.min(1, deg / 45), shortFirst: [0.85, 0.93], lift: 0.35,
+    recoil: (deg) => recoilLength(deg), shortFirst: [0.85, 0.93], lift: 0.35,
+    // what recoils (docs/recoil-notes.md): the howitzer, 2,856 lb, with the buffer and recuperator body (ASSUMED
+    // 250 kg); the 100-lb shell; the full charge, 4 lb 11¾ oz of cordite
+    mass: { kg: 1550, shell: 45.36, cord: 2.146 },
     scatter: { elev: 0.02, line: 0.05 },          // (the 4.5-in's figures: ASSUMED, no 6-in 50% zones found)
     burst: BURST6, crater: CRATER6, report: 'how6', bang: 'he6', blast: 1.6, balls: 0,
     // the chemical shell: about three times the 4.5-in's by weight, its puff and crater by the cube root (ASSUMED)
@@ -128,8 +131,9 @@ export const TYPES = {
   gun60: {
     id: 'gun60', prefix: 'H', unit: 'Heavy battery', short: 'Heavy battery', piece: 'gun', pieces: 'guns',
     build: buildGun60, shell: buildShell60, spec: GUN60_SPEC, full: 1, Drill: Drill60, natures: ['he', 'shrapnel'],
-    // the recoil is constant at every elevation (about 55 in); the run-out time is not given: 1.6 s ASSUMED
-    recoil: () => RECOIL60, runup: () => 1.6, shortFirst: [1, 1], lift: 0.45,
+    // the recoil is constant at every elevation (about 55 in). What recoils (docs/recoil-notes.md): the gun,
+    // 39 cwt, with the buffer's moving parts (ASSUMED 100 kg); the 60-lb shell; 9 lb 7 oz of cordite
+    recoil: () => RECOIL60, shortFirst: [1, 1], lift: 0.45, mass: { kg: 2080, shell: 27.2, cord: 4.28 },
     // the full-charge table's 50% zones at 5,000 yds, 39.3 yds in range and 4.4 in line: in angle about
     // 0.058° and 0.038° (one standard deviation)
     scatter: { elev: 0.058, line: 0.038 },
@@ -281,7 +285,7 @@ export function buildHeavies(scene, m, targets) {
   // Fire one howitzer: the shell leaves along the bore, with a little scatter, flies through the air of the
   // day and the wind, and bursts on impact; the howitzer recoils and the recuperator runs it back up.
   out.fireOne = (p) => {
-    const { shells, fx, audio, craters, sched, ease, hooks = {} } = out.ctx;
+    const { shells, fx, audio, craters, sched, hooks = {} } = out.ctx;
     const g = p.gun, TY = p.TY, bat = p.bat;
     g.root.updateMatrixWorld(true);
     const pos = g.muzzle.getWorldPosition(new THREE.Vector3());
@@ -314,30 +318,28 @@ export function buildHeavies(scene, m, targets) {
     hooks.onShell && hooks.onShell(s, p);
     fx.muzzleBlast(pos, dir, TY.blast);
     fx.muzzleTrickle && fx.muzzleTrickle(g, TY.blast);
-    audio.gun(pos, TY.report, { mv: ch.mv, full: TY.spec.charges[TY.full].mv });
+    // the recoil and the run-out (src/util.js). The first round or two recoil short while the gun settles
+    // (the 6-in's handbook; for the 60-pr not)
+    const n = p.drill ? p.drill.round : 9, short = n <= 1 ? TY.shortFirst[0] : n === 2 ? TY.shortFirst[1] : 1;
+    const cyc = recoilCycle(TY.recoil(g.qeDeg) * short, freeRecoil(TY.mass, ch.mv, TY.spec.charges[TY.full].mv), g.qeDeg);
+    audio.gun(pos, TY.report, { mv: ch.mv, full: TY.spec.charges[TY.full].mv, stop: cyc.tR, home: cyc.T });
     hooks.onFire && hooks.onFire(pos, p);
     return (async () => {
-      // the carriage rocks back on its spade and settles; the spade beds in over the first rounds
-      // (the rocking is a token: no source describes the wheels lifting; the bedding-in of the spade is the
-      // 6-in drill's, and its handbook notes that the first round or two recoil short while the gun settles;
-      // for the 60-pr the same bedding-in is ASSUMED, the short first recoils not)
-      const n = p.drill ? p.drill.round : 9, lift = TY.lift * Math.PI / 180 * Math.cos(g.qeDeg * Math.PI / 180) ** 2;
-      const short = n <= 1 ? TY.shortFirst[0] : n === 2 ? TY.shortFirst[1] : 1;
+      // the carriage rocks back on its spade through the recoil and settles; the spade beds in over the first
+      // rounds (the rocking is a token: no source describes the wheels lifting; the bedding-in of the spade is
+      // the 6-in drill's, and for the 60-pr ASSUMED)
+      const lift = TY.lift * Math.PI / 180 * Math.cos(g.qeDeg * Math.PI / 180) ** 2;
       const bed = n <= 1 ? 0.05 : n === 2 ? 0.025 : 0.003, slide0 = p.slide || 0;
       // the jolt: up about the spade and a kick to the rear as the shock goes into the carriage, then a few
       // quick dying shudders as it settles (ASSUMED amounts: TYPES.lift; no source measures them)
-      const kick = 0.012 * Math.cos(g.qeDeg * Math.PI / 180) ** 2, D = 0.75;
+      const kick = 0.012 * Math.cos(g.qeDeg * Math.PI / 180) ** 2, r = cyc.tR, D = r + 0.65;
       sched.tween(D, (k) => {
-        const tt = k * D, up = tt < 0.08 ? Math.sin(Math.PI / 2 * tt / 0.08) : Math.exp(-(tt - 0.08) * 6.5) * Math.abs(Math.cos((tt - 0.08) * Math.PI * 4.5));   // (bounces: it can't go below the ground)
+        const tt = k * D, up = tt < r ? Math.sin(Math.PI / 2 * tt / r) : Math.exp(-(tt - r) * 6.5) * Math.abs(Math.cos((tt - r) * Math.PI * 4.5));   // (bounces: it can't go below the ground)
         p.jumpA = lift * up;
         p.slide = slide0 + bed * Math.min(1, tt / 0.25) + kick * (tt < 0.05 ? tt / 0.05 : Math.exp(-(tt - 0.05) * 11));
         placeRoot(p); out.moved(p);
       }, (x) => x).then(() => { p.jumpA = 0; p.slide = slide0 + bed; placeRoot(p); out.moved(p); });
-      // run-up: no period source times either; see TYPES
-      const runup = TY.runup(g.qeDeg);
-      await sched.tween(0.09, (k) => { g.setRecoil(k * short); out.moved(p); }, ease.outQuad);
-      await sched.wait(0.15);
-      await sched.tween(runup, (k) => { g.setRecoil(short * (1 - k)); out.moved(p); }, ease.inOut);
+      await sched.tween(cyc.T, (k) => { g.setRecoil(short * cyc.at(k * cyc.T)); out.moved(p); }, (x) => x);
     })();
   };
   // by range and line: a point that far out along the battery's present line (from its centre)

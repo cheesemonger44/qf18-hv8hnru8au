@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { AIR } from './air.js';
 import { H } from './ground.js';
 import { ballisticsFor } from './ballistics.js';
-import { mulberry } from './util.js';
+import { mulberry, freeRecoil, recoilCycle } from './util.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -492,18 +492,14 @@ export class Piece {
 
     B.fx.muzzleBlast(pos, dir);
     B.fx.muzzleTrickle && B.fx.muzzleTrickle(gun);
-    B.audio.gun(pos, this.type, { mv: ch.mv * mvRound, full: S.charges[S.charges.length - 1].mv });
+    // the recoil and the run-out (src/util.js): the howitzer's stroke shortens with elevation
+    const L = S.recoilLength(gun.elevDeg), mvFull = S.charges[S.charges.length - 1].mv;
+    const cyc = recoilCycle(L, freeRecoil(S.recoilMass, ch.mv * mvRound, mvFull), gun.elevDeg);
+    B.audio.gun(pos, this.type, { mv: ch.mv * mvRound, full: mvFull, stop: cyc.tR, home: cyc.T });
     B.hooks.onFire && B.hooks.onFire(this, pos, dir);
 
-    // recoil: the barrel runs back on the cradle in a few hundredths of a second, the buffer stops it,
-    // and the springs (or the recuperator) return it to battery. The howitzer's recoil shortens with elevation.
     this.jumpT = 0;
-    const L = S.recoilLength(gun.elevDeg);
-    return (async () => {
-      await B.sched.tween(0.075 * Math.sqrt(L / 1.04), (k) => { gun.recoilPos = L * k; }, B.ease.outQuad);
-      await B.sched.wait(0.12);
-      await B.sched.tween(1.35, (k) => { gun.recoilPos = L * (1 - k); }, B.ease.inOut);
-    })();
+    return B.sched.tween(cyc.T, (k) => { gun.recoilPos = L * cyc.at(k * cyc.T); }, (x) => x);
   }
 
   async cycle() {

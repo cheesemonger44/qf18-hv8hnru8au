@@ -23,6 +23,9 @@ export default {
   recoilText: 'the barrel runs back 41 in.',
   caseRadius: 0.046, caseMouth: -0.29,
   heBurst: 1,
+  // what recoils (docs/recoil-notes.md): the gun, 9 cwt, with the buffer cylinder and half the spring case
+  // (ASSUMED 50 kg more); the 18½ lb shell; the full charge, 1 lb 8.8 oz of cordite
+  recoilMass: { kg: 510, shell: 8.39, cord: 0.694 },
   shrapnel: { balls: 375, size: 1 },   // (the burst's puff: the size the others are scaled from)
   // round-to-round scatter (standard deviations): muzzle velocity (fraction), jump in elevation and line (degrees)
   dispersion: { mv: 0.003, elev: 0.008, line: 0.035 },

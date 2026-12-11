@@ -235,7 +235,7 @@ From a further search (docs/research-6in-ranges-ammo.md, which lists its sources
 - **Chemical shell** Mk VIII is in the 1919 handbook; which filling was used in 1916 is not known.
 - **The 1916 H.E. fuze** would have been the No. 100/101 with a gaine. The No. 106 dates from 1917.
 - **Shell markings in 1915:** yellow body, red band on the head when filled, and a red band round the body for non-lyddite H.E. By 1918 it was a green band for amatol and trotyl.
-- **Run-up:** no period timing found. 1.8 s level, down to 1.2 s at 45°, is **ASSUMED** from US 1921 design run-out velocities. The handbook (pp. 49–50) asks only for a run-out that is "smooth and steady", too slow at high elevation if badly adjusted. The field guns' 1.35 s is unchanged and within the same estimate.
+- **Run-up:** no period timing found. Since 11 Dec 2026 the recoil is timed from the shell's momentum and the run-out runs at a steady speed and is eased home (about 1.4 s level, 1.0 s at 45°): docs/recoil-notes.md.
 - **The first round or two recoil short** while the gun settles (handbook): modelled as 85% and 93% of the full recoil.
 - **The carriage on firing.** The spade beds itself in over the first rounds (drill), and No. 1 watches it on recoil. No source describes the wheels lifting, so the rocking was cut to a token 0.2°.
 - **The lanyard** is the No. 33 (handbook p. 58, Plate V; drill pp. 10–11): a flexible steel wire rope 6 ft long, a two-pronged steel wedge fork over the striker's cap, and a T-bar toggle. The older No. 35, for the Martini-Metford lock, was 57 in of hemp with a firing peg.

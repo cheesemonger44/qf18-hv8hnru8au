@@ -367,24 +367,25 @@ export class Audio {
       this.#tone(out, s(0.3), { f0: 3900, dur: 1.5 + 2 * k, peak: 0.015 * k, attack: 0.25 });   // a faint ringing
     }
     if (d >= 120) return;
-    // close by, the gun's own movement
+    // close by, the gun's own movement, timed by its recoil (o.stop: the end of the stroke; o.home: back in
+    // the firing position; src/util.js recoilCycle)
+    const stop = o.stop ?? 0.2, home = o.home ?? 1.4, run = Math.max(0.3, home - stop - 0.1);
     if (type === 'gun60') {
-      this.#nz(out, s(0.015), { dur: 0.18, type: 'bandpass', f0: 900, f1: 500, q: 1.1, peak: 0.18 });                     // back along the cradle
-      this.#clank(out, s(0.14), { freqs: [95, 200, 410], q: 4, peak: 0.32, ring: 0.07, thud: 0.6, thudF: 140 });         // the buffer takes it up
-      this.#nz(out, s(0.3), { buf: this.brown, dur: 1.3, type: 'bandpass', f0: 420, f1: 260, q: 1.6, peak: 0.08 });     // the springs
+      this.#nz(out, s(0.015), { dur: stop + 0.05, type: 'bandpass', f0: 900, f1: 500, q: 1.1, peak: 0.18 });             // back along the cradle
+      this.#clank(out, s(stop), { freqs: [95, 200, 410], q: 4, peak: 0.32, ring: 0.07, thud: 0.6, thudF: 140 });         // the buffer takes it up
+      this.#nz(out, s(stop + 0.05), { buf: this.brown, dur: run, type: 'bandpass', f0: 420, f1: 260, q: 1.6, peak: 0.08 });   // the springs
       this.#clank(out, s(0.25), { freqs: [60, 130, 260], q: 3, peak: 0.3, ring: 0.05, thud: 0.8, thudF: 110 });          // the carriage settling on its wheels and spade
-      this.#clank(out, s(1.7), { freqs: [130, 280, 560], q: 5, peak: 0.3, ring: 0.05, thud: 0.5, thudF: 170 });          // run out
+      this.#clank(out, s(home), { freqs: [130, 280, 560], q: 5, peak: 0.3, ring: 0.05, thud: 0.5, thudF: 170 });         // run out
     } else if (type === 'how6') {
-      this.#nz(out, s(0.02), { dur: 0.14, type: 'bandpass', f0: 800, f1: 450, q: 1.1, peak: 0.18 });
-      this.#clank(out, s(0.12), { freqs: [80, 170, 350], q: 4, peak: 0.3, ring: 0.08, thud: 0.6, thudF: 120 });
+      this.#nz(out, s(0.02), { dur: stop, type: 'bandpass', f0: 800, f1: 450, q: 1.1, peak: 0.18 });
+      this.#clank(out, s(stop), { freqs: [80, 170, 350], q: 4, peak: 0.3, ring: 0.08, thud: 0.6, thudF: 120 });
       this.#clank(out, s(0.22), { freqs: [70, 150, 300], q: 3, peak: 0.3, ring: 0.05, thud: 0.85, thudF: 100 });          // the spade driven into the ground
-      this.#clank(out, s(2.2), { freqs: [110, 240, 480], q: 5, peak: 0.3, ring: 0.06, thud: 0.5, thudF: 150 });         // back into the firing position
+      this.#clank(out, s(home), { freqs: [110, 240, 480], q: 5, peak: 0.3, ring: 0.06, thud: 0.5, thudF: 150 });         // back into the firing position
     } else {
-      const how = type === 'how45';
-      this.#nz(out, s(0.015), { dur: 0.1, type: 'bandpass', f0: 1100, f1: 600, q: 1.1, peak: 0.16 });                   // the slide back in its guides
-      this.#clank(out, s(0.09), { freqs: [110, 230, 460], q: 4, peak: 0.25, ring: 0.06, thud: 0.5, thudF: 160 });       // the buffer takes it up
-      this.#nz(out, s(0.25), { buf: this.brown, dur: 1.1, type: 'bandpass', f0: 500, f1: 300, q: 1.5, peak: 0.05 });     // springs / recuperator
-      this.#clank(out, s(how ? 1.45 : 1.6), { freqs: [150, 320, 640], q: 5, peak: 0.28, ring: 0.05, thud: 0.45, thudF: 190 });   // back into battery
+      this.#nz(out, s(0.015), { dur: stop, type: 'bandpass', f0: 1100, f1: 600, q: 1.1, peak: 0.16 });                  // the slide back in its guides
+      this.#clank(out, s(stop), { freqs: [110, 230, 460], q: 4, peak: 0.25, ring: 0.06, thud: 0.5, thudF: 160 });       // the buffer takes it up
+      this.#nz(out, s(stop + 0.05), { buf: this.brown, dur: run, type: 'bandpass', f0: 500, f1: 300, q: 1.5, peak: 0.05 });   // springs / recuperator
+      this.#clank(out, s(home), { freqs: [150, 320, 640], q: 5, peak: 0.28, ring: 0.05, thud: 0.45, thudF: 190 });      // back into battery
     }
   }
 

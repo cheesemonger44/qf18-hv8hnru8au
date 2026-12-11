@@ -34,7 +34,7 @@ const CART_BASE = 7.75, SHELL_SEAT = 19;
 export const LOAD_ANGLE = 7.5;
 // the windows of the round, from the shot
 export const T = {
-  recoil: [0, 2.3],
+  recoil: [0, 1.7],
   issue: [0.5, 2.5], carry: [2.5, 5.6], place: [5.6, 7.0],
   ql: [2.3, 3.9], open: [3.9, 4.9], tube: [4.9, 6.9],
   uncap: [7.0, 8.2], lift: [8.2, 10.2], push: [10.2, 11.6], rammerUp: [11.6, 13.6], home: [13.6, 14.4], rBack: [14.4, 15.6], tBack: [15.4, 16.8],
