@@ -118,6 +118,8 @@ export const TYPES = {
     recoil: (deg) => recoilLength(deg), runup: (deg) => 1.8 - 0.6 * Math.min(1, deg / 45), shortFirst: [0.85, 0.93], lift: 0.35,
     scatter: { elev: 0.02, line: 0.05 },          // (the 4.5-in's figures: ASSUMED, no 6-in 50% zones found)
     burst: BURST6, crater: CRATER6, report: 'how6', bang: 'he6', blast: 1.6, balls: 0,
+    // the chemical shell: about three times the 4.5-in's by weight, its puff and crater by the cube root (ASSUMED)
+    gas: { size: 1.42, crater: { r: 0.78, d: 0.26 } },
     label: (k) => `${k === 'gas' ? 'Gas shell' : 'H.E.'}, 100-lb`,
     spade: { y: -0.34, z: 3.35 }, spadeZin: H6.spadeZ, wheelX: [-1.06, 1.06],
     posts: { ang: 75, d: [12, 24] },
@@ -133,7 +135,8 @@ export const TYPES = {
     scatter: { elev: 0.058, line: 0.038 },
     // 60-lb lyddite: its filling is not given; the 1917 H.E. shell's 6 lb 2 oz is used, the burst and crater
     // scaled from the 4.5-in's (4.3 lb) by the cube root (ASSUMED, as for the 6-in)
-    burst: 1.6, crater: { r: 1.7, d: 1.1 }, report: 'gun60', bang: 'he60', blast: 1.45, balls: 990,
+    burst: 1.6, crater: { r: 1.7, d: 1.1 }, report: 'gun60', bang: 'he60', blast: 1.45, balls: 990, fill: 'lyddite',
+    puff: 1.48,   // (the shrapnel's puff, by the cube root of the shell's weight against the 18-pr's: ASSUMED)
     label: (k) => `${k === 'shrapnel' ? 'Shrapnel' : 'Common lyddite'}, 60-lb`,
     spade: { y: -0.246, z: 2.957 }, spadeZin: H60.spadeZ, wheelX: [-0.73, 0.84],
     // "Aiming posts about 50 yds in front, in line with the rocking-bar sight" (drill, 1915, p. 7); the
@@ -295,13 +298,13 @@ export function buildHeavies(scene, m, targets) {
     const proj = projectile(TY, kind);
     const s = shells.launch(proj, pos.clone().addScaledVector(dir, 0.5), dir, {
       burstTime, speed: ch.mv * (1 + gauss() * 0.0035) * AIR.mvF, k: ch.k * AIR.rho, law: TY.spec.law || null,
-      onBurst: (pt, v) => { s.balls = fx.airburst(pt, v, TY.balls || 375); audio.burst(pt, 'shrapnel'); hooks.onBurst && hooks.onBurst(pt, s); },
+      onBurst: (pt, v) => { s.balls = fx.airburst(pt, v, TY.balls, TY.puff); audio.burst(pt, 'shrapnel'); hooks.onBurst && hooks.onBurst(pt, s); },
       onImpact: (pt, v) => {
         // H.E.: its burst and crater (see TYPES); the chemical shell's small burster only breaks it open
         // and throws out its filling (its crater ASSUMED, as the 4.5-in's); shrapnel on graze, a scrape
-        if (kind === 'gas') { fx.gasBurst(pt); if (craters) craters.add(pt, { r: 0.6, d: 0.2 }); audio.burst(pt, 'gas'); }
-        else if (kind === 'shrapnel') { s.balls = fx.grazeBurst(pt, v, TY.balls || 300); if (craters) craters.add(pt, { r: 0.5, d: 0.15 }); audio.burst(pt, 'graze'); }
-        else { fx.groundBurst(pt, TY.burst); if (craters) craters.add(pt, TY.crater); audio.burst(pt, TY.bang); }
+        if (kind === 'gas') { fx.gasBurst(pt, TY.gas.size); if (craters) craters.add(pt, TY.gas.crater); audio.burst(pt, 'gas'); }
+        else if (kind === 'shrapnel') { s.balls = fx.grazeBurst(pt, v, Math.round(TY.balls * 0.8), TY.puff); if (craters) craters.add(pt, { r: 0.5, d: 0.15 }); audio.burst(pt, 'graze'); }
+        else { fx.groundBurst(pt, TY.burst, false, TY.fill); if (craters) craters.add(pt, TY.crater); audio.burst(pt, TY.bang); }
         hooks.onBurst && hooks.onBurst(pt, s);
       },
       onDone: () => proj.userData.pool.push(proj),

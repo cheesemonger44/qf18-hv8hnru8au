@@ -75,3 +75,41 @@ The user found the trenches "quite blocky" and the sandbags "a sandbag wallpaper
 - **The traverses** are no longer boxes: their sides battered back as they rise, their tops rounded and
   uneven with the earth thrown up on them.
 
+
+## Shell damage during the session (src/trenchdamage.js, src/craters.js; 11 Dec 2026)
+
+The user asked for the trench lines to take damage, "probably only from HE shells if that's right?". It is:
+
+| Key | Source | What it gave |
+|---|---|---|
+| WIKI-SHRAPNEL | Wikipedia, [Shrapnel shell](https://en.m.wikipedia.org/wiki/Shrapnel_shell) | Shrapnel "made no impression on trenches and other earthworks"; it was kept for infantry in the open. |
+| WIKI-18PR | Wikipedia's 18-pounder article, [mirrored here](http://self.gutenberg.org/articles/18-pounder) | The 18-pr could attack lightly protected troops by destroying trench parapets, small houses and barricades. |
+| GWF-SOMME | Great War Forum, [Artillery on the Somme](https://www.greatwarforum.org/topic/144084-artillery-on-the-somme/) | Trench destruction was given to the corps' heavy artillery; only the heavy howitzers could break into deep dugouts, and only if accurate. Forum post. |
+| WIKI-106 | Wikipedia, [No. 106 fuze](https://en.wikipedia.org/wiki/No._106_fuze) | Before the instantaneous fuze (late 1916, in service 1917), British H.E. went into the ground before bursting. |
+
+- **Only H.E. does it.** Shrapnel balls do nothing to earthworks (WIKI-SHRAPNEL). A gas shell's charge only
+  opens the shell, so gas does no harm to the trench either (general knowledge; no source looked for). Air
+  bursts do nothing. Each H.E. round of the field brigade and of the heavy batteries that bursts on the ground
+  within 5 m (18-pr) to 6.5 m (6-in) of a trench's middle damages it (ASSUMED); the fire plan's count of trench hits (H.E. within 12 m, docs/fire-plan.md)
+  is separate and unchanged.
+- **What a hit does:**
+  - The crater blows its own hole in the trench: the parapet, parados, traverses, the trench's walls and
+    floor, what lies in it (stores, sandbags) and earlier debris are cut away inside the crater's hole, to
+    the pixel, so the crater's bowl shows there.
+  - Round the hole the parapet, parados and traverses are knocked down, to a sixth of their height or less
+    within about half the reach, less further out (the reach: 1.5 m for the 18-pr, 2.2 m for the 4.5-in,
+    2.4 m for the 60-pr, 3 m for the 6-in; ASSUMED).
+  - Earth falls into the trench either side of the crater, nearly to the top; under the crater it fills
+    the trench to just below the bowl. Chalk among it where the crater goes down into the chalk.
+  - The revetment breaks and hangs into the trench (fire trenches). Sandbags are thrown out of a sandbagged
+    parapet (2 + 3 × the burst size), and clods all round.
+  - The crater's lip is cut where it would lie across a trench's open top (the nearest two trenches, for
+    junctions), so the trench runs into the crater and is not bridged by it. This holds for every crater
+    near a trench, including those made before.
+- **Bigger shells do more**, by the burst size already used for the column and crater (18-pr 1, 4.5-in 1.45,
+  60-pr 1.6, 6-in 2.0). How far the damage reaches for each is ASSUMED. The 18-pr's breach is small, as
+  WIKI-18PR and GWF-SOMME suggest: trench destruction was the heavies' work.
+- **What lasts:** the knocked-down earthworks and the crater's cut last for the session. The debris of
+  the last 128 hits is kept; older debris goes, so a long barrage on one place thins its oldest heaps.
+- **Not done:** dugouts crushed (GWF-SOMME: only heavy howitzers, and only with accuracy); trenches dug out
+  and repaired again; the men's bodies left where the trench was blown in.

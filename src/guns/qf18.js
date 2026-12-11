@@ -23,9 +23,10 @@ export default {
   recoilText: 'the barrel runs back 41 in.',
   caseRadius: 0.046, caseMouth: -0.29,
   heBurst: 1,
-  // craters (radius, depth in metres): H.E. with under a pound of filling; shrapnel bursting on graze
+  shrapnel: { balls: 375, size: 1 },   // (the burst's puff: the size the others are scaled from)
   // round-to-round scatter (standard deviations): muzzle velocity (fraction), jump in elevation and line (degrees)
   dispersion: { mv: 0.003, elev: 0.008, line: 0.035 },
+  // craters (radius, depth in metres): H.E. with under a pound of filling; shrapnel bursting on graze
   crater: { he: { r: 0.9, d: 0.45 }, graze: { r: 0.38, d: 0.1 } },
 
   elevMin: -5, elevMax: 16, travMax: 4.5,

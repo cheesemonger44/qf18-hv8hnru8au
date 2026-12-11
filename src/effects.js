@@ -4,6 +4,8 @@ import { H } from './ground.js';
 import { MAP } from './maps.js';
 import { FX_UNIFORMS, FX_NOISE_GLSL, FX_MIST_GLSL } from './sky.js';
 import { waterBlast } from './water.js';
+import { soilAt } from './soil.js';
+import { sstep } from './util.js';
 
 const _v = new THREE.Vector3();
 
@@ -248,20 +250,23 @@ export class Bodies {
 }
 
 // ---------------- Clods of earth thrown up by H.E., drawn as instances ----------------
+const CLOD_EARTH = new THREE.Color(0x5a4632), CLOD_MUD = new THREE.Color(0x33281d), CLOD_CHALK = new THREE.Color(0xbdb6a6);
 class Clods {
   constructor(scene, max = 1200) {
     this.max = max;
     this.list = [];
-    this.mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), max);
+    this.mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), max);
+    this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.mesh);
     this.m = new THREE.Matrix4(); this.s = new THREE.Vector3(); this.q = new THREE.Quaternion();
   }
-  add(pos, vel, angVel, size, life = 14) {
+  // col: earth (the default), wet mud or chalk
+  add(pos, vel, angVel, size, life = 14, col = CLOD_EARTH) {
     if (this.list.length >= this.max) this.list.shift();
-    this.list.push({ p: pos.clone(), v: vel.clone(), w: angVel.clone(), q: new THREE.Quaternion(), s: size, r: size * 0.7, age: 0, life, rest: false });
+    this.list.push({ p: pos.clone(), v: vel.clone(), w: angVel.clone(), q: new THREE.Quaternion(), s: size, r: size * 0.7, age: 0, life, rest: false, col });
   }
   update(dt) {
     const L = this.list;
@@ -285,8 +290,9 @@ class Clods {
     for (let i = 0; i < L.length; i++) {
       const c = L[i];
       this.mesh.setMatrixAt(i, this.m.compose(c.p, c.q, this.s.setScalar(c.s)));
+      this.mesh.setColorAt(i, c.col);
     }
-    if (this.mesh.count || L.length) this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.count || L.length) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true; }
     this.mesh.count = L.length;
   }
 }
@@ -386,7 +392,7 @@ export function buildEffects(scene, tex, fog, audio) {
   const flareLight = new THREE.PointLight(0xfff2d8, 0, 0, 2);   // (inverse square: a pool of light under it)
   scene.add(flareLight);
   scene.add(farLight);
-  let flashT = 99, farT = 99;
+  let flashT = 99, farT = 99, farK = 1;
 
   const rnd = (a, b) => a + Math.random() * (b - a);
   const rndDir = () => new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
@@ -535,22 +541,23 @@ export function buildEffects(scene, tex, fog, audio) {
   };
 
   // Shrapnel: the fuze fires the bursting charge in the air and the bullets go on in a cone.
-  fx.airburst = (pos, vel, balls = 375) => {
-    waterBlast(pos, 0.6);
-    farLight.position.copy(pos); farT = 0;
+  // size: the puff, by the shell (1 the 18-pr's; the bigger shells' by the cube root of their weight, ASSUMED)
+  fx.airburst = (pos, vel, balls = 375, size = 1) => {
+    waterBlast(pos, 0.6 * size);
+    farLight.position.copy(pos); farT = 0; farK = size;
     const dir = vel.clone().normalize();
     for (let i = 0; i < 6; i++) {
-      fire.emit({ pos: pos.clone(), vel: rndDir().multiplyScalar(rnd(2, 8)), life: rnd(0.06, 0.12), size0: 2, size1: 7,
+      fire.emit({ pos: pos.clone(), vel: rndDir().multiplyScalar(rnd(2, 8) * size), life: rnd(0.06, 0.12), size0: 2 * size, size1: 7 * size,
         color: _col.setRGB(16, 11, 6), alpha: 1, drag: 6, buoy: 0, fadeIn: 0.001, wind: 0 });
     }
-    for (let i = 0; i < 46; i++) {
-      smoke.emit({ pos: pos.clone().add(rndDir().multiplyScalar(rnd(0, 2))), vel: dir.clone().multiplyScalar(rnd(4, 30)).add(rndDir().multiplyScalar(rnd(3, 11))),
-        life: rnd(8, 15), size0: rnd(1.5, 3), size1: rnd(10, 18), color: smokeCol(rnd(0.9, 1.0)), alpha: rnd(0.55, 0.8), drag: 2.2, buoy: 0.25, fadeIn: 0.02, grow: 0.25 });
+    for (let i = 0; i < 46 * size; i++) {
+      smoke.emit({ pos: pos.clone().add(rndDir().multiplyScalar(rnd(0, 2) * size)), vel: dir.clone().multiplyScalar(rnd(4, 30)).add(rndDir().multiplyScalar(rnd(3, 11) * size)),
+        life: rnd(8, 15), size0: rnd(1.5, 3) * size, size1: rnd(10, 18) * size, color: smokeCol(rnd(0.9, 1.0)), alpha: rnd(0.55, 0.8), drag: 2.2, buoy: 0.25, fadeIn: 0.02, grow: 0.25 });
     }
     // denser, greyer core where the bursting charge fired
-    for (let i = 0; i < 10; i++) {
-      smoke.emit({ pos: pos.clone().add(rndDir().multiplyScalar(rnd(0, 1))), vel: dir.clone().multiplyScalar(rnd(2, 10)).add(rndDir().multiplyScalar(rnd(1, 4))),
-        life: rnd(6, 10), size0: 1.5, size1: rnd(6, 10), color: smokeCol(rnd(0.55, 0.7)), alpha: 0.7, drag: 2.5, buoy: 0.2, fadeIn: 0.02, grow: 0.25 });
+    for (let i = 0; i < 10 * size; i++) {
+      smoke.emit({ pos: pos.clone().add(rndDir().multiplyScalar(rnd(0, 1) * size)), vel: dir.clone().multiplyScalar(rnd(2, 10)).add(rndDir().multiplyScalar(rnd(1, 4))),
+        life: rnd(6, 10), size0: 1.5 * size, size1: rnd(6, 10) * size, color: smokeCol(rnd(0.55, 0.7)), alpha: 0.7, drag: 2.5, buoy: 0.2, fadeIn: 0.02, grow: 0.25 });
     }
     return strikes(pos, dir, vel.length(), balls);
   };
@@ -645,10 +652,10 @@ export function buildEffects(scene, tex, fog, audio) {
 
   // Shrapnel graze: the percussion part of the fuze fires the shell on striking the ground; the balls
   // go on forward and slightly upward, and the burst throws up earth with the white smoke.
-  fx.grazeBurst = (pos, vel, balls = 300) => {
-    waterBlast(pos, 0.8);
-    const gy = H(pos.x, pos.z);
-    farLight.position.copy(pos).setY(gy + 2); farT = 0;
+  fx.grazeBurst = (pos, vel, balls = 300, size = 1) => {
+    waterBlast(pos, 0.8 * size);
+    const gy = H(pos.x, pos.z), S = soilAt(pos.x, pos.z);
+    farLight.position.copy(pos).setY(gy + 2); farT = 0; farK = size;
     const ground = pos.clone().setY(gy + 0.6);
     const dir = vel.clone().setY(0).normalize();
     for (let i = 0; i < 5; i++) {
@@ -660,9 +667,9 @@ export function buildEffects(scene, tex, fog, audio) {
         life: rnd(7, 12), size0: rnd(1, 2), size1: rnd(7, 12), color: smokeCol(rnd(0.82, 0.95)), alpha: rnd(0.5, 0.75), drag: 2.2, buoy: 0.3, fadeIn: 0.02, grow: 0.25 });
     }
     for (let i = 0; i < 16; i++) {
-      smoke.emit({ pos: ground.clone(), vel: dir.clone().multiplyScalar(rnd(2, 10)).add(new THREE.Vector3(rnd(-3, 3), rnd(3, 12), rnd(-3, 3))),
-        life: rnd(3, 6), size0: 1, size1: rnd(4, 7), color: dustCol(0.42, 0.35, 0.26, rnd(0.8, 1.1)),
-        alpha: 0.6, drag: 1.6, buoy: -0.5, gravity: 3, fadeIn: 0.02, grow: 0.3 });
+      smoke.emit({ pos: ground.clone(), vel: dir.clone().multiplyScalar(rnd(2, 10)).add(new THREE.Vector3(rnd(-3, 3), rnd(3, 12) * Math.sqrt(size), rnd(-3, 3))),
+        life: rnd(3, 6), size0: size, size1: rnd(4, 7) * size, color: dustCol(0.42, 0.35, 0.26, rnd(0.8, 1.1) * (1 - 0.35 * S.mud)),
+        alpha: 0.6, drag: 1.6, buoy: -0.5, gravity: 3 + 2 * S.mud, fadeIn: 0.02, grow: 0.3 });
     }
     if (DRY) { addDust(pos.x, pos.z, 0.6); hangDust(pos.x, pos.z, 4, 14, 0.7); }
     // after a graze the shell has slowed and the balls leave a little upward of the ground
@@ -673,37 +680,67 @@ export function buildEffects(scene, tex, fog, audio) {
   // H.E.: a ground burst throwing up a column of earth and black smoke.
   // (far: a burst somewhere else on the front, only seen from afar: no flash of light on the ground round
   // it, no clods; it mustn't take the light from your own battery's bursts)
-  fx.groundBurst = (pos, size = 1, far = false) => {
+  // The ground decides much of it (src/soil.js; docs/ground-notes.md): in mud the shell is in the ground
+  // before it bursts, and the earth smothers it: a column of heavy black mud and big clods, falling back
+  // fast, little dust; where the crater goes down into chalk, grey-white chalk in the column and the clods.
+  // size: the burst, by the shell (1 the 18-pr's); fill: 'lyddite' for the fumes' colour.
+  fx.groundBurst = (pos, size = 1, far = false, fill = 'amatol') => {
     waterBlast(pos, 1.5 * size * size);
-    const gy = H(pos.x, pos.z);
-    if (!far) { farLight.position.copy(pos).setY(gy + 3); farT = 0; }
-    for (let i = 0; i < 8; i++) {
-      fire.emit({ pos: pos.clone().setY(gy + 1), vel: rndDir().multiplyScalar(rnd(3, 12)).setY(rnd(4, 14)), life: rnd(0.08, 0.16), size0: 2, size1: 8,
+    const gy = H(pos.x, pos.z), S = soilAt(pos.x, pos.z), mud = S.mud;
+    const chalky = sstep(S.chalk * 0.7, S.chalk * 1.5, 0.45 * Math.pow(size, 1.6));   // (the crater's depth, about)
+    if (!far) { farLight.position.copy(pos).setY(gy + 3); farT = 0; farK = size; }
+    // the flash: bigger with the charge (its size by the cube root, as the burst's)
+    for (let i = 0; i < 8 * size; i++) {
+      fire.emit({ pos: pos.clone().setY(gy + size), vel: rndDir().multiplyScalar(rnd(3, 12) * size).setY(rnd(4, 14) * size), life: rnd(0.08, 0.16), size0: 2 * size, size1: 8 * size,
         color: _col.setRGB(16, 9, 4), alpha: 1, drag: 6, buoy: 0, fadeIn: 0.001, wind: 0 });
     }
     for (let i = 0; i < 70 * size; i++) {
-      const up = rnd(6, 34) * Math.sqrt(size);
-      const a = Math.random() * Math.PI * 2, r = rnd(0, 6) * size;
-      const dark = rnd(0.12, 0.3);
+      const up = rnd(6, 34) * Math.sqrt(size) * (1 - 0.2 * mud);
+      const a = Math.random() * Math.PI * 2, r = rnd(0, 6) * size * (1 - 0.35 * mud);
+      const dark = rnd(0.12, 0.3), k = Math.random();
       // (in dry country a column of brown dust, a little dark smoke in it, slower to fall and longer to clear)
       smoke.emit({ pos: pos.clone().add(new THREE.Vector3(Math.cos(a) * r * 0.3, rnd(0, 2), Math.sin(a) * r * 0.3)),
-        vel: new THREE.Vector3(Math.cos(a) * r, up, Math.sin(a) * r), life: DRY ? rnd(10, 20) : rnd(5, 11), size0: rnd(1.5, 3), size1: DRY ? rnd(10, 20) : rnd(7, 15),
-        color: DRY ? (Math.random() < 0.15 ? _col.setRGB(dark * 1.3, dark * 1.2, dark * 1.05) : dustCol(DUST[0], DUST[1], DUST[2], rnd(0.75, 1.05)))
-          : Math.random() < 0.5 ? _col.setRGB(dark, dark * 0.95, dark * 0.9) : dustCol(0.42, 0.35, 0.26, rnd(0.7, 1.1)),
-        alpha: rnd(0.6, 0.9), drag: 1.4, buoy: DRY ? -0.3 : -0.8, gravity: DRY ? 1.6 : 4, fadeIn: 0.02, grow: 0.3 });
+        vel: new THREE.Vector3(Math.cos(a) * r, up, Math.sin(a) * r), life: DRY ? rnd(10, 20) : rnd(5, 11) * (1 - 0.3 * mud), size0: rnd(1.5, 3), size1: DRY ? rnd(10, 20) : rnd(7, 15),
+        color: DRY ? (k < 0.15 ? _col.setRGB(dark * 1.3, dark * 1.2, dark * 1.05) : dustCol(DUST[0], DUST[1], DUST[2], rnd(0.75, 1.05)))
+          : k < 0.5 ? _col.setRGB(dark, dark * 0.95, dark * 0.9).multiplyScalar(1 - 0.3 * mud) : k < 0.5 + 0.35 * chalky ? dustCol(0.7, 0.68, 0.63, rnd(0.85, 1.05))
+          : dustCol(0.42, 0.35, 0.26, rnd(0.7, 1.1) * (1 - 0.45 * mud)),
+        alpha: rnd(0.6, 0.9), drag: 1.4, buoy: DRY ? -0.3 : -0.8, gravity: DRY ? 1.6 : 4 + 3 * mud, fadeIn: 0.02, grow: 0.3 });
     }
     if (DRY) { addDust(pos.x, pos.z, far ? 0.5 : 1); hangDust(pos.x, pos.z, far ? 3 : 8, 30 * size, size); }
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 30 * (1 - 0.6 * mud); i++) {
       const a = Math.random() * Math.PI * 2;
       smoke.emit({ pos: pos.clone().setY(gy + 0.5), vel: new THREE.Vector3(Math.cos(a) * rnd(10, 30) * size, rnd(0, 3), Math.sin(a) * rnd(10, 30) * size),
-        life: DRY ? rnd(10, 18) : rnd(4, 8), size0: 2, size1: DRY ? rnd(12, 20) : rnd(8, 14), color: DRY ? dustCol(DUST[0], DUST[1], DUST[2], rnd(0.85, 1.05)) : _col.setRGB(0.5, 0.44, 0.34), alpha: 0.5, drag: 2, buoy: 0.1, fadeIn: 0.05, grow: 0.3 });
+        life: DRY ? rnd(10, 18) : rnd(4, 8), size0: 2, size1: DRY ? rnd(12, 20) : rnd(8, 14), color: DRY ? dustCol(DUST[0], DUST[1], DUST[2], rnd(0.85, 1.05)) : _col.setRGB(0.5, 0.44, 0.34).multiplyScalar(1 - 0.55 * mud), alpha: 0.5, drag: 2, buoy: 0.1, fadeIn: 0.05, grow: 0.3 });
     }
     if (far) return;
-    // clods
+    // clods (more and bigger out of mud, and some of them chalk)
     const from = pos.clone().setY(gy + 0.5);
-    for (let i = 0; i < 24 * size; i++) {
-      const a = Math.random() * Math.PI * 2, sp = rnd(4, 18);
-      clods.add(from, _hv.set(Math.cos(a) * sp, rnd(8, 30), Math.sin(a) * sp), rndDir().multiplyScalar(rnd(2, 8)), rnd(0.08, 0.32));
+    for (let i = 0; i < 24 * size * (1 + 0.8 * mud); i++) {
+      const a = Math.random() * Math.PI * 2, sp = rnd(4, 18) * (1 - 0.3 * mud);
+      clods.add(from, _hv.set(Math.cos(a) * sp, rnd(8, 30), Math.sin(a) * sp), rndDir().multiplyScalar(rnd(2, 8)), rnd(0.08, 0.32) * (1 + 0.35 * mud), 14,
+        Math.random() < 0.6 * chalky ? CLOD_CHALK : Math.random() < mud ? CLOD_MUD : CLOD_EARTH);
+    }
+    fumes.push({ x: pos.x, z: pos.z, t: 0, acc: 0, k: size, lyd: fill === 'lyddite' });
+  };
+  // What is left after the column has blown away: the burnt explosive's fumes, thin and grey (yellowish from
+  // lyddite), hanging low in the crater and drifting off with the wind for half a minute or so. Not a fire:
+  // nothing goes on burning; a burst that only half went off smoked longer (not modelled). (ASSUMED: how
+  // long and how thick, docs/ground-notes.md.)
+  const fumes = [];
+  const FUME_T = 30;
+  const fumeOn = (dt) => {
+    for (let i = fumes.length - 1; i >= 0; i--) {
+      const f = fumes[i];
+      f.t += dt;
+      if (f.t > FUME_T) { fumes.splice(i, 1); continue; }
+      f.acc += dt * 2.2 * f.k * Math.exp(-f.t / 9) * sstep(0, 3, f.t);   // (from as the column clears)
+      while (f.acc >= 1) {
+        f.acc -= 1;
+        const a = Math.random() * Math.PI * 2, r = Math.random() * 0.8 * f.k, x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r, g = rnd(0.3, 0.42);
+        smoke.emit({ pos: _hp.set(x, H(x, z) + rnd(-0.2, 0.4), z), vel: _hv.set(rnd(-0.2, 0.2), rnd(0.2, 0.6), rnd(-0.2, 0.2)),
+          life: rnd(8, 13), size0: rnd(0.6, 1.2) * f.k, size1: rnd(3.5, 6) * f.k, color: f.lyd ? _col.setRGB(g * 1.08, g * 1.02, g * 0.72) : _col.setRGB(g, g * 0.97, g * 0.93),
+          alpha: rnd(0.1, 0.18), drag: 0.8, buoy: 0.1, gravity: 0, fadeIn: 0.6, grow: 0.45, wind: 1 });
+      }
     }
   };
 
@@ -713,17 +750,18 @@ export function buildEffects(scene, tex, fog, audio) {
   // the hollows, spreads and drifts with the wind for a minute or more. (Phosgene itself is all but
   // colourless; what was seen was the mist of the burst and the vapour condensing in the cold air.)
   const clouds = [];
-  fx.gasBurst = (pos) => {
+  // size: the 6-in's shell held about three times the 4.5-in's (by weight, ASSUMED): a bigger puff, and more liquid to evaporate
+  fx.gasBurst = (pos, size = 1) => {
     const gy = H(pos.x, pos.z);
     for (let i = 0; i < 2; i++) {
       fire.emit({ pos: pos.clone().setY(gy + 0.5), vel: rndDir().multiplyScalar(rnd(1, 3)).setY(rnd(1, 3)), life: rnd(0.05, 0.09), size0: 0.6, size1: 2.2,
         color: _col.setRGB(10, 7, 4), alpha: 0.8, drag: 6, buoy: 0, fadeIn: 0.001, wind: 0 });
     }
     // the burst: a squat puff of white mist and a little earth
-    for (let i = 0; i < 26; i++) {
-      const a = Math.random() * Math.PI * 2, r = rnd(1, 6);
-      smoke.emit({ pos: pos.clone().setY(gy + rnd(0.3, 1.2)), vel: _hv.set(Math.cos(a) * r, rnd(1, 7), Math.sin(a) * r),
-        life: rnd(6, 11), size0: rnd(0.8, 1.6), size1: rnd(5, 9), color: _col.setRGB(0.86, 0.87, 0.8).multiplyScalar(rnd(0.92, 1.03)),
+    for (let i = 0; i < 26 * size * size; i++) {
+      const a = Math.random() * Math.PI * 2, r = rnd(1, 6) * size;
+      smoke.emit({ pos: pos.clone().setY(gy + rnd(0.3, 1.2)), vel: _hv.set(Math.cos(a) * r, rnd(1, 7) * size, Math.sin(a) * r),
+        life: rnd(6, 11), size0: rnd(0.8, 1.6) * size, size1: rnd(5, 9) * size, color: _col.setRGB(0.86, 0.87, 0.8).multiplyScalar(rnd(0.92, 1.03)),
         alpha: rnd(0.45, 0.7), drag: 2.2, buoy: -0.1, gravity: 0.5, fadeIn: 0.02, grow: 0.3 });
     }
     for (let i = 0; i < 8; i++) {
@@ -735,7 +773,7 @@ export function buildEffects(scene, tex, fog, audio) {
       const a = Math.random() * Math.PI * 2, sp = rnd(1, 5);
       clods.add(from, _hv.set(Math.cos(a) * sp, rnd(3, 9), Math.sin(a) * sp), rndDir().multiplyScalar(rnd(2, 6)), rnd(0.06, 0.16));
     }
-    clouds.push({ x: pos.x, z: pos.z, t: 0, acc: 0 });
+    clouds.push({ x: pos.x, z: pos.z, t: 0, acc: 0, k: size });
   };
   const CLOUD_T = 40;
   const gasClouds = (dt, wind) => {
@@ -745,10 +783,10 @@ export function buildEffects(scene, tex, fog, audio) {
       if (c.t > CLOUD_T) { clouds.splice(i, 1); continue; }
       // the source drifts a little with the wind as well (the wetted ground stays, the vapour moves)
       c.x += wind.x * dt * 0.15; c.z += wind.z * dt * 0.15;
-      c.acc += dt * 8 * Math.exp(-c.t / 14);    // puffs per second, falling off as the liquid evaporates
+      c.acc += dt * 8 * c.k * c.k * Math.exp(-c.t / 14);    // puffs per second, falling off as the liquid evaporates
       while (c.acc >= 1) {
         c.acc -= 1;
-        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (2 + c.t * 0.4);
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (2 + c.t * 0.4) * c.k;
         const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
         const k = rnd(0.9, 1.04);
         smoke.emit({ pos: _hp.set(x, H(x, z) + rnd(0.6, 1.6), z), vel: _hv.set(Math.cos(a) * rnd(0.2, 0.8), 0, Math.sin(a) * rnd(0.2, 0.8)),
@@ -825,6 +863,7 @@ export function buildEffects(scene, tex, fog, audio) {
     flyBalls(dt);
     settleDust(dt, wind);
     gasClouds(dt, wind);
+    fumeOn(dt);
     risePlumes(dt);
     burnFlares(dt, wind);
     flowTrickles(dt);
@@ -834,7 +873,7 @@ export function buildEffects(scene, tex, fog, audio) {
     clods.update(dt);
     flashT += flashDt; farT += flashDt;
     flashLight.intensity = flashT < 0.2 ? 1200 * Math.exp(-flashT * 45) : 0;
-    farLight.intensity = farT < 0.3 ? 2e5 * Math.exp(-farT * 25) * (0.15 + 0.25 * fx.night) : 0;   // by night the eye (and the exposure) is far more sensitive
+    farLight.intensity = farT < 0.3 ? 2e5 * farK * farK * Math.exp(-farT * 25) * (0.15 + 0.25 * fx.night) : 0;   // by night the eye (and the exposure) is far more sensitive
   };
   return fx;
 }

@@ -35,6 +35,9 @@ export default {
   recoilLength,
   caseRadius: 0.064, caseMouth: -0.086,
   heBurst: 1.45,                    // 4.3 lb of amatol against the 18-pr's much smaller H.E. filling
+  // shrapnel: about 490 balls (a Great War Forum account of one; ASSUMED), the puff by the cube root of the
+  // shell's weight against the 18-pr's (35 lb against 18½: ASSUMED)
+  shrapnel: { balls: 490, size: 1.24 },
   dispersion: { mv: 0.0035, elev: 0.02, line: 0.05 },   // round-to-round scatter (s.d.): velocity fraction, degrees
   crater: { he: { r: 1.5, d: 0.95 }, gas: { r: 0.55, d: 0.18 }, graze: { r: 0.45, d: 0.12 } },   // metres: radius and depth
 

@@ -299,5 +299,5 @@ export function buildTargets(scene) {
   }
   const wire = buildWire(scene, specs);
 
-  return { targets: TARGETS, works, wire, trenchLines: trenchWorks.userData.lines };
+  return { targets: TARGETS, works, wire, trenches: trenchWorks, trenchLines: trenchWorks.userData.lines };
 }

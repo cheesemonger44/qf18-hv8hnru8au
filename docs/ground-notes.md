@@ -159,6 +159,53 @@ calibre went over to amatol was not found; a primary source (the Ministry of Mun
   (general; no particular photograph is cited). How quickly a crater grows over, and the mix of ages, are
   ASSUMED. In the shelled belt itself the ground is churned too often for much to grow, so the tint of age is
   slight there.
+- **Overlapping craters** (src/craters.js, cutAway). Where craters overlap, the ground left is what neither
+  blast removed: each crater's bowl and lip are cut away inside its neighbours' holes, so no lip runs across
+  another crater's hole and no bowl wall stands in it. Up to eight neighbours a crater are kept.
+
+## Craters and bursts by the shell and the ground (src/soil.js, src/craters.js, src/effects.js)
+
+**By the shell.** The H.E. burst (its column, its clods, the splash in water, and now its flash and the light
+it throws) and the crater grow with the shell: the 18-pr 1, the 4.5-in 1.45, the 60-pr 1.6, the 6-in 2.0
+(the burst sizes and craters as before: src/guns/, src/heavies.js).
+- **Shrapnel** bursting in the air: the puff by the cube root of the shell's weight against the 18-pr's,
+  1.24 for the 4.5-in (35 lb) and 1.48 for the 60-pr (60 lb) (ASSUMED: no measured puff sizes found). The
+  4.5-in's balls: about 490 (a Great War Forum post describes a 4.5-in shrapnel shell throwing out 490 balls,
+  https://www.greatwarforum.org/topic/307186-i%E2%80%99m-unsure-on-id-of-this-shell-head/; ASSUMED until a
+  handbook figure is found). Bursting on graze, four-fifths of them fly (as before).
+- **Gas:** the 6-in's chemical shell weighed 100 lb against the 4.5-in's 35, so held about three times the
+  liquid (ASSUMED: no filling weights found): its puff and crater by the cube root (1.42; crater about 1.6 m
+  across and 0.26 m deep), and its vapour cloud given off twice as fast.
+- **The fumes** of the 60-pr's common lyddite shell are faintly yellow, the others' grey (amatol and T.N.T.).
+
+**By the ground** (src/soil.js). How wet: the dry hills none, the summer farmland a little (0.25), the
+spring downs more (0.5), 0.6 more in rain, and more again in the shelled belt, where "shelling had also
+destroyed the drainage systems" (Veterans Affairs Canada on Passchendaele,
+https://www.veterans.gc.ca/en/remembrance/wars-and-conflicts/first-world-war/battle-of-passchendaele). Over
+about 0.45 it is mud. All these figures are ASSUMED.
+- **In mud** the shell is in the ground before it bursts: the percussion fuzes of 1916 "would penetrate
+  objects or ground slightly before detonating" (No. 106 fuze, https://en.wikipedia.org/wiki/No._106_fuze,
+  which quotes the Ministry of Munitions on 18-pr H.E. that "buried themselves on graze"), and in the
+  sodden ground of 1917 the ground "smothered shell explosions" (https://en.wikipedia.org/wiki/Gheluvelt_Plateau_actions,_July%E2%80%93August_1917).
+  So: the crater a quarter deeper and a tenth wider when sodden, its earth darker, water seeping into it
+  (over 0.7 wet); the burst a narrower, lower column of black mud that falls back fast, half as many clods
+  again and bigger ones, little dust skirt. (Cratering guides give saturated soil craters up to half as
+  big again as dry sand's for a buried charge; the factors here are smaller, and ASSUMED.)
+- **Chalk.** Both French maps are chalk country under the soil: thin on the downs (0.35 m), deeper loam on the
+  farmland (1 m) (both ASSUMED). The Somme trenches were "lined by white chalk from the subsoil"
+  (https://en.wikipedia.org/wiki/Hawthorn_Ridge_Redoubt). A crater that goes down into the chalk is pale: its
+  lip, spoil and bowl tinted grey-white, and grey-white chalk dust and lumps in the burst's column and clods.
+  So on the downs every H.E. crater is pale with chalk; on the farmland the 4.5-in's a little, the 60-pr's
+  and 6-in's much.
+- **Dry country** (the hills): the dust as before.
+
+**Smoke after the burst.** Yes, but only a little: once the column has blown away, the burnt explosive's fumes
+hang thin and low in the fresh crater and drift off with the wind, for about half a minute (from about 3 s
+after the burst, falling off over about 10 s; ASSUMED). Nothing goes on burning: H.E. detonates in an instant,
+and a crater does not smoke like a fire. (Contemporaries took the fumes of a burst seriously: one theory of
+shell shock put it down to the carbon monoxide given off by a shell that only partly went off,
+https://en.wikipedia.org/wiki/Shell_shock. A burst that only half went off, and smoked longer, is not
+modelled.)
 
 ## Kite balloons (src/balloons.js)
 

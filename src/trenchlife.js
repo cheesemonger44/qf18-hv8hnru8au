@@ -51,6 +51,7 @@ function hessianTexture() {
 
 export function buildTrenchLife(scene, lines) {
   const group = new THREE.Group(); group.name = 'trench life';
+  const api = { depth: null };
   scene.add(group);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.1 });
   const water = new THREE.MeshStandardMaterial({ color: 0x101314, roughness: 0.25, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
@@ -170,7 +171,7 @@ export function buildTrenchLife(scene, lines) {
       if (WET && r() < 0.4) waterIn(b);
     }
     const obj = new THREE.Group();
-    if (parts.length) { const m = new THREE.Mesh(mergeGeometries(parts, false), mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; obj.add(m); }
+    if (parts.length) { const m = new THREE.Mesh(mergeGeometries(parts, false), mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; if (api.depth) m.customDepthMaterial = api.depth; obj.add(m); }
     if (wet.length) { const w = new THREE.Mesh(mergeGeometries(wet, false), water); w.receiveShadow = true; w.matrixAutoUpdate = false; obj.add(w); }
     return obj;
   }
@@ -223,7 +224,7 @@ export function buildTrenchLife(scene, lines) {
     const im = new THREE.InstancedMesh(bagGeo, bagMat, list.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
     list.forEach((b, i) => { e.set(b.tilt, b.yaw, (r() - 0.5) * 0.05, 'YXZ'); im.setMatrixAt(i, m4.compose(v.set(b.x, b.y, b.z), q.setFromEuler(e), one)); im.setColorAt(i, c.setRGB(...b.col)); });
-    im.castShadow = im.receiveShadow = true; im.computeBoundingSphere();
+    im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); if (api.depth) im.customDepthMaterial = api.depth;
     return im;
   }
 
@@ -239,5 +240,7 @@ export function buildTrenchLife(scene, lines) {
       else if (d > BAGS_DROP && c.bags !== undefined) { if (c.bags) { group.remove(c.bags); c.bags.dispose(); } c.bags = undefined; }
     }
   };
-  return { group, update, chunks };
+  // (depth: a material for the shadows they cast, set from outside: craters.cutDepth, src/main.js)
+  Object.assign(api, { group, update, chunks, materials: [mat, water, bagMat] });
+  return api;
 }

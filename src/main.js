@@ -27,6 +27,8 @@ import { heavySteps60 } from './heavy/tutorial60.js';
 import { buildVillage, VILLAGE_C as VILLAGE } from './village.js';
 import { buildEmplacements } from './emplacements.js';
 import { buildCraters } from './craters.js';
+import { soil } from './soil.js';
+import { buildTrenchDamage } from './trenchdamage.js';
 import { buildDebris } from './debris.js';
 import { buildBatteryStores, buildHeavyStores } from './batterystore.js';
 import { buildInfantry } from './infantry.js';
@@ -260,6 +262,7 @@ async function main() {
   });
   const targetWorks = buildTargets(scene);   // (its wire is built near the camera as it comes: src/wire.js)
   const trenchLife = buildTrenchLife(scene, targetWorks.trenchLines);   // what is in each trench, near the camera (src/trenchlife.js)
+  const trenchDamage = buildTrenchDamage(scene, targetWorks.trenches);   // H.E. knocking the trenches about (src/trenchdamage.js)
   const corn = buildCorn(scene, env.fields, env);   // the standing corn round the camera, on the summer map (src/corn.js)
   const rear = buildRear(scene);
   const roads = buildRoads(scene, { groundMat: env.ground.material });   // the roads behind the line, and the old one across it (src/roads.js)
@@ -282,7 +285,15 @@ async function main() {
   const emp = buildEmplacements(scene);
   buildBatteryStores(scene, layout);   // each battery's ammunition, by the wagons' track (src/batterystore.js)
   buildOPs(scene);
+  soil.rain = () => env.sky.W.wet || 0;   // (rain makes the ground wet: src/soil.js)
   const craters = buildCraters(scene, env.ground);
+  craters.trenchAt = trenchDamage.near;
+  // (a shell bursting on or beside a trench blows its own hole in it: the earthworks, the insides, what lies in
+  // them and the debris of bays blown in before and since are cut away inside the crater; src/trenchdamage.js
+  // does the rest)
+  for (const m of targetWorks.trenches.children) if (m.material.isMeshStandardMaterial) { craters.cutMaterial(m.material); m.customDepthMaterial = craters.cutDepth; }
+  for (const mat of [...trenchLife.materials, trenchDamage.material]) craters.cutMaterial(mat);
+  trenchLife.depth = trenchDamage.mesh.customDepthMaterial = craters.cutDepth;
   emp.seedCraters(craters);   // the enemy's counter-battery fire, from before you arrived
   for (const c of village.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (the village's gardens and yards)
   for (const c of roads.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (round the shelled crossroads)
@@ -582,6 +593,7 @@ async function main() {
         observe(bp, s);
         if (fplan && s.piece) fplan.burst(bp, s.nature, s.piece.battery);
         if (s.nature === 'he' && bp.y - H(bp.x, bp.z) < 2 && Math.hypot(bp.x - VILLAGE.x, bp.z - VILLAGE.y) < 320) village.hit(bp.x, bp.z, s.piece && s.piece.type === 'how45' ? 0.55 : 0.3);
+        if (s.nature === 'he' && bp.y - H(bp.x, bp.z) < 2 && trenchDamage(bp, s.piece ? s.piece.spec.heBurst || 1 : 1, craters.last)) craters.changed = true;
       },
       onFire: (p, pos) => {
         if (nightDemo.armed && nightDemo.first === null) nightDemo.first = sched.t;
@@ -2098,7 +2110,8 @@ async function main() {
       hooks: {
         onShell: (s) => { if (state.shellCam && state.camMode !== 'shell') { state.lastBurst = null; followShell(s); } },
         onBurst: (bp, s) => { if (s === state.followed) state.lastBurst = bp; infantry.blast(bp, 2.0); if (fplan) fplan.burst(bp, s.nature, s.unit);
-          if (s.nature === 'he' && Math.hypot(bp.x - VILLAGE.x, bp.z - VILLAGE.y) < 320) village.hit(bp.x, bp.z, s.unit === 'S' ? 1 : 0.6); },
+          if (s.nature === 'he' && Math.hypot(bp.x - VILLAGE.x, bp.z - VILLAGE.y) < 320) village.hit(bp.x, bp.z, s.unit === 'S' ? 1 : 0.6);
+          if (s.nature === 'he' && trenchDamage(bp, s.unit === 'S' ? 2.0 : 1.6, craters.last)) craters.changed = true; },   // (the 6-in's burst and the 60-pr's: src/heavies.js)
         onFire: (pos, p) => {
           // a heavy gun shakes you harder, and further off: the 60-pr most (its 9½ lb of cordite), then the 6-in
           const S = p.type === 'gun60' ? 1.77 : 1.41, dd = camDist(pos);
@@ -3786,7 +3799,7 @@ async function main() {
     get P() { return P; }, get gun() { return gun; }, get spec() { return spec; },
     specs, scene, camera, controls, state, fx, infantry, shells, craters, emp, heavies, heavyCrew, tut, gate, cond, wind, renderer, composer, bloom, env, audio, perf,
     brigade, layout, orders, applyOrders, applyTo, fireOrder, selectPiece, VIEWS, TARGETS, H, MAP, get fplan() { return fplan; }, village,
-    barrage, OPS, applySky, crew, roads, wire: targetWorks.wire, trenchLife, corn, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
+    barrage, OPS, applySky, crew, roads, wire: targetWorks.wire, trenchLife, trenchDamage, corn, setTimeScale, get tod() { return state.tod; }, set tod(v) { state.tod = v; applySky(); },
     setRange, setAOS, setDefl, setCharge, trajectory, table, rangeMax, setArc, arc, setCamMode, flyTo,
     tutStep: (i, kind = 'lay') => { if (!tut.open) openTutorial(kind); showStep(i); },
     mission,

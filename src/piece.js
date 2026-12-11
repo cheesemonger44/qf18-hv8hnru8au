@@ -473,13 +473,13 @@ export class Piece {
     const s = B.shells.launch(proj, pos.clone().addScaledVector(dir, 0.4), dir, {
       // (through the air of the day: its density, and the charge's temperature; src/air.js)
       burstTime, speed: ch.mv * mvRound * AIR.mvF, k: ch.k * AIR.rho,
-      onBurst: (p, v) => { s.balls = B.fx.airburst(p, v); B.audio.burst(p, 'shrapnel'); B.hooks.onBurst && B.hooks.onBurst(p, s); },
+      onBurst: (p, v) => { s.balls = B.fx.airburst(p, v, S.shrapnel.balls, S.shrapnel.size); B.audio.burst(p, 'shrapnel'); B.hooks.onBurst && B.hooks.onBurst(p, s); },
       onImpact: (p, v) => {
         // H.E. leaves a crater; gas, with its small burster, a shallow one; shrapnel bursting on graze only
         // a scrape; an air burst leaves none
         if (kind === 'he') B.fx.groundBurst(p, S.heBurst);
         else if (kind === 'gas') B.fx.gasBurst(p);
-        else s.balls = B.fx.grazeBurst(p, v);
+        else s.balls = B.fx.grazeBurst(p, v, Math.round(S.shrapnel.balls * 0.8), S.shrapnel.size);
         if (B.craters && S.crater) B.craters.add(p, S.crater[kind === 'shrapnel' ? 'graze' : kind] || S.crater.graze);
         B.audio.burst(p, kind === 'he' ? (this.type === 'how45' ? 'he45' : 'he18') : kind === 'gas' ? 'gas' : 'graze'); B.hooks.onBurst && B.hooks.onBurst(p, s);
       },

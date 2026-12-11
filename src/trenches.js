@@ -360,10 +360,14 @@ export function buildTrenches(scene, lines, opts = {}) {
     return geo;
   };
   const info = [], debris = [];
+  // (every trench's centre line, for the session's shell damage: s the enemy's side of a fire trench, 0 for a
+  // communication trench; C its character)
+  const paths = [];
   for (const { zf, s, x0, x1, gaps = [], kind = 'front', id } of lines.fire) {
     const S = (p) => p.map(([o, h]) => [o * s, h]);
     const C = CHAR[kind] || CHAR.front;
     const { path, bays, detours, traverses } = fireLayout(zf, s, x0, x1, gaps);
+    paths.push({ pts: path, s, C, wF: C.wF || 1.0, wB: C.wB || 1.0 });
     // each bay: blown in by shellfire, repaired, or whole (not where a trench joins or a road crosses)
     const rb = mulberry(Math.floor(Math.abs(x0) * 7 + (id || kind).length * 131 + s * 17));
     const bayInfo = bays.map((b) => {
@@ -470,10 +474,8 @@ export function buildTrenches(scene, lines, opts = {}) {
     // revetment broken and hanging, sandbags scattered; a bay repaired: a course or two of new sandbags along
     // the parapet, paler than the old (the filled sandbags kept behind the parados for "building up a gap
     // formed by artillery fire": NIOTW p. 29). How many of each, by line: ASSUMED.
-    const SPOIL = MAP.dry ? new THREE.Color(0.2, 0.17, 0.12) : new THREE.Color(0.13, 0.115, 0.09), OLD = new THREE.Color(0.075, 0.066, 0.05), NEW = new THREE.Color(0.2, 0.18, 0.13), TIM = new THREE.Color(0.06, 0.045, 0.03);
+    const { SPOIL, OLD, NEW, TIM, FALLEN } = DEBRIS;
     const at = (x, o) => { const z = zf(x) + s * o; return [x, H(x, z), z]; };
-    // (fallen earth: warm and dark, or the sky's light turns it grey-blue)
-    const FALLEN = MAP.dry ? new THREE.Color(0.11, 0.08, 0.05) : MAP.summer ? new THREE.Color(0.07, 0.048, 0.028) : new THREE.Color(0.055, 0.04, 0.026);
     for (const b of bayInfo) {
       const mx = (b.x0 + b.x1) / 2;
       if (b.blown) {
@@ -481,15 +483,7 @@ export function buildTrenches(scene, lines, opts = {}) {
         // front side, sloping away to the back), not a smooth mound
         for (let k = 0; k < 6; k++) {
           const x = mx + (k / 5 - 0.5) * (b.x1 - b.x0) * 0.8 + (rb() - 0.5) * 0.8, o = 0.15 + rb() * 0.5, [cx, gy, cz] = at(x, o);
-          const rad = 0.8 + rb() * 0.6, lump = new THREE.IcosahedronGeometry(rad, 2);
-          const P = lump.attributes.position;
-          // (each corner pushed in or out by where it is, so faces that share it stay joined)
-          const seed = rb() * 100;
-          for (let v = 0; v < P.count; v++) {
-            const X = P.getX(v), Y = P.getY(v), Z = P.getZ(v), f = 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(X * 5.1 + seed) * Math.cos(Z * 4.3 - seed * 0.7 + Y * 3.7));
-            P.setXYZ(v, X * f, Math.max(-0.2, Y) * f * 0.7, Z * f);
-          }
-          lump.computeVertexNormals();
+          const rad = 0.8 + rb() * 0.6, lump = earthLump(rad, rb);
           const top = gy - 0.35 - (1 - o) * 0.45 - rb() * 0.35;   // (its top a little below the ground: the trench nearly filled)
           debris.push(dcol(lump.translate(cx, top - rad * 0.55, cz), FALLEN.clone().multiplyScalar(0.8 + rb() * 0.4)));
         }
@@ -558,6 +552,7 @@ export function buildTrenches(scene, lines, opts = {}) {
     const pts = [];
     for (let i = 0; i + 1 < raw.length; i++) { const [ax, az] = raw[i], [bx, bz] = raw[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az))); for (let k = 0; k < n; k++) pts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
     pts.push(raw[raw.length - 1]);
+    paths.push({ pts, s: 0, C: null, wF: 0.8, wB: 0.8 });
     // (its floor as deep as the fire trenches', so the two meet flush where they join)
     const inP = [[0.8, 0], [0.45, -1.95], [-0.45, -1.95], [-0.8, 0]];
     const g = strip(pts, inP, { mats: [1, 2, 3], shade: dark, uLen: 1.8 });
@@ -574,22 +569,24 @@ export function buildTrenches(scene, lines, opts = {}) {
     }
   }
   const group = new THREE.Group();
-  const add = (byMat, mats, order, cast, receive) => {
+  const add = (byMat, mats, order, cast, receive, tag = {}) => {
     for (const [mi, list] of byMat) {
       const geo = mergeAll(list);
       const m = new THREE.Mesh(geo, mi < 0 ? mats[1] : mats[mi]);
       m.renderOrder = order; m.castShadow = cast; m.receiveShadow = receive; m.matrixAutoUpdate = false;
+      Object.assign(m.userData, tag);
       group.add(m);
     }
   };
-  add(merge(aboveG), above, 0, true, true);
+  // (above: what shellfire knocks down, src/trenchdamage.js)
+  add(merge(aboveG), above, 0, true, true, { above: true });
   if (debris.length) {
     const dm = new THREE.Mesh(mergeAll(debris), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
     dm.castShadow = dm.receiveShadow = true; dm.matrixAutoUpdate = false; dm.name = 'trench damage and repairs';
     group.add(dm);
   }
   // (the end walls have no groups: earth)
-  add(merge(insideG), insideMats, ORDER.inside, true, true);
+  add(merge(insideG), insideMats, ORDER.inside, true, true, { inside: true });
   const openGeo = mergeAll(openG);
   for (const [mat, order] of [[mark, ORDER.mark], [clear, ORDER.clear]]) {
     const m = new THREE.Mesh(openGeo, mat);
@@ -597,11 +594,30 @@ export function buildTrenches(scene, lines, opts = {}) {
     group.add(m);
   }
   group.userData.lines = info;
+  group.userData.paths = paths;
   scene.add(group);
   return group;
 }
+// The debris of a bay blown in (here, and by the session's shelling: src/trenchdamage.js): fallen earth (warm
+// and dark, or the sky's light turns it grey-blue), clods, old sandbags and new, broken revetment
+export const DEBRIS = {
+  SPOIL: MAP.dry ? new THREE.Color(0.2, 0.17, 0.12) : new THREE.Color(0.13, 0.115, 0.09), OLD: new THREE.Color(0.075, 0.066, 0.05),
+  NEW: new THREE.Color(0.2, 0.18, 0.13), TIM: new THREE.Color(0.06, 0.045, 0.03),
+  FALLEN: MAP.dry ? new THREE.Color(0.11, 0.08, 0.05) : MAP.summer ? new THREE.Color(0.07, 0.048, 0.028) : new THREE.Color(0.055, 0.04, 0.026),
+};
+// a heap of fallen earth, lumpy, not a smooth mound (each corner pushed in or out by where it is, so faces that
+// share it stay joined)
+export function earthLump(rad, rb, detail = 2) {
+  const g = new THREE.IcosahedronGeometry(rad, detail), P = g.attributes.position, seed = rb() * 100;
+  for (let v = 0; v < P.count; v++) {
+    const X = P.getX(v), Y = P.getY(v), Z = P.getZ(v), f = 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(X * 5.1 + seed) * Math.cos(Z * 4.3 - seed * 0.7 + Y * 3.7));
+    P.setXYZ(v, X * f, Math.max(-0.2, Y) * f * 0.7, Z * f);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 // a geometry coloured all over (for mergeAll: position, normal, uv, colour)
-function dcol(g, c) {
+export function dcol(g, c) {
   const n = g.attributes.position.count;
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
   const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
