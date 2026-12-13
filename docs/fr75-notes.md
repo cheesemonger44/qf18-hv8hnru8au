@@ -37,9 +37,17 @@ after firing; the drum reads 4,000 m for a range of 4,375 yds.
 - Round-to-round dispersion and crater sizes, as the 18-pr's scaled by the filling.
 - The shells' outlines.
 
+- The breech block's length (0.16 m) and the chamber behind the rifling (0.375 m, for the 350 mm case and
+  the shell's band): the round's base seats against the face of the closed block.
+- The sighting window in the shield, on the collimator's line, and its size.
+- The layers' seats, on arms 0.5 m back from the axle, so the handwheels are before the seated man's knees
+  and he stoops to the sight (from photographs).
+
 ## Not yet
 
-- French crews (the British detachments stand in), the caisson and débouchoir (the British ammunition
-  point stands in), French words of command and battery names: they come with the crews and the map.
+- The caisson tipped up beside the gun and the débouchoir on it (the British ammunition point stands in);
+  millièmes; French words at the command and observation posts; the seventh man. The detachment's French
+  dress, duties, words at the gun and the rafale are built: `docs/uniform-notes-french.md`,
+  `docs/fr75-drill.md` (which ranks what to build next).
 - Millièmes on the collimator's deflection drum (waiting for a sourced definition: `docs/nation-survey.md`).
 - Fauchage (sweeping fire) and the French fire discipline.

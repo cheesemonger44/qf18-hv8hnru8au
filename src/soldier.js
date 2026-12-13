@@ -23,8 +23,16 @@
 // laid on the body's surface (the torso's section, the shoulders and collar), so they lie on the cloth and
 // bend with it. The cloth is faded where the sun catches it, and the boots, puttees and kneeling knee carry
 // the ground of the map. Sources and estimates: docs/uniform-notes.md.
+//
+// On a French map (NATION.id === 'french') the same man is dressed as a French field gunner of summer 1916
+// (docs/uniform-notes-french.md): horizon blue, the vareuse of 1915 with its collar patches and no breast
+// pockets, or the linen bourgeron in the heat; the culotte and puttees wound from the ankle; brown
+// ("fauve") leather; the Adrian helmet with the artillery's badge; the M2 gas mask in its tin. The chef de
+// pièce (a maréchal des logis) has his rank on his cuffs and leather leggings; service and wound
+// chevrons go on the upper arms; officers have gold galons on the cuff.
 import * as THREE from 'three';
 import { MAP } from './maps.js';
+import { NATION } from './nation.js';
 import { mulberry, sstep } from './util.js';
 
 // (the last six are helpers at the shoulders, elbows and knees, each turned half as far as the limb below
@@ -287,6 +295,7 @@ const frameAt = (path, i) => {
 //   kneel: 'L' | 'R' (the knee he kneels on, muddied) }
 export function soldierGeometry(opts = {}) {
   const M = new Mesher();
+  const FR = NATION.id === 'french';
   const dress = opts.dress || 'tunic', shirt = dress === 'shirt', officer = !!opts.officer;
   const st = opts.skin ?? 0.5;
   // weathered: men who had lived outdoors for months, browner than pink, and darker still in the sun of Palestine
@@ -296,14 +305,29 @@ export function soldierGeometry(opts = {}) {
   // (in dry, hot country, the dry hills map: khaki drill, much paler than serge, and its shirt for the grey-back)
   const DRILL = !!MAP.dry;
   const khaki = DRILL ? C(0.27, 0.21, 0.12) : officer ? C(0.14, 0.115, 0.062) : C(0.15, 0.115, 0.058), khakiDk = khaki.clone().multiplyScalar(0.72), khakiTrous = DRILL ? C(0.25, 0.195, 0.11) : C(0.14, 0.11, 0.06);
-  const flannel = DRILL ? C(0.28, 0.225, 0.135) : C(0.15, 0.14, 0.108), braceC = C(0.3, 0.26, 0.17), leather = C(0.1, 0.05, 0.022), bootC = C(0.05, 0.03, 0.018), soleC = C(0.022, 0.015, 0.01);
+  let flannel = DRILL ? C(0.28, 0.225, 0.135) : C(0.15, 0.14, 0.108), braceC = C(0.3, 0.26, 0.17), leather = C(0.1, 0.05, 0.022), bootC = C(0.05, 0.03, 0.018), soleC = C(0.022, 0.015, 0.01);
   const brass = C(0.62, 0.43, 0.15), puttee = C(0.13, 0.1, 0.055), putteeLine = C(0.085, 0.065, 0.035), horn = C(0.17, 0.13, 0.085);
   const canvas = C(0.17, 0.14, 0.085), canvasDk = C(0.12, 0.1, 0.06), offShirt = C(0.3, 0.25, 0.15), tieC = C(0.075, 0.06, 0.03), brown = C(0.15, 0.065, 0.026);
   const hair = C(0.03, 0.021, 0.014).lerp(C(0.17, 0.1, 0.045), Math.pow(opts.hair ?? 0.5, 1.6)), lips = skin.clone().multiply(C(0.86, 0.6, 0.58));
   // breeches and mounted puttees for the men (the officer has his own breeches and boots); the 1902 or the
   // 1914 pattern tunic; worsted chevrons; the white cotton lanyard (soiled); spur steel
-  const MOUNTED = !officer && opts.mounted !== false, OLD = !opts.simplified;
-  const lace = C(0.4, 0.36, 0.26), lanyardC = C(0.5, 0.48, 0.41), steelC = C(0.3, 0.3, 0.31);
+  let MOUNTED = !officer && opts.mounted !== false, OLD = !opts.simplified;
+  let lace = C(0.4, 0.36, 0.26);
+  const lanyardC = C(0.5, 0.48, 0.41), steelC = C(0.3, 0.3, 0.31);
+  // French: horizon-blue cloth (the officer's a finer cloth, a shade bluer), the gunners' culotte and
+  // puttees of the same; the linen bourgeron, unbleached; brown ("fauve") leather; the regulation shirt;
+  // buttons of dull metal; gold for rank (docs/uniform-notes-french.md: the shades are ASSUMED, matched by eye
+  // to surviving cloth, which has faded)
+  const BOURG = FR && dress === 'bourgeron';
+  const gold = C(0.5, 0.33, 0.07), goldLace = C(0.62, 0.45, 0.13), scarlet = C(0.42, 0.03, 0.02);
+  if (FR) {
+    const hb = officer ? C(0.17, 0.225, 0.3) : C(0.19, 0.23, 0.28);
+    khaki.copy(BOURG ? C(0.38, 0.345, 0.26) : hb); khakiDk.copy(khaki).multiplyScalar(0.72); khakiTrous.copy(C(0.18, 0.22, 0.27));
+    flannel.copy(C(0.36, 0.37, 0.36)); leather.copy(C(0.2, 0.1, 0.04)); puttee.copy(C(0.17, 0.205, 0.25)); putteeLine.copy(puttee).multiplyScalar(0.62);
+    brass.copy(C(0.3, 0.3, 0.29)); offShirt.copy(C(0.3, 0.33, 0.37)); tieC.copy(C(0.25, 0.33, 0.45)); braceC.copy(C(0.32, 0.3, 0.25));
+    lace = C(0.12, 0.15, 0.22);   // dark-blue wool: the men's service chevrons
+    MOUNTED = false;               // the gunners on foot: culotte and puttees (the chef de pièce: leather leggings)
+  }
   const girth = 1 + ((opts.build ?? 0.5) - 0.5) * 0.12;
   const W1 = (bn) => [[b[bn], 1]];
   const W2 = (a, c, k) => [[b[a], 1 - k], [b[c], k]];
@@ -508,13 +532,24 @@ export function soldierGeometry(opts = {}) {
       for (const s of [-1, 1]) {
         patch((u, v) => { const y = 1.27 + v * 0.155; return [s * ((y - 1.27) * 0.45 + u * (0.012 + v * 0.045)), y]; },
           { off: 0.004, col: (u) => (u < 0.2 ? khakiDk : khaki), nu: 3, nv: 6 });
+        // (French: the artillery's scarlet patches on the collar)
+        if (FR) patch((u, v) => { const y = 1.37 + v * 0.045; return [s * ((y - 1.27) * 0.45 + 0.008 + u * 0.03), y]; }, { off: 0.0065, col: scarlet, nu: 2, nv: 2 });
       }
     } else {
       tube(M, [{ c: V(0, 1.425, -0.006), rx: 0.074, rz: 0.07, w: W2('chest', 'neck', 0.5), col: khakiDk }, { c: V(0, 1.494, -0.006), rx: 0.066, rz: 0.063, w: W1('neck'), col: khakiDk }], { segs: 16 });
       tube(M, [{ c: V(0, 1.457, -0.006), rx: 0.081, rz: 0.077, w: W2('chest', 'neck', 0.55), col: (th, i, p) => (p.z < -0.07 && Math.abs(p.x) < 0.01 ? khakiDk.clone().multiplyScalar(0.6) : khaki) },
         { c: V(0, 1.498, -0.006), rx: 0.069, rz: 0.066, w: W2('chest', 'neck', 0.8), col: (th, i, p) => (p.z < -0.06 && Math.abs(p.x) < 0.008 ? khakiDk : khaki) }], { segs: 20 });
       // collar badges: the Royal Artillery's grenade, in brass: the bomb, and its flames above
-      for (const s of [-1, 1]) {
+      // (French: the collar patch of the vareuse, horizon blue, with the regiment's number in scarlet; the
+      // bourgeron has none)
+      if (FR && !BOURG) for (const s of [-1, 1]) {
+        const n = V(s * 0.6, 0.1, -0.8).normalize(), up = V(0, 1, 0).addScaledVector(n, -n.y).normalize(), w = W2('chest', 'neck', 0.6);
+        const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(n).normalize(), up, n));
+        const c0 = V(s * 0.05, 1.472, -0.068).addScaledVector(n, 0.0015);
+        box(M, c0, 0.034, 0.03, 0.002, khaki.clone().multiplyScalar(1.08), w, MAT.serge, q);
+        box(M, c0.clone().addScaledVector(n, 0.0014), 0.011, 0.015, 0.0012, scarlet, w, MAT.serge, q);
+      }
+      if (!FR) for (const s of [-1, 1]) {
         const n = V(s * 0.6, 0.1, -0.8).normalize(), up = V(0, 1, 0).addScaledVector(n, -n.y).normalize(), w = W2('chest', 'neck', 0.6);
         const c0 = V(s * 0.052, 1.474, -0.068).addScaledVector(n, 0.0015).addScaledVector(up, -0.004);
         blob(M, c0, 0.0052, 0.0052, 0.0045, { w, col: brass, mat: MAT.brass, segU: 10, segV: 6 });
@@ -529,6 +564,14 @@ export function soldierGeometry(opts = {}) {
     // pockets: on the breast, box-pleated, with pointed flaps; on the skirt, larger, the flaps plain
     for (const s of [-1, 1]) {
       const x = (v) => s * v;
+      if (FR && !officer) {
+        // the vareuse of 1915: its pockets inside, a flap without a button over each at the hip (the
+        // bourgeron: plain); a cloth shoulder strap
+        if (!BOURG) patch((u, v) => { const y0 = 0.958 - 0.008 * (1 - Math.abs(2 * u - 1)); return [x(0.052 + u * 0.101), y0 + v * (0.994 - y0)]; }, { off: 0.0045, col: khaki, edge: khakiDk, nu: 6, nv: 2 });
+        const sh = course([V(x(0.085), 1.44, 0.004), V(x(0.14), 1.43, 0.004), V(x(0.205), 1.405, 0.004)], 0.001);
+        if (!BOURG) ribbon(M, sh, { width: 0.04, thick: 0.004, col: khaki, w: bodyW, mat: MAT.serge });
+        continue;
+      }
       patch((u, v) => [x(0.046 + u * 0.082), 1.218 + v * 0.1], { off: 0.004, col: (u) => (OLD && Math.abs(u - 0.5) > 0.06 && Math.abs(u - 0.5) < 0.1 ? khakiDk : khaki), edge: khakiDk, nu: 8, nv: 3 });
       // the rifle patches (1902 pattern): the cloth doubled over the front of the shoulder, stitched round
       if (OLD && !officer) {
@@ -549,7 +592,7 @@ export function soldierGeometry(opts = {}) {
       const [bp, bq] = frameAt(sh, 2), bn = V(0, 0, 1).applyQuaternion(bq);
       stud(M, bp.addScaledVector(bn, 0.004), bn, 0.0075, 0.0035, brass, bodyW(bp));
       const [tp, tq] = frameAt(sh, sh.length - 4), tn = V(0, 0, 1).applyQuaternion(tq);
-      box(M, tp.addScaledVector(tn, 0.006), 0.034, 0.008, 0.003, brass, bodyW(tp), MAT.brass, tq);
+      if (!FR) box(M, tp.addScaledVector(tn, 0.006), 0.034, 0.008, 0.003, brass, bodyW(tp), MAT.brass, tq);
     }
     if (!officer) {
       // the leather waist belt and its buckle
@@ -586,7 +629,10 @@ export function soldierGeometry(opts = {}) {
     const sleeve = (y) => (th, i, p) => {
       // the officer's rank on his cuffs: rows of braid
       // (a field officer, major and above, wears a third row)
-      if (officer && ((y > 0.928 && y < 0.935) || (y > 0.942 && y < 0.949) || (opts.field && y > 0.956 && y < 0.963))) return C(0.24, 0.19, 0.1);
+      // (French: the galons, gold for the artillery, one ring of the sleeve each above the cuff: 2 a
+      // lieutenant, 3 a capitaine, 4 a chef d'escadron, shown at most 3; the rings blend into one band)
+      if (officer && FR) { if (y > 0.925 && y < 0.931 + (Math.min(3, opts.galons || 2) - 1) * 0.015) return gold; }
+      else if (officer && ((y > 0.928 && y < 0.935) || (y > 0.942 && y < 0.949) || (opts.field && y > 0.956 && y < 0.963))) return C(0.24, 0.19, 0.1);
       return y < 0.92 && !shirt ? khakiDk : top;
     };
     const rings = [
@@ -671,7 +717,25 @@ export function soldierGeometry(opts = {}) {
       for (let k = 0; k <= 16; k++) { const t = -1 + k / 8; path.push(sleeveAt(s, apexY + (pointUp ? -1 : 1) * rise * Math.sqrt(t * t + 0.003), spread * t, 0.0022)); }
       ribbon(M, path, { width, thick: 0.0016, col: lace, w: (q) => sleeveW(s, q.y), mat: MAT.serge });
     };
-    if (opts.chevrons) {
+    if (FR) {
+      // the maréchal des logis: a gold galon slanting up across the outside of each forearm, from the
+      // back to the front (ASSUMED as to place and slant: docs/uniform-notes-french.md)
+      if (opts.chevrons) for (const s of [-1, 1]) {
+        const path = [];
+        for (let k = 0; k <= 12; k++) { const t = k / 12; path.push(sleeveAt(s, 0.975 + 0.04 * t, -0.9 + 2.2 * t, 0.002)); }
+        ribbon(M, path, { width: 0.01, thick: 0.0016, col: goldLace, w: (q) => sleeveW(s, q.y), mat: MAT.serge });
+      }
+      // service chevrons (chevrons de présence) high on the left arm, wound chevrons on the right, each an
+      // upturned V (1916); a man's in dark-blue wool, the NCO's in gold
+      const cc = opts.chevrons ? goldLace : lace;
+      const vee = (s, n) => { for (let k = 0; k < n; k++) {
+        const path = [];
+        for (let j = 0; j <= 16; j++) { const t = -1 + j / 8; path.push(sleeveAt(s, 1.285 + k * 0.012 - 0.022 * Math.sqrt(t * t + 0.003), 0.75 * t, 0.0022)); }
+        ribbon(M, path, { width: 0.006, thick: 0.0016, col: cc, w: (q) => sleeveW(s, q.y), mat: MAT.serge });
+      } };
+      if (!BOURG) { vee(-1, opts.gc || 0); vee(1, opts.wound || 0); }
+    }
+    if (opts.chevrons && !FR) {
       // the sergeant's three chevrons, half way up the right arm, and the Royal Artillery's brass gun above them
       for (let k = 0; k < 3; k++) chevron(1, 1.19 + k * 0.0145, 0.042, 0.85, false, 0.0095);
       // (the gun side on, its muzzle to the front: the barrel over the wheel, the trail sloping down behind)
@@ -682,8 +746,8 @@ export function soldierGeometry(opts = {}) {
       box(M, g.p.clone().addScaledVector(fwd, -0.021).addScaledVector(up, -0.004).addScaledVector(g.n, 0.001), 0.026, 0.005, 0.0025, brass, gw, MAT.brass, mk(0.38));   // the trail
     }
     // on the left forearm: good-conduct chevrons, point up; below them the wound stripes, brass, upright
-    for (let k = 0; k < (opts.gc || 0); k++) chevron(-1, 1.05 + k * 0.012, 0.03, 0.8, true, 0.0075);
-    const wounds = MAP.id === 'plain' ? 0 : (opts.wound || 0);   // (first worn in July 1916, after the summer map's day)
+    for (let k = 0; k < (FR ? 0 : opts.gc || 0); k++) chevron(-1, 1.05 + k * 0.012, 0.03, 0.8, true, 0.0075);
+    const wounds = MAP.id === 'plain' || FR ? 0 : (opts.wound || 0);   // (first worn in July 1916, after the summer map's day)
     for (let k = 0; k < wounds; k++) {
       const g = sleeveAt(-1, 0.968, 0.3 + k * 0.13, 0.0015), up = V(0, 1, 0), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(g.n).normalize(), up, g.n));
       box(M, g.p, 0.0035, 0.05, 0.0015, brass, sleeveW(-1, 0.968), MAT.brass, q);
@@ -691,6 +755,7 @@ export function soldierGeometry(opts = {}) {
   }
 
   // ---- legs ----
+  const brownBoot = brown;
   for (const s of [1, -1]) {
     const R = s > 0 ? 'R' : 'L', thigh = 'thigh' + R, shin = 'shin' + R, foot = 'foot' + R;
     const x = (v) => s * v;
@@ -749,8 +814,10 @@ export function soldierGeometry(opts = {}) {
       const [y0, a0, b0, z0] = prof[j], [y1, a1, b1, z1] = prof[j + 1], t = (y0 - y) / (y0 - y1);
       pr.push({ c: V(x(0.097 + 0.003 * t), y, z0 + (z1 - z0) * t), rx: a0 + (a1 - a0) * t, rz: b0 + (b1 - b0) * t, w: y < 0.14 ? W2(shin, foot, 0.25) : W1(shin), col: wind, disp: windDisp });
     }
-    if (officer) {
+    if (officer || (FR && opts.leggings)) {
       // an officer's brown leather field boots, to just below the knee, with a strap and buckle at the top
+      // (French: the chef de pièce's leather leggings, jambières, over his boots, in the same place)
+      const brown = officer ? brownBoot : leather.clone().multiplyScalar(1.15);
       tube(M, [{ ...pr[0], c: pr[0].c.clone().setY(0.47), rx: pr[0].rx * 1.06, rz: pr[0].rz * 1.06 }].concat(pr).map((r) => ({ ...r, rx: r.rx * 1.04, rz: r.rz * 1.04, col: (th, i, q) => (q.y > 0.44 ? brown.clone().multiplyScalar(0.85) : brown), disp: null })), { segs: 18, mat: MAT.leather });
       stud(M, V(x(0.097 + 0.062), 0.455, -0.004), V(s, 0, 0), 0.007, 0.003, brass, W1(shin));
     } else {
@@ -815,7 +882,16 @@ export function soldierGeometry(opts = {}) {
     for (const [dx, dy, sx, sy] of [[0, 0.024, 0.05, 0.006], [0, -0.024, 0.05, 0.006], [0.022, 0, 0.006, 0.05], [-0.022, 0, 0.006, 0.05], [0, 0, 0.004, 0.044]])
       box(M, c.clone().add(V(dx, dy, 0).applyQuaternion(q)), sx, sy, 0.005, brass, bw, MAT.brass, q);
   }
-  if (opts.bandolier) {
+  if (opts.bandolier && FR && !shirt && !officer) {
+    // French: two cartridge pouches on the belt, either side of the buckle, for the gunner's carbine
+    // (the number and pattern ASSUMED: docs/uniform-notes-french.md)
+    for (const sx of [-1, 1]) {
+      const f = surf(sx * 0.085, 1.03), q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), f.n), w = torsoW(1.03);
+      box(M, f.p.clone().addScaledVector(f.n, 0.022), 0.085, 0.06, 0.036, leather.clone().multiplyScalar(1.1), w, MAT.leather, q);
+      box(M, f.p.clone().addScaledVector(f.n, 0.041).add(V(0, 0.014, 0)), 0.088, 0.036, 0.004, leather.clone().multiplyScalar(0.85), w, MAT.leather, q);
+    }
+  }
+  if (opts.bandolier && !FR) {
     // the 1903 pattern leather bandolier, over the left shoulder: four pouches in front, one behind, each
     // holding two chargers of five rounds
     const band = course([V(0.15, 1.0, -0.2), V(0.06, 1.12, -0.2), V(-0.04, 1.24, -0.2), V(-0.1, 1.34, -0.2), V(-0.125, 1.43, -0.02), V(-0.12, 1.43, 0.045),
@@ -835,16 +911,17 @@ export function soldierGeometry(opts = {}) {
     // the water bottle in its felt cover, in a leather carrier on the right hip, slung from the left shoulder
     const s = snap(V(0.13, 0.94, 0.2)), n = V(s.n.x, 0, s.n.z).normalize(), c = s.p.addScaledVector(n, 0.036);
     const a = Math.atan2(n.x, n.z), qy = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), a), side = V(1, 0, 0).applyQuaternion(qy);
-    blob(M, c, 0.072, 0.095, 0.03, { w: W1('hips'), col: C(0.15, 0.135, 0.1), segU: 16, segV: 10, shape: (p) => p.applyQuaternion(qy) });
+    // (French: the bidon, covered in horizon-blue cloth, on its own strap)
+    blob(M, c, 0.072, 0.095, 0.03, { w: W1('hips'), col: FR ? C(0.17, 0.205, 0.25) : C(0.15, 0.135, 0.1), segU: 16, segV: 10, shape: (p) => p.applyQuaternion(qy) });
     tube(M, [{ c: c.clone().add(V(0, 0.09, 0)), rx: 0.012, rz: 0.012, w: W1('hips'), col: C(0.2, 0.15, 0.09) }, { c: c.clone().add(V(0, 0.118, 0)), rx: 0.011, rz: 0.011, w: W1('hips'), col: C(0.2, 0.15, 0.09) }], { segs: 8, mat: MAT.leather, cap1: true });
-    for (const dy of [-0.03, 0.035]) tube(M, [-0.007, 0.007].map((e) => ({ c: c.clone().add(V(0, dy + e, 0)), rx: 0.0745 * Math.sqrt(1 - (dy / 0.095) ** 2) + 0.002, rz: 0.032 * Math.sqrt(1 - (dy / 0.095) ** 2) + 0.002, w: W1('hips'), col: leather })), { segs: 18, mat: MAT.leather, fwdHint: n });
+    if (!FR) for (const dy of [-0.03, 0.035]) tube(M, [-0.007, 0.007].map((e) => ({ c: c.clone().add(V(0, dy + e, 0)), rx: 0.0745 * Math.sqrt(1 - (dy / 0.095) ** 2) + 0.002, rz: 0.032 * Math.sqrt(1 - (dy / 0.095) ** 2) + 0.002, w: W1('hips'), col: leather })), { segs: 18, mat: MAT.leather, fwdHint: n });
     const e1 = c.clone().add(V(0, 0.07, 0)).addScaledVector(side, 0.05), e2 = c.clone().add(V(0, 0.07, 0)).addScaledVector(side, -0.05);
     const [fr, bk] = e1.z < e2.z ? [e1, e2] : [e2, e1];
     const sling = course([{ p: fr, n }, V(0.12, 1.08, -0.2), V(0.02, 1.2, -0.2), V(-0.08, 1.33, -0.2), V(-0.12, 1.43, -0.02), V(-0.115, 1.43, 0.04), V(-0.06, 1.3, 0.2), V(0.06, 1.12, 0.2), { p: bk, n }], 0.004 + (opts.bandolier ? 0.006 : 0));
     ribbon(M, sling, { width: 0.02, thick: 0.003, col: leather, w: bodyW });
   }
 
-  if (opts.lanyard && !shirt && !officer) {
+  if (opts.lanyard && !shirt && !officer && !FR) {
     // the gunner's white lanyard: a loop round the left shoulder under the shoulder strap, its end down the
     // chest and into the left breast pocket (where a clasp knife hung on it)
     const ly = course([V(-0.16, 1.33, 0.11), V(-0.175, 1.4, 0.06), V(-0.15, 1.438, 0.0), V(-0.152, 1.405, -0.085), V(-0.13, 1.365, -0.118), V(-0.108, 1.338, -0.124), V(-0.094, 1.33, -0.126)], 0.0018);
@@ -854,7 +931,16 @@ export function soldierGeometry(opts = {}) {
   // ---- protection against gas ----
   // 1917: the small box respirator's haversack worn on the chest at the "alert", its sling round the neck.
   // 1916: the PH helmet in its satchel on the left hip, slung from the right shoulder.
-  if (opts.gas === 'chest') {
+  if (FR && opts.gas) {
+    // 1916, French: the M2 mask in its tin, a squat cylinder carried on the left hip from a strap over the
+    // right shoulder (its size ASSUMED: docs/uniform-notes-french.md)
+    const bx = -0.19 * girth - 0.045, tin = C(0.14, 0.16, 0.18);
+    tube(M, [0.86, 0.865, 0.875, 0.98, 0.99, 0.995].map((y, i) => { const e = i === 0 || i === 5 ? 0.01 : i === 1 || i === 4 ? 0.002 : 0; return { c: V(bx, y, -0.03), rx: 0.05 - e, rz: 0.05 - e,
+      w: (th, j, q) => skirtW(q, [[b.hips, 1]]), col: i >= 4 ? tin.clone().multiplyScalar(1.25) : tin }; }), { segs: 16, mat: MAT.steel, cap0: true, cap1: true });
+    const strap = course([{ p: V(bx + 0.02, 0.995, -0.08), n: V(-1, 0, 0) }, V(-0.15, 1.1, -0.2), V(-0.05, 1.2, -0.2), V(0.06, 1.31, -0.2), V(0.12, 1.43, -0.02), V(0.115, 1.43, 0.04),
+      V(0.06, 1.31, 0.2), V(-0.06, 1.18, 0.2), V(-0.15, 1.07, 0.2), { p: V(bx + 0.02, 0.995, 0.02), n: V(-1, 0, 0) }], 0.003 + (officer ? 0.006 : 0));
+    ribbon(M, strap, { width: 0.022, thick: 0.003, col: canvas, w: bodyW, mat: MAT.canvas });
+  } else if (opts.gas === 'chest') {
     const zf = -0.125 * girth - 0.045;
     const byHeight = (q) => (q.y > 1.2 ? [[b.chest, 1]] : [[b.spine, 0.6], [b.chest, 0.4]]);
     tube(M, [1.14, 1.15, 1.17, 1.28, 1.3, 1.31].map((y, i) => { const e = i === 0 || i === 5 ? 0.012 : i === 1 || i === 4 ? 0.004 : 0; return { c: V(0, y, zf + e * 0.6), rx: 0.105 - e, rz: 0.045 - e, n: 4,
@@ -877,8 +963,9 @@ export function soldierGeometry(opts = {}) {
   const headAt = head(M, { skin, lips, hair, opts });
   // ---- headgear ----
   const helmetCol = C(0.085, 0.085, 0.052);
+  const helmetColFR = C(0.13, 0.155, 0.185);   // the Adrian's grey-blue (ASSUMED shade)
   const hc = V(0, 1.682, -0.008);
-  if ((opts.hat || 'helmet') === 'helmet' && MAP.dry) {
+  if ((opts.hat || 'helmet') === 'helmet' && MAP.dry && !FR) {
     // in hot country, the Wolseley-pattern sun helmet: a cork shell covered in khaki drill, sewn in six panels
     // (IWM), a tall domed crown, longer front to back than across; the brim in one with it, sloping down all round,
     // narrow over the ears, longer in front and longest behind to shade the neck, its edge bound; lined green
@@ -927,6 +1014,60 @@ export function soldierGeometry(opts = {}) {
     // chin strap, as with the steel helmet
     tube(M, [[-1, 0.35, -0.25], [-1, -0.1, -0.35], [-0.8, -0.55, -0.5], [-0.45, -0.85, -0.62], [0, -1, -0.66], [0.45, -0.85, -0.62], [0.8, -0.55, -0.5], [1, -0.1, -0.35], [1, 0.35, -0.25]]
       .map((d) => { const q = headAt(V(...d)), o = q.clone().sub(HEAD_C).normalize(); return { c: q.addScaledVector(o, 0.003), rx: 0.0022, rz: 0.0065, w: W1('head'), col: leather }; }), { segs: 6, mat: MAT.leather });
+  } else if (FR) {
+    // The Adrian helmet (French, 1915): a tall skull, a crest along the top from front to back, and a brim
+    // pressed in one piece with a peak in front and a longer one sloping down behind, narrow at the sides,
+    // a rolled band where it meets the skull; on the front, the artillery's badge (a flaming bomb over two
+    // crossed cannons) stamped in steel and painted with it; the matt grey-blue paint ordered in 1916.
+    // Its shape and sizes are taken from photographs (ASSUMED: docs/uniform-notes-french.md).
+    const K = 1.17, eul = new THREE.Euler(opts.tilt || 0, 0, opts.roll || 0), W = W1('head');
+    const at = (th, R, ext, y) => V(Math.sin(th) * (R + ext), y, Math.cos(th) * (R * K + ext)).applyEuler(eul).add(hc);
+    const segs = 40, rows = [];
+    const ext = (th) => { const d = -Math.cos(th); return 0.012 + 0.046 * Math.max(0, d) ** 1.6 + 0.05 * Math.max(0, -d) ** 1.4; };
+    const tipY = (th) => { const d = -Math.cos(th); return -0.012 - 0.014 * Math.max(0, d) - 0.03 * Math.max(0, -d) ** 1.3; };
+    // [R, extension (0…1 of the brim's), y (or null: the brim's tip height), shade]
+    const prof = [[0, 0, 0.112, 1], [0.035, 0, 0.109, 1], [0.06, 0, 0.098, 1], [0.08, 0, 0.08, 1], [0.093, 0, 0.055, 1], [0.1, 0, 0.028, 1], [0.103, 0, 0.004, 1],
+      [0.107, 0, 0.0, 1.25], [0.107, 0, -0.009, 1.15], [0.104, 0.35, -0.011, 1], [0.104, 1, null, 1], [0.104, 1.04, 'r', 1.3], [0.104, 0.96, 'u', 0.5], [0.104, 0.3, -0.016, 0.45], [0.1, 0, -0.012, 0.4]];
+    prof.forEach(([R, e, y, sh]) => {
+      const row = [];
+      for (let i = 0; i <= segs; i++) {
+        const th = (i / segs) * Math.PI * 2, t = tipY(th);
+        const yy = y === null ? t : y === 'r' ? t - 0.002 : y === 'u' ? t - 0.005 : y < -0.01 && e > 0 && e < 1 ? -0.011 + (t + 0.011) * e * 0.6 + (y + 0.011) : y;
+        row.push(M.vert(at(th, R, ext(th) * e, yy), helmetColFR.clone().multiplyScalar(sh), W, (i / segs) * 1.05, R + Math.max(0, yy) * 2));
+      }
+      rows.push(row);
+    });
+    for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < segs; i++) { M.tri(MAT.steel, rows[j][i], rows[j + 1][i], rows[j][i + 1]); M.tri(MAT.steel, rows[j][i + 1], rows[j + 1][i], rows[j + 1][i + 1]); }
+    // the crest, following the curve of the skull, with its ventilation slot a darker line along the top
+    const crown = V(0, 0.113, 0).applyEuler(eul).add(hc), qE = new THREE.Quaternion().setFromEuler(eul);
+    blob(M, crown, 0.0075, 0.024, 0.098, { w: W, col: helmetColFR.clone().multiplyScalar(1.12), mat: MAT.steel, segU: 10, segV: 16,
+      shape: (p) => { p.y -= p.z * p.z * 3.4; return p.applyQuaternion(qE); } });
+    // the badge
+    {
+      const n = V(0, 0.32, -1).normalize().applyEuler(eul), up = V(0, 1, -0.32).normalize().applyEuler(eul), xr = up.clone().cross(n).normalize();
+      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xr, up, n));
+      const c0 = V(0, 0.045, -0.0956 * K - 0.0015).applyEuler(eul).add(hc), bc = helmetColFR.clone().multiplyScalar(1.08);
+      for (const a of [-0.62, 0.62]) box(M, c0.clone().addScaledVector(up, -0.006), 0.046, 0.0045, 0.003, bc, W, MAT.steel, q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), a)));
+      blob(M, c0.clone().addScaledVector(n, 0.003), 0.0075, 0.0075, 0.0045, { w: W, col: bc, mat: MAT.steel, segU: 10, segV: 6 });
+      tube(M, [[0.006, 0.005], [0.011, 0.004], [0.016, 0.0022], [0.02, 0.0006]].map(([d, r]) => ({ c: c0.clone().addScaledVector(n, 0.003).addScaledVector(up, d), rx: r, rz: r * 0.6, w: W, col: bc })), { segs: 7, mat: MAT.steel, cap1: true });
+    }
+    // the liner's dark band underneath, from the rim in to the head
+    {
+      const s2 = 22, inner = [], outer = [], low = [];
+      for (let i = 0; i <= s2; i++) {
+        const th = (i / s2) * Math.PI * 2;
+        inner.push(M.vert(V(Math.sin(th) * 0.068, 0.012, Math.cos(th) * 0.082 - 0.003).applyEuler(eul).add(hc), C(0.035, 0.03, 0.022), W));
+        outer.push(M.vert(at(th, 0.1, 0, -0.011), C(0.04, 0.035, 0.025), W));
+        low.push(M.vert(V(Math.sin(th) * 0.07, -0.012, Math.cos(th) * 0.082 - 0.003).applyEuler(eul).add(hc), C(0.03, 0.026, 0.02), W));
+      }
+      for (let i = 0; i < s2; i++) for (const [A, B2] of [[inner, outer], [inner, low]]) {
+        M.tri(MAT.steel, A[i], B2[i], A[i + 1]); M.tri(MAT.steel, A[i + 1], B2[i], B2[i + 1]);
+        M.tri(MAT.steel, A[i], A[i + 1], B2[i]); M.tri(MAT.steel, A[i + 1], B2[i + 1], B2[i]);
+      }
+    }
+    // the chin strap, brown leather
+    tube(M, [[-1, 0.35, -0.25], [-1, -0.1, -0.35], [-0.8, -0.55, -0.5], [-0.45, -0.85, -0.62], [0, -1, -0.66], [0.45, -0.85, -0.62], [0.8, -0.55, -0.5], [1, -0.1, -0.35], [1, 0.35, -0.25]]
+      .map((d) => { const q = headAt(V(...d)), o = q.clone().sub(HEAD_C).normalize(); return { c: q.addScaledVector(o, 0.003), rx: 0.0022, rz: 0.0065, w: W, col: leather }; }), { segs: 6, mat: MAT.leather });
   } else if ((opts.hat || 'helmet') === 'helmet') {
     // the steel helmet (Brodie pattern): a shallow bowl with a wide brim, its rim rolled; painted a matt
     // khaki-green, often with sand in the paint to kill the shine
@@ -1231,7 +1372,7 @@ function head(M, { skin, lips, hair, opts }) {
   const ctr = HEAD_C, W = [[b.head, 1]];
   MOUSTACHE.on = !!opts.moustache;
   const front = (p) => faceness(p);
-  const helmet = (opts.hat || 'helmet') === 'helmet';
+  const helmet = (opts.hat || 'helmet') === 'helmet' || NATION.id === 'french';
   // the point of the face in front of (x, y), relative to the centre, and the face's normal there
   const ell = (x, y) => V(x, y, -HR.z * Math.sqrt(Math.max(0, 1 - (x / HR.x) ** 2 - (y / HR.y) ** 2)));
   const onFace = (x, y) => headShape(ell(x, y));
@@ -1437,7 +1578,7 @@ export function soldierMaterials() {
   gritNrm.repeat.set(14, 4);
   MATS = [
     new THREE.MeshPhysicalMaterial({ vertexColors: true, map: clothMap, normalMap: clothNrm, normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.94, metalness: 0, sheen: 0.55, sheenRoughness: 0.75, sheenColor: new THREE.Color(0.55, 0.5, 0.4) }),   // serge
+      roughness: 0.94, metalness: 0, sheen: 0.55, sheenRoughness: 0.75, sheenColor: NATION.id === 'french' ? new THREE.Color(0.45, 0.5, 0.56) : new THREE.Color(0.55, 0.5, 0.4) }),   // serge
     new THREE.MeshPhysicalMaterial({ vertexColors: true, map: skinMap, normalMap: skinNrm, normalScale: new THREE.Vector2(0.14, 0.14),
       roughness: 0.52, metalness: 0, sheen: 0.3, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.7, 0.35, 0.28) }),    // skin
     new THREE.MeshPhysicalMaterial({ vertexColors: true, normalMap: leatherNrm, normalScale: new THREE.Vector2(0.3, 0.3),

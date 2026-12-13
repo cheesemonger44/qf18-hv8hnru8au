@@ -23,6 +23,9 @@ export default {
   projectile: (m, kind) => { const sh = buildRound75(m, kind).userData.shell; sh.position.z = 0.32; return sh; },
   BY, CHAMBER_Z,
   loadStandoff: 0.7,
+  // the round handed by the déboucheur to the chargeur at the breech, for the rafale (src/piece.js carryIn;
+  // docs/fr75-drill.md)
+  handOff: true,
   recoilLength: () => RECOIL_LENGTH,
   recoilText: 'the gun runs back about 1.20 m on its rollers.',
   caseRadius: 0.0415, caseMouth: -0.35,
@@ -91,7 +94,7 @@ export default {
   },
   eyes: {
     sight: { eye: (g) => g.sightEye, aim: (g) => g.rbar, fov: 10, near: 0.02, note: 'Collimator mle 1901' },
-    bore: { eye: (g) => g.boreEye, aim: (g) => g.recoil, fov: 24, near: 0.004, note: 'Down the bore from the open breech' },
+    bore: { eye: (g) => g.boreEye, aim: (g) => g.boreAim, fov: 24, near: 0.004, note: 'Down the bore from the open breech' },
   },
 
   loadCaption: (ammo, fuze) => (ammo === 'he' ? 'Obus explosif, fusée instantanée — Chargez !' : `Obus à balles, débouchoir ${fuze} — Chargez !`),

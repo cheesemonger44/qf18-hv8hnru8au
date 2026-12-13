@@ -286,7 +286,10 @@ export class Piece {
   // the bore, ready to push it in (pushHome). The way it goes follows from where he is: his place and
   // facing at each moment are in this.handling.man (the gun's frame), for the gun crew (src/crew.js) to
   // put him there. The rest of the detachment can see what stage he is at from this.handling.
-  async carryIn(obj, standoff, onLift) {
+  // quick (the 75's rafale, spec.handOff): the déboucheur, at the row, lifts the round and hands it to the
+  // chargeur waiting beside him (handling.giver while he has it; handling.wait is where the chargeur waits),
+  // and the chargeur takes it straight to the breech: about half the time of the loader fetching it himself
+  async carryIn(obj, standoff, onLift, quick = false) {
     const B = this.B, site = this.site;
     const { len } = sizeOf(obj);
     site.updateMatrixWorld(true);
@@ -312,17 +315,19 @@ export class Piece {
     const L0 = load(), F2 = turn(Math.PI / 2, F0);
     const G2 = new THREE.Vector3(L0.pos.x + (this.type === 'how45' ? 0.34 : 0.28), 0, L0.pos.z + 0.18);
     const H = this.handling = { obj, phase: 'reach', k: 0, cart: !!obj.userData.bags, man: { x: G0.x, z: G0.z, yaw: yawOf(F0), kneel: true } };
+    const Gw = new THREE.Vector3(G0.x - 0.15, 0, G0.z - 0.5);
+    if (quick) { H.giver = true; H.wait = { x: Gw.x, z: Gw.z, yaw: yawOf(F0) + 0.6 }; }
     // he goes to it and kneels: longer the further he has to come (from the breech, where he has just
     // loaded the shell, or from his place by the wheel, 0.9 m right and 1.5 m back)
     const fresh = this.loaderAt && B.sched.t - (this.loaderT ?? -99) < 4;
     const from = fresh ? new THREE.Vector3(this.loaderAt.x, 0, this.loaderAt.z) : new THREE.Vector3(0.9, 0, 1.5);
-    await B.sched.tween(1.1 + 0.9 * Math.max(0, from.distanceTo(G0) - 0.3), (k) => { H.k = k; }, (k) => k);
+    await B.sched.tween(quick ? 0.7 : 1.1 + 0.9 * Math.max(0, from.distanceTo(G0) - 0.3), (k) => { H.k = k; }, (k) => k);
     // once his hands are on it (the crew say so; a moment at most, if they are not shown) he lifts it,
     // rising as he does
-    for (let w = 0; w < 0.6 && !H.gripped; w += 1 / 30) await B.sched.wait(1 / 30);
+    for (let w = 0; w < (quick ? 0.15 : 0.6) && !H.gripped; w += 1 / 30) await B.sched.wait(1 / 30);
     H.phase = 'lift';
     const A1 = across(G0, F0, 0.84);
-    await B.sched.tween(0.85, (k) => {
+    await B.sched.tween(quick ? 0.6 : 0.85, (k) => {
       H.k = k; H.man.kneel = k < 0.35;
       // (it comes up quickest at first)
       const kk = smooth(0.05, 1, k), pos = b0.clone().lerp(A1.pos, kk);
@@ -331,17 +336,22 @@ export class Piece {
       if (onLift) onLift(k);
     }, B.ease.inOut);
     // he turns to face the gun, and steps across behind the breech with it
+    // (in a rafale the round is handed across as the gun runs back up: not into the recoil)
+    if (quick) while (this.gun.recoilPos > 0.05) await B.sched.wait(1 / 30);
     H.phase = 'carry';
-    await B.sched.tween(0.9, (k) => {
+    if (quick) H.giver = false;   // (the chargeur has it now)
+    await B.sched.tween(quick ? 0.75 : 0.9, (k) => {
       H.k = k;
-      const F = turn((Math.PI / 2) * smooth(0, 0.6, k), F0), G = G0.clone().lerp(G2, smooth(0.25, 1, k));
+      const F = turn((Math.PI / 2) * smooth(0, 0.6, k), F0), G = (quick ? Gw : G0).clone().lerp(G2, smooth(quick ? 0.15 : 0.25, 1, k));
       H.man = { x: G.x, z: G.z, yaw: yawOf(F), kneel: false };
       const A = across(G, F, 0.84 + (load().pos.y - 0.84) * smooth(0.3, 1, k));
+      // (handed across: from where the déboucheur held it into the chargeur's hands)
+      if (quick) { const kk = smooth(0, 0.35, k); A.pos.copy(A1.pos.clone().lerp(A.pos, kk)); A.quat.copy(A1.quat.clone().slerp(A.quat, kk)); }
       put(A.pos, A.quat);
     }, (k) => k);
     // he swings its nose round into line with the bore
     H.phase = 'swing';
-    await B.sched.tween(0.7, (k) => {
+    await B.sched.tween(quick ? 0.45 : 0.7, (k) => {
       H.k = k;
       const L = load(), A = across(G2, F2, L.pos.y);
       put(A.pos.lerp(L.pos, k), A.quat.slerp(L.quat, k));
@@ -391,6 +401,21 @@ export class Piece {
     return i;
   }
 
+  // the next round fetched to the breech, not yet pushed home (the 75's rafale: see cycle)
+  async fetchRound() {
+    const S = this.spec, kit = this.kit;
+    this.carrying++;
+    try {
+      const i = await this.takeSlot();
+      const round = kit.pool.take(this.ammo);
+      this.slotPose(kit.slotDefs[i].round, round);
+      this.B.scene.add(round);
+      round.userData.ring.rotation.z = this.fuzeTurn();
+      await this.carryIn(round, S.loadStandoff, null, true);
+      return round;
+    } finally { this.carrying--; }
+  }
+
   async loadRound() {
     const B = this.B, S = this.spec, kit = this.kit;
     this.carrying++;
@@ -402,8 +427,8 @@ export class Piece {
       B.scene.add(round);
       // (No. 5 has set its fuze in the row) the loader carries it to the breech and pushes it home
       round.userData.ring.rotation.z = this.fuzeTurn();
-      await this.carryIn(round, S.loadStandoff);
-      await this.pushHome(round, S.CHAMBER_Z + S.loadStandoff, S.CHAMBER_Z, 0.55);
+      await this.carryIn(round, S.loadStandoff, null, !!S.handOff);
+      await this.pushHome(round, S.CHAMBER_Z + S.loadStandoff, S.CHAMBER_Z, S.handOff ? 0.4 : 0.55);
       this.live = round;
     } finally { this.carrying--; }
   }
@@ -515,7 +540,7 @@ export class Piece {
         await this.loadRound();
       }
       await this.closeBreech();
-      await B.sched.wait(0.5);   // the detachment stands clear of the recoil
+      await B.sched.wait(S.handOff ? 0.3 : 0.5);   // the detachment stands clear of the recoil (at the 75 they stay at their posts)
       while (this.laying) await B.sched.wait(0.1);
       this.caption('Ready… Fire!', 1.6);
       this.readyT = B.sched.t;   // the No. 1's signal to fire (the crew watch for it)
@@ -523,10 +548,19 @@ export class Piece {
       await B.sched.tween(0.14, (k) => { this.gun.leverPull = k; }, B.ease.in);
       await B.sched.tween(0.025, (k) => { this.gun.strikerT = k; }, B.ease.in);   // mainspring drives the pin onto the primer
       const recoilDone = this.fire();
+      // The 75's rafale (spec.handOff, while the guns keep firing): as the gun recoils the déboucheur lifts
+      // the next round and hands it to the chargeur, who has it at the breech as the tireur opens it, and
+      // pushes it home at once; the next order finds the piece loaded (docs/fr75-drill.md)
+      const next = S.handOff && !this.separate && B.hooks.rapid && B.hooks.rapid() ? this.fetchRound() : null;
       B.sched.tween(0.4, (k) => { this.gun.leverPull = 1 - k; }, B.ease.inOut);
       await recoilDone;
-      await B.sched.wait(0.35);
+      await B.sched.wait(S.handOff ? 0.15 : 0.35);
       await this.openBreech();
+      if (next) {
+        const round = await next;
+        await this.pushHome(round, S.CHAMBER_Z + S.loadStandoff, S.CHAMBER_Z, 0.4);
+        this.live = round;
+      }
     } finally {
       this.busy = false;
       B.hooks.onBusy && B.hooks.onBusy(this, false);

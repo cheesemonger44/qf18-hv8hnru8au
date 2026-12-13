@@ -13,11 +13,18 @@
 // elevating and traversing handwheels and fires the gun; No. 4 loads; No. 5 sets the fuzes and hands the
 // rounds; No. 6 brings up and prepares the ammunition. The howitzer's detachment is laid out the same way,
 // with its one-man laying on the left.
+//
+// The French 75 (NATION 'french') follows the French drill instead (docs/fr75-drill.md): the chef de pièce
+// commands in French and gives no arm signal; the pointeur sits on the left seat at the collimator; the
+// tireur sits on the right seat, works the range handle and the breech and fires; in rapid fire the
+// déboucheur hands each round to the chargeur, who loads from the left and rear of the breech.
 import * as THREE from 'three';
 import { soldierGeometry, soldierMaterials, makeSkeleton, BONE, JOINT, LEN, MORPH, HELPERS } from './soldier.js';
 import { sizeOf } from './piece.js';
 // the ammunition as called in orders (never "Gas!" alone: that was the gas alarm)
 const AMMO_WORD = { shrapnel: 'Shrapnel', he: 'H.E.', gas: 'Gas shell' };
+// and in the French drill (GONDRY-1918; the gas shell's word is ASSUMED: docs/fr75-drill.md)
+const AMMO_FR = { shrapnel: 'Obus à balles', he: 'Obus explosifs', gas: 'Obus spéciaux' };
 import { H } from './ground.js';
 import { MAP } from './maps.js';
 import { NATION } from './nation.js';
@@ -140,7 +147,7 @@ export class Man {
         // reach rather than locking his arm straight (the lean, below, takes the rest)
         const sx = (s === 'R' ? 1 : -1) * 0.185, sy = this.cur.hipsY + 0.465;
         const ex = loc.x - sx, ey = loc.y - sy, ez = loc.z, dist = Math.hypot(ex, ey, ez), excess = dist - 0.5;
-        if (excess > 0) {
+        if (excess > 0 && !this.seat) {   // (a seated man's hips stay on his seat)
           const hd = Math.hypot(ex, ez) || 1, k = Math.min(kneelNow ? 0.17 : 0.2, excess * 0.75) / hd;
           if (Math.abs(ex * k) > Math.abs(shiftX)) shiftX = ex * k;
           if (Math.abs(ez * k) > Math.abs(shiftZ)) shiftZ = ez * k;
@@ -152,13 +159,13 @@ export class Man {
       // half way to level, rather than folding at the waist with straight legs)
       // (a man holding his eye to a sight reaches with his arm, not by bending: see Detachment.update)
       const need = hipsY + 0.47 - 0.5 - low;
-      if (need > 0 && !this.eyeHeld) {
+      if (need > 0 && !this.eyeHeld && !this.seat) {
         this.stoop = Math.min(1, need / 0.5);
         lean += Math.min(kneelNow ? 1.0 : 0.75, need * (kneelNow ? 2.0 : 0.95));
         if (!kneelNow) hipsY -= Math.min(0.46, need * 1.05);
       }
       // and leaning forward to something out in front of him
-      if (far > 0.4 && !this.eyeHeld) lean += Math.min(0.7, (far - 0.4) * 1.4);
+      if (far > 0.4 && !this.eyeHeld && !this.seat) lean += Math.min(0.7, (far - 0.4) * 1.4);
       // turning his shoulders towards what his hands are on
       if (n && !this.noTwist && Math.hypot(ax, az) > 0.15) twist += THREE.MathUtils.clamp(Math.atan2(-ax / n, -az / n) * 0.45, -0.55, 0.55);
     }
@@ -321,7 +328,8 @@ export class Man {
       const A = thigh.getWorldPosition(new THREE.Vector3());
       // standing: each foot stays planted until the body has moved too far from it, then steps
       // feet a little apart; wider, and one a little forward, when he stoops to lift
-      const want = new THREE.Vector3(sign * (0.11 + 0.07 * this.stoop), 0, -0.08 * this.stoop * (s === 'R' ? 1 : -0.5)).applyMatrix4(mw);
+      // (astride a seat: his feet wide apart either side of it, a little forward)
+      const want = (this.seat ? new THREE.Vector3(sign * 0.22, 0, -0.12) : new THREE.Vector3(sign * (0.11 + 0.07 * this.stoop), 0, -0.08 * this.stoop * (s === 'R' ? 1 : -0.5))).applyMatrix4(mw);
       want.y = this.gy(want.x, want.z);
       if (!ft.at) { ft.at = want.clone(); ft.t = 1; }
       let lift = 0;
@@ -429,6 +437,17 @@ export const ROLE_NAMES = {
   no6: ['No. 6', 'brings up the ammunition'],
 };
 export const ROLE_NAMES_HOW = { ...ROLE_NAMES, no2: ['No. 2', 'opens the breech'], no5: ['No. 5', 'sets the fuzes on the shells'], no6: ['No. 6', 'brings up shells and cartridges'] };
+// the 75's detachment, by their French posts (docs/fr75-drill.md): the same six figures, posed by the
+// French drill in Detachment.update where it differs
+export const ROLE_NAMES_75 = {
+  no1: ['Chef de pièce', 'a maréchal des logis: commands the gun'],
+  no2: ['Tireur', 'on the right seat: sets the range, works the breech and fires'],
+  no3: ['Pointeur', 'on the left seat: lays for line and angle of site'],
+  no4: ['Chargeur', 'loads'],
+  no5: ['Déboucheur', 'sets the fuzes'],
+  no6: ['Pourvoyeur', 'brings up the ammunition'],
+};
+export const roleNames = (type) => (type === 'how45' ? ROLE_NAMES_HOW : type === 'fr75' ? ROLE_NAMES_75 : ROLE_NAMES);
 export const ROLE_IDS = ROLES;
 
 class Detachment {
@@ -461,10 +480,10 @@ class Detachment {
   }
   // a word of command, or a man's reply (shown over his head when you are close: see main.js)
   // say it after a delay (the No. 1 repeats the order once the officer has given it)
-  sayLater(role, text, secs, delay) { (this.queue = this.queue || []).push({ t: this.t + delay, role, text, secs }); }
-  say(role, text, secs = 1.8) {
+  sayLater(role, text, secs, delay, lang) { (this.queue = this.queue || []).push({ t: this.t + delay, role, text, secs, lang }); }
+  say(role, text, secs = 1.8, lang) {
     this.spoke = { role, t: this.t };
-    if (this.crew && this.crew.onSay) this.crew.onSay(this.p, role, text, secs);
+    if (this.crew && this.crew.onSay) this.crew.onSay(this.p, role, text, secs, lang);
   }
   // put a man at a point in the gun's frame
   place(m, x, z, yaw, kneel = null) {
@@ -483,6 +502,7 @@ class Detachment {
     m.hipsY = kneel ? 0.53 : 0.925;
     m.lean = kneel ? 0.18 : 0.04;
     m.eyeHeld = false;
+    m.seat = false;
   }
   world(x, y, z, out = new THREE.Vector3()) { return out.set(x, y, z).applyMatrix4(this.p.site.matrixWorld); }
   update(dt, t, detail) {
@@ -496,13 +516,20 @@ class Detachment {
     if (p.firedAt !== this.firedSeen) { this.firedSeen = p.firedAt; this.fireT = sched.t; for (const m of this.men) m.react(0.8 + m.rnd() * 0.3); }
     const brace = ready || g.leverPull > 0.02 || sched.t - (this.fireT ?? -99) < 0.45;
     const how = p.type === 'how45', round = p.separate ? 'shell' : 'round';
+    // the 75's French drill (docs/fr75-drill.md): the pointeur and tireur on the axle seats, the tireur
+    // working the breech and firing; the chargeur only loads
+    const fr = p.type === 'fr75';
+    const seatAt = (side) => {
+      const w = g.anchors.seat.getWorldPosition(new THREE.Vector3()), l = p.site.worldToLocal(w.clone());
+      return { x: side * Math.abs(l.x), z: l.z, y: w.y - 0.045 };   // (the anchor stands a little above the cushion)
+    };
     const lookChoices = [breech, ahead, this.world(-1.5, 1.4, -8), this.world(3, 2.5, -2), this.world(-3, 1.3, 3)];
 
     // No. 1: stands to the left rear, watching his gun; raises his arm at "Ready", drops it to fire
     {
       const m = R.no1; this.place(m, S.no1.x, S.no1.z, S.no1.yaw);
       m.look.copy(p.laying || p.busy ? breech : m.idleLook(lookChoices)); m.lookSet = true;
-      const up = ready || g.leverPull > 0.05;
+      const up = !fr && (ready || g.leverPull > 0.05);   // (the chef de pièce gives "Feu !" by voice)
       m.hand.R.grip = 0.1;
       // after the shot he raises his field glasses and watches for the burst
       const sinceShot = sched.t - (this.fireT ?? -99);
@@ -526,10 +553,34 @@ class Detachment {
         m.hand.R.pole = m.hand.L.pole = BEHIND;   // elbows back, not out
         m.mesh.localToWorld(m.hand.R.t.set(0.03, 0.93, 0.155)); m.mesh.localToWorld(m.hand.L.t.set(-0.035, 0.95, 0.16));
       }
-      if (!observing) m.task = ready ? 'gives the signal: “Fire!”' : g.leverPull > 0.05 ? 'drops his arm: the gun fires' : p.laying ? 'watches the laying' : p.busy ? 'watches the loading' : 'watches his detachment';
+      if (!observing && fr) m.task = ready ? 'orders: “Feu !”' : p.laying ? 'watches the laying' : p.busy ? 'watches the service of the piece' : 'watches his detachment';
+      else if (!observing) m.task = ready ? 'gives the signal: “Fire!”' : g.leverPull > 0.05 ? 'drops his arm: the gun fires' : p.laying ? 'watches the laying' : p.busy ? 'watches the loading' : 'watches his detachment';
+    }
+    // The pointeur (at the 75): astride the left seat, turned in towards the collimator, bent down to it as
+    // far as he can; his right hand on whichever handwheel is turning, for line or for the angle of site
+    if (fr) {
+      const m = R.no3, st = seatAt(-1);
+      this.place(m, st.x - 0.04, st.z + 0.03, -0.45);
+      m.seat = true; m.hipsY = st.y - m.root.y + 0.06;
+      const eye = g.sightEye.getWorldPosition(new THREE.Vector3());
+      const eyeNow = m.b.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0.032, 0.094, -0.09).applyQuaternion(m.b.head.getWorldQuaternion(new THREE.Quaternion())));
+      m.leanFit = THREE.MathUtils.clamp((m.leanFit || 0) + (eyeNow.y - eye.y) * 0.05, 0, 0.75);
+      m.lean = 0.3 + m.leanFit;
+      m.look.copy(eye).add(this.world(0, 0, -30).sub(this.world(0, 0, 0))); m.lookSet = true;
+      m.squintBase = 0.35;
+      const travTurning = Math.abs(g.travDeg - (this.travPrev ?? g.travDeg)) > 1e-4;
+      const elevTurning = Math.abs(g.aosDeg - (this.elevPrev ?? g.aosDeg)) > 1e-4;
+      this.travPrev = g.travDeg; this.elevPrev = g.aosDeg;
+      if (travTurning) this.layHand = 'trav'; else if (elevTurning || !this.layHand) this.layHand = 'elev';
+      m.hand.R.on = true; m.hand.R.grip = 0.8;
+      (this.layHand === 'trav' ? g.anchors.travWheel : g.anchors.elevWheel).getWorldPosition(m.hand.R.t);
+      // (his left hand on his thigh, clear of the wheel beside him)
+      m.hand.L.on = true; m.hand.L.grip = 0.3; m.mesh.localToWorld(m.hand.L.t.set(-0.1, m.hipsY - 0.02, -0.24));
+      m.noTwist = true;
+      m.task = p.laying ? (this.layHand === 'trav' ? 'lays for line on the aiming point' : 'gives the angle of site') : 'keeps the collimator on the aiming point';
     }
     // No. 3, the layer: his eye at the sight, his hands on the handwheels, and he fires
-    {
+    else {
       // He kneels at the 18-pr's sight (its eyepiece is about 3 ft 11 in up); the howitzer's stands higher,
       // and he stoops to it standing.
       const kneels = !how;
@@ -604,8 +655,26 @@ class Detachment {
     const lx = p.site.worldToLocal(lever.clone()).x;
     const LEVER_AT = [THREE.MathUtils.clamp(lx + 0.42, 0.22, 0.62), 1.12, 0];
     const onBreech = (m) => { m.hand.R.on = true; m.hand.R.grip = 0.6; m.hand.R.t.copy(breech).add(this.world(0.13, 0.06, 0.06).sub(this.world(0, 0, 0))); };
+    // The tireur (at the 75): astride the right seat, turned in towards the breech. His right hand is on the
+    // range handwheel as the gun is laid; he opens the breech with his left hand after the shot and closes it
+    // once the chargeur has pushed the round home, and fires with his right (docs/fr75-drill.md)
+    if (fr) {
+      const m = R.no2, st = seatAt(1);
+      this.place(m, st.x + 0.03, st.z + 0.02, 2.0);
+      m.seat = true; m.hipsY = st.y - m.root.y + 0.06;
+      // (his hand leaves the firing handle as the gun goes back: it recoils with the gun)
+      const fire = (ready || g.leverPull > 0.02) && g.recoilPos < 0.01, working = this.openHold > 0 || this.closeHold > 0;
+      m.hand.L.on = working; m.hand.L.grip = 0.85; m.hand.L.t.copy(lever);
+      m.hand.R.on = true; m.hand.R.grip = 0.8;
+      // (he fires with the lanyard, his hand out to the right of the hammer, clear of the recoil)
+      if (fire) this.fireKnob.getWorldPosition(m.hand.R.t).add(this.world(0.28, -0.12, 0.05).sub(this.world(0, 0, 0)));
+      else this.rangeHandle.getWorldPosition(m.hand.R.t);
+      m.lean = working || fire ? 0.45 : 0.3;
+      m.look.copy(working || fire ? breech : p.laying ? m.hand.R.t : breech); m.lookSet = true;
+      m.task = fire ? 'fires: pulls the lanyard' : this.openHold > 0 ? 'opens the breech' : this.closeHold > 0 ? 'closes the breech' : p.laying ? 'sets the range on the range drum' : 'waits, a hand on the range handwheel';
+    }
     // No. 2: sets the range (18-pr), and opens the breech
-    {
+    else {
       const m = R.no2;
       if (this.openHold > 0) {
         // up off his knee and in behind the breech, the lever in his left hand
@@ -627,9 +696,12 @@ class Detachment {
     // No. 4 loads: he picks the round up from the row, carries it to the breech and pushes it home. Where
     // he is at each moment comes with the round (piece.carryIn); his hands are on it: the right at its
     // base, the left under it towards the nose.
+    // (at the 75 in a rafale the déboucheur lifts the round from the row and hands it to the chargeur:
+    // handling.giver; the same pose is then his)
+    const giving = fr && handling && handling.giver;
     {
-      const m = R.no4;
       const h = handling;
+      const m = giving ? R.no5 : R.no4;
       if (h && h.man) {
         const o = h.obj; o.updateMatrixWorld(true);
         const base = o.getWorldPosition(new THREE.Vector3()), quat = o.getWorldQuaternion(new THREE.Quaternion());
@@ -667,13 +739,13 @@ class Detachment {
           m.hand.R.dir = upv.clone(); m.hand.R.palm = axis.clone();
           m.hand.R.t.copy(base).addScaledVector(axis, -0.012);
           m.lean = 0.3 + 0.2 * h.k;
-          if (h.k > 0.55 && (!p.separate || h.cart)) { m.hand.L.t.copy(lever); m.hand.L.dir = m.hand.L.palm = null; }
+          if (h.k > 0.55 && (!p.separate || h.cart) && !fr) { m.hand.L.t.copy(lever); m.hand.L.dir = m.hand.L.palm = null; }
           else if (h.k > 0.35) m.hand.L.on = false;
         }
         m.look.copy(h.phase === 'reach' || h.phase === 'lift' ? base.clone().addScaledVector(axis, len / 2) : breech); m.lookSet = true;
         const what = h.cart ? 'the cartridge' : `the ${round}`;
-        m.task = { reach: `picks up ${what}`, lift: `lifts ${what}`, carry: `carries ${what} to the breech`, swing: `swings ${what} in line with the bore`, ram: `pushes ${what} home` }[h.phase];
-      } else if (this.closeHold > 0) {
+        m.task = { reach: `picks up ${what}`, lift: giving ? `hands ${what} to the chargeur` : `lifts ${what}`, carry: `carries ${what} to the breech`, swing: `swings ${what} in line with the bore`, ram: `pushes ${what} home` }[h.phase];
+      } else if (this.closeHold > 0 && !fr) {
         // the round home, he closes the breech: the lever pushed across with his left hand
         this.place(m, ...LEVER_AT); m.lean = 0.35;
         m.hand.L.on = true; m.hand.L.grip = 0.85; m.hand.L.t.copy(lever);
@@ -688,8 +760,16 @@ class Detachment {
         if (brace) m.braceFor(this);
       }
     }
+    // the chargeur, while the déboucheur lifts the round: beside him, ready to take it
+    if (giving) {
+      const m = R.no4, w = handling.wait;
+      this.place(m, w.x, w.z, w.yaw);
+      m.hand.R.on = m.hand.L.on = false;
+      m.look.copy(handling.obj.getWorldPosition(new THREE.Vector3())); m.lookSet = true;
+      m.task = `takes the ${round} from the déboucheur`;
+    }
     // No. 5 sets the fuze on the next round, kneeling at the row of rounds
-    {
+    if (!giving) {
       const m = R.no5; this.place(m, S.no5.x, p.separate ? 2.62 : S.no5.z, S.no5.yaw, 'R');
       // (the loader picks the round up himself: No. 5 goes on to the next)
       const lifting = false;
@@ -725,7 +805,7 @@ class Detachment {
             m.hand.L.t.copy(tgt).addScaledVector(axis, 0.02).y += 0.06;
             m.hand.L.dir = side.clone().negate(); m.hand.L.palm = up.clone().negate();
             if (k < 1.0) m.hand.R.t.copy(nose).y += 0.05;
-            else if (k < 3.6 && shr) {
+            else if (k < 3.6 && shr && !fr) {
               // the key round the fuze: small turns, a quarter at a time
               const a = (k - 1.0) * 5;
               m.hand.R.t.copy(nose).addScaledVector(side, Math.cos(a) * 0.035).addScaledVector(up, 0.04 + Math.sin(a) * 0.035);
@@ -834,24 +914,32 @@ class Detachment {
       const ammo = AMMO_WORD[o.ammo] || 'Shrapnel';
       const lift = o.target === 'barrage' && this.ordTarget === 'barrage';
       const ch = orderChange(this.prevOrder, o);
-      const text = lift ? `Lift! ${fmtNum(yds)}!`
+      // (the French drill, at the 75: the nature of the shell and the range, then each new range alone, as
+      // GONDRY-1918 p. 61 gives them: "Obus à balles — 3.000 !", "3.200 !"; ranges written with a point)
+      const frR = `${String(yds).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} !`;
+      const text = p.type === 'fr75' ? (lift || ch.kind === 'correction' ? frR : `${AMMO_FR[o.ammo] || AMMO_FR.shrapnel} — ${frR}`)
+        : lift ? `Lift! ${fmtNum(yds)}!`
         : ch.kind === 'correction' ? `${ch.text}! ${fmtNum(yds)}!`
           : `${ammo}! ${how ? `Charge ${p.spec.charges[p.charge].name}! ` : ''}${fmtNum(yds)}!`;
       // with a command post, the order comes from the officer there, and each No. 1 repeats it in turn
-      if (this.cp && !lift && o.target !== 'barrage') { const dl = 2.3 + (p.no - 1) * 0.45; this.sayLater('no1', text, 2.0, dl); this.echoAt = this.t + dl; }
-      else { this.say('no1', text, 2.2); this.echoAt = this.t; }
+      const lang = p.type === 'fr75' ? 'fr-FR' : undefined;
+      if (this.cp && !lift && o.target !== 'barrage') { const dl = 2.3 + (p.no - 1) * 0.45; this.sayLater('no1', text, 2.0, dl, lang); this.echoAt = this.t + dl; }
+      else { this.say('no1', text, 2.2, lang); this.echoAt = this.t; }
       this.orderedAt = this.t;
     }
     this.ordKey = key; this.ordTarget = o.target; this.prevOrder = { yds: o.yds, ammo: o.ammo, target: o.target, defl: o.defl };
     // laid: No. 2 (who set the range on the 18-pr) answers
     // (never before the No. 1 has given him the order)
-    if (this.wasLaying && !p.laying && this.t - (this.orderedAt ?? -99) < 30) this.sayLater('no2', this.rangeHandle ? 'Set!' : 'Laid!', 1.4, Math.max(0, (this.echoAt ?? 0) + 0.9 - this.t));
+    // (the 75's servants' replies are not in the sources found: at the 75 only the chef de pièce speaks)
+    const fr = p.type === 'fr75';
+    if (!fr && this.wasLaying && !p.laying && this.t - (this.orderedAt ?? -99) < 30) this.sayLater('no2', this.rangeHandle ? 'Set!' : 'Laid!', 1.4, Math.max(0, (this.echoAt ?? 0) + 0.9 - this.t));
     this.wasLaying = p.laying;
     // the ammunition: the fuze (or the charge, at the howitzer) is called as the round is taken up
     const ph = handling ? handling.phase + (handling.cart ? 'c' : 's') : '';
     // (between the shell going home and the cartridge being taken up, the increments come out)
     if (this.lastPhase === 'rams' && !handling) this.afterShell = true;
     if (!p.carrying || (handling && handling.cart)) this.afterShell = false;
+    if (ph !== this.lastPhase && fr) this.lastPhase = ph;
     if (ph !== this.lastPhase) {
       if (ph === 'lifts') this.say('no5', p.ammo === 'he' ? 'H.E.!' : p.ammo === 'gas' ? 'Gas shell, percussion!' : `Fuze ${p.B.fuzeText(p.bal.trajectory(p.fuzeElev(), p.charge).burstT)}!`, 1.8);
       if (ph === 'liftc') this.say('no6', `Charge ${p.spec.charges[p.charge].name}!`, 1.6);
@@ -860,12 +948,12 @@ class Detachment {
       this.lastPhase = ph;
     }
     if (this.queue && this.queue.length) {
-      for (const q of this.queue.filter((x) => x.t <= this.t)) this.say(q.role, q.text, q.secs);
+      for (const q of this.queue.filter((x) => x.t <= this.t)) this.say(q.role, q.text, q.secs, q.lang);
       this.queue = this.queue.filter((x) => x.t > this.t);
     }
-    if (p.readyT !== undefined && p.readyT !== this.readySeen) { this.readySeen = p.readyT; this.say('no3', 'Ready!', 1.2); }
+    if (p.readyT !== undefined && p.readyT !== this.readySeen) { this.readySeen = p.readyT; if (!fr) this.say('no3', 'Ready!', 1.2); else this.say('no1', 'Feu !', 1.2, 'fr-FR'); }
     const pulling = g.leverPull > 0.02;
-    if (pulling && !this.pulling) this.say('no1', 'Fire!', 1.2);
+    if (pulling && !this.pulling && !fr) this.say('no1', 'Fire!', 1.2);
     this.pulling = pulling;
   }
 }
@@ -937,7 +1025,7 @@ class CommandPost {
     this.roles.tel.yaw = this.roles.tel.cur.yaw = Math.atan2(-tf.x, -tf.z) + 0.5;
   }
   say(role, text, secs = 2) { this.spoke = { role, t: this.t }; if (this.crew && this.crew.onSay) this.crew.onSay(this, role, text, secs); }
-  sayLater(role, text, secs, delay) { (this.queue = this.queue || []).push({ t: this.t + delay, role, text, secs }); }
+  sayLater(role, text, secs, delay, lang) { (this.queue = this.queue || []).push({ t: this.t + delay, role, text, secs, lang }); }
   update(dt, t, detail) {
     this.t += dt;
     const off = this.roles.off, tel = this.roles.tel, lead = this.pieces[0], o = lead.orders || {};
@@ -959,7 +1047,7 @@ class CommandPost {
     }
     this.key = key; this.prev = { yds: o.yds, ammo: o.ammo, target: o.target, defl: o.defl };
     if (this.queue && this.queue.length) {
-      for (const q of this.queue.filter((x) => x.t <= this.t)) this.say(q.role, q.text, q.secs);
+      for (const q of this.queue.filter((x) => x.t <= this.t)) this.say(q.role, q.text, q.secs, q.lang);
       this.queue = this.queue.filter((x) => x.t > this.t);
     }
     const giving = this.spoke && this.spoke.role === 'off' && this.t - this.spoke.t < 1.4;
@@ -1221,6 +1309,7 @@ class BrigadeHQ {
 // lanyard; the older 1902 tunic with its pleats and rifle patches, or the plainer one of 1914.
 // kneel: the knee each kneels on at his station (docs/uniform-notes.md).
 export function KINDS(summer) {
+  if (NATION.id === 'french') return KINDS_FR(summer);
   const kinds = {
     no1: { dress: 'tunic', hat: 'cap', chevrons: true, moustache: true, skin: 0.7, build: 0.7, hair: 0.2, bottle: true, spurs: true },
     no2: { dress: 'tunic', skin: 0.4, build: 0.4, hair: 0.6, stubble: true, tilt: -0.08, roll: 0.03, bandolier: true, kneel: 'R', simplified: true },
@@ -1238,6 +1327,30 @@ export function KINDS(summer) {
   kinds.col = { dress: 'tunic', hat: 'cap', officer: true, field: true, skin: 0.75, build: 0.8, hair: 0.05, moustache: true, spurs: true };
   kinds.sig = { dress: 'tunic', skin: 0.45, build: 0.45, hair: 0.35, tilt: -0.05, stubble: true, kneel: 'L', simplified: true, lanyard: true };
   for (const k of Object.values(kinds)) k.gas = summer && !MAP.dry ? 'hip' : 'chest';   // (Palestine is 1917: the box respirator)
+  return kinds;
+}
+
+// The French detachment of a 75 in summer 1916 (docs/uniform-notes-french.md): the same keys as the British
+// (no1 is the chef de pièce, and so on: FR_ROLE_NAMES). In the heat some work in the linen bourgeron or in
+// shirt sleeves; the chef de pièce, a maréchal des logis, has his galons, leather leggings and spurs (the
+// NCOs of a field battery were mounted); service chevrons on the left arm, wound chevrons on the right;
+// the M2 gas mask in its tin on every man. Who wears what is ASSUMED.
+function KINDS_FR(summer) {
+  const kinds = {
+    no1: { dress: 'tunic', chevrons: true, leggings: true, moustache: true, skin: 0.7, build: 0.7, hair: 0.2, bottle: true, spurs: true, gc: 2 },
+    no2: { dress: 'tunic', skin: 0.4, build: 0.4, hair: 0.6, stubble: true, tilt: -0.08, roll: 0.03, kneel: 'R', gc: 1 },
+    no3: { dress: 'tunic', skin: 0.55, build: 0.5, moustache: true, hair: 0.3, tilt: 0.3, gc: 2, wound: 1, kneel: 'L' },
+    no4: { dress: summer ? 'bourgeron' : 'tunic', skin: 0.8, build: 0.9, hair: 0.8, stubble: true, tilt: -0.14, roll: -0.04, moustache: true },
+    no5: { dress: summer ? 'shirt' : 'tunic', skin: 0.3, build: 0.3, hair: 0.1, tilt: 0.1, roll: 0.05, kneel: 'R' },
+    no6: { dress: summer ? 'bourgeron' : 'tunic', skin: 0.6, build: 0.6, moustache: true, hair: 0.5, stubble: true, tilt: -0.04, bottle: true, kneel: 'L' },
+  };
+  kinds.off = { dress: 'tunic', officer: true, galons: 2, skin: 0.45, build: 0.45, hair: 0.4, moustache: true, spurs: true };
+  kinds.tel = { dress: 'tunic', skin: 0.5, build: 0.4, hair: 0.7, tilt: 0.05, bandolier: true, kneel: 'L', wound: 1, gc: 1 };
+  kinds.maj = { dress: 'tunic', officer: true, galons: 3, skin: 0.6, build: 0.55, hair: 0.25, moustache: true, spurs: true };
+  kinds.maj2 = { dress: 'tunic', officer: true, galons: 3, skin: 0.35, build: 0.4, hair: 0.6, tilt: 0.06, spurs: true };
+  kinds.col = { dress: 'tunic', officer: true, galons: 4, skin: 0.75, build: 0.8, hair: 0.05, moustache: true, spurs: true };
+  kinds.sig = { dress: 'tunic', skin: 0.45, build: 0.45, hair: 0.35, tilt: -0.05, stubble: true, kneel: 'L', bandolier: true };
+  for (const k of Object.values(kinds)) k.gas = 'tin';
   return kinds;
 }
 

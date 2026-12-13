@@ -42,7 +42,7 @@ import { NATION } from './nation.js';
 import { sunAt, clockText, compass, WEATHER, WEATHER_IDS } from './sky.js';
 import { OPS, buildOPs, sightLine, BRIGADE_HQ } from './ops.js';
 import { buildBarrage, LANE_YDS, ROUNDS_PER_MIN } from './barrage.js';
-import { buildCrews, ROLE_NAMES, ROLE_NAMES_HOW, ROLE_IDS, CP_NAMES } from './crew.js';
+import { buildCrews, roleNames, ROLE_IDS, CP_NAMES } from './crew.js';
 import { fireMissionSteps } from './firemission.js';
 import { buildAmmoDisplay, ammunitionSteps, buildBurstDemo } from './ammunition.js';
 import { nightSteps } from './night.js';
@@ -616,6 +616,7 @@ async function main() {
         { const dd = camDist(pos); shake(Math.min(1.2, 9 / (dd + 2)) * (p.type === 'how45' ? 1.05 : 1)); feel(p.type === 'how45' ? 1.06 : 1, dd); }
       },
       onBusy: (p, busy) => { if (p === P) btnFire.classList.toggle('busy', busy); },
+      rapid: () => $('chk-rapid').checked,   // (the 75's rafale fetches the next round while the gun fires: src/piece.js cycle)
       onBreech: (p) => { if (p === P) updateBreechButton(); },
     },
   });
@@ -656,14 +657,14 @@ async function main() {
   let partLabels = [], cutLabelObjs = [], labelByKey = {}, crewLabels = [], sayLabels = {};
   // words of command: a bubble over the man who speaks, at your own gun, when you are close enough to hear
   const _vp = new THREE.Vector3();
-  crew.onSay = (owner, role, text, secs) => {
+  crew.onSay = (owner, role, text, secs, lang) => {
     if (!state.speech) return;
     // your own gun's detachment, and the command post of its battery
     const o = owner === P ? sayLabels[role] : owner === crew.cpOf(P.battery) ? sayLabels['cp:' + role] : null;
     if (!o) return;
     // spoken aloud, when you are close enough to hear it
     const m = owner === P ? crew.of(P).roles[role] : owner.roles && owner.roles[role];
-    if (m) audio.say(text, m.mesh.getWorldPosition(_vp), { maxD: 30 });
+    if (m) audio.say(text, m.mesh.getWorldPosition(_vp), { maxD: 30, ...(lang ? { lang } : {}) });
     o.element.textContent = text;
     o.userData.until = clockT + secs;
   };
@@ -691,7 +692,7 @@ async function main() {
       cutLabelObjs.push(o); labelByKey[key] = o;
     }
     // the detachment: each man's number and part, and what he is doing now (crewLabelText, every few frames)
-    const det = crew.of(P), names = P.type === 'how45' ? ROLE_NAMES_HOW : ROLE_NAMES;
+    const det = crew.of(P), names = roleNames(P.type);
     ROLE_IDS.forEach((r) => {
       const m = det.roles[r];
       const o = mkLabel('plabel crew', '');
@@ -2707,7 +2708,7 @@ async function main() {
       async dial(order, secs = 1.5) { live(); const r0 = dial.r, r1 = dial.r + order * Math.PI / 180; await sched.tween(secs, (k) => { dial.r = r0 + (r1 - r0) * k; }, ease.inOut); live(); },
       // the plan from above: shown or hidden; a note under it; how much to exaggerate a shift of the gun
       plan(on, note = '', exag = 1) { live(); if (on && !dial.set) aimPosts(); plan.on = on; plan.note = note; plan.exag = exag; $('tut-plan').toggleAttribute('hidden', !on); if (on) drawPlan(); },   // (an <svg> has no .hidden)
-      roles: P.type === 'how45' ? ROLE_NAMES_HOW : ROLE_NAMES,
+      roles: roleNames(P.type),
       piece: P,
 
       // lay your battery for a range along its present line, with the angle of sight to the ground at that

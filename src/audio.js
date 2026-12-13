@@ -708,7 +708,8 @@ export class Audio {
   // Words of command spoken aloud, by the browser's own speech (a British voice where there is one). It
   // can't be placed in 3D, so it is only heard close by, and quieter with distance. A short order is
   // dropped if someone is already speaking; queue: true waits its turn (the fire mission's orders).
-  say(text, pos, { maxD = 45, ref = 6, queue = false, rate = 1.08, pitch = 1 } = {}) {
+  // (lang: the language of these words, where it is not the nation's: the French drill's words at the 75)
+  say(text, pos, { maxD = 45, ref = 6, queue = false, rate = 1.08, pitch = 1, lang = NATION.locale } = {}) {
     if (!this.enabled || !('speechSynthesis' in window)) return;
     const ss = window.speechSynthesis, L = this.lis;
     const d = pos ? Math.hypot(pos.x - L.x, pos.y - L.y, pos.z - L.z) : 0;
@@ -718,13 +719,14 @@ export class Audio {
       .replace(/(\d+)°\s*(\d+)′/g, '$1 degrees $2 minutes').replace(/(\d+)°/g, '$1 degrees').replace(/(\d+)′/g, '$1 minutes')
       .replace(/[“”"]/g, '');
     const u = new SpeechSynthesisUtterance(words);
-    if (this.voice === undefined) {
+    this.voices = this.voices || {};
+    if (this.voices[lang] === undefined) {
       const vs = ss.getVoices();
-      this.voice = vs.find((x) => x.lang === NATION.locale && /Daniel|Arthur|George|Male/i.test(x.name)) || vs.find((x) => x.lang === NATION.locale) || null;
-      if (!vs.length) this.voice = undefined;   // (the list loads late in some browsers: look again next time)
+      this.voices[lang] = vs.find((x) => x.lang === lang && /Daniel|Arthur|George|Thomas|Male/i.test(x.name)) || vs.find((x) => x.lang === lang) || null;
+      if (!vs.length) this.voices[lang] = undefined;   // (the list loads late in some browsers: look again next time)
     }
-    if (this.voice) u.voice = this.voice;
-    u.lang = NATION.locale; u.rate = rate; u.pitch = pitch;
+    if (this.voices[lang]) u.voice = this.voices[lang];
+    u.lang = lang; u.rate = rate; u.pitch = pitch;
     u.volume = Math.max(0.12, Math.min(1, ref / Math.max(d, ref)));
     ss.speak(u);
   }

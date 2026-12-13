@@ -35,7 +35,11 @@ export const BY = 1.026 - TRUN_Y;              // bore 1.026 m up (HOA-1920): ab
 export const SPADE_Z = 3.42 - WHEEL_R;         // front of the wheels to the trail end, 3.42 m (FS-75)
 const BREECH_Z = 0.766;                        // breech face, in the gun's frame (from the 4.70 m overall, FS-75)
 const MUZZLE_Z = BREECH_Z - 2.733;             // 2.733 m overall (FS-75)
-export const CHAMBER_Z = BREECH_Z - 0.004;     // the case's base when home
+const SEAT_Z = 0.5;                             // the layers' seats, behind the axle (ASSUMED)
+const BLOCK_L = 0.16;                           // the block's length along the bore (ASSUMED)
+const BF = BREECH_Z - BLOCK_L;                  // the block's front face, where the chamber begins
+export const CHAMBER_Z = BF - 0.002;            // the case's base when home, against the face of the closed block
+const CH_L = 0.375;                             // the chamber, for the 350 mm case and the shell's band (ASSUMED)
 export const RECOIL_LENGTH = 1.2;              // "about 1.20 m" (ENG-1915 p. 7; MUSEE-75); 1.14–1.22 m given
 const BLOCK_DY = -0.045, BLOCK_R = 0.095;      // the eccentric block: its axis below the bore (ASSUMED sizes)
 const OPEN_ANGLE = THREE.MathUtils.degToRad(156);
@@ -85,9 +89,12 @@ export function build75(m) {
     if (s < 0) w.scale.x = -1;
     axleG.add(w); wheels.push(w);
     // axle seat: pointeur left, tireur right (HOA-1920 p. 86)
-    const seat = new THREE.Group(); seat.position.set(s * 0.5, WHEEL_R + 0.06, 0.12); axleG.add(seat);
-    mesh(new THREE.BoxGeometry(0.06, 0.2, 0.05), PB, seat, [0, -0.02, -0.08]);
-    mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.03, 20), m.darkSteel, seat, [0, 0.1, 0.02]);
+    // on an arm back from the axle, so the layer sits with the handwheels before his knees and stoops to
+    // the sight (place ASSUMED from photographs)
+    const seat = new THREE.Group(); seat.position.set(s * 0.5, WHEEL_R - 0.04, SEAT_Z); axleG.add(seat);
+    const seatArm = mesh(new THREE.BoxGeometry(0.05, 0.04, 1), PB, axleG); placeBetween(seatArm, V(s * 0.5, WHEEL_R - 0.02, 0.02), V(s * 0.5, WHEEL_R - 0.04, SEAT_Z - 0.02)); seatArm.scale.z = SEAT_Z - 0.04;
+    mesh(new THREE.BoxGeometry(0.05, 0.1, 0.05), PB, seat, [0, 0.03, 0]);
+    mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.03, 20), m.darkSteel, seat, [0, 0.09, 0.02]);
     // brake shoe under the wheel (abatage), on the ground with its little spade, hung from the axle by an arm
     const shoe = new THREE.Group(); shoe.position.set(s * TRACK / 2, 0, 0); axleG.add(shoe);
     const arc = new THREE.CylinderGeometry(WHEEL_R + 0.03, WHEEL_R + 0.03, 0.11, 24, 1, true, Math.PI * 1.42, Math.PI * 0.24).rotateZ(Math.PI / 2);
@@ -117,7 +124,7 @@ export function build75(m) {
 
   // ---- shield and apron (shape ASSUMED from photographs; a hinged top shield, up in action) ----
   const shield = new THREE.Group(); shield.position.set(0, 0, -0.2); body.add(shield);
-  const win = [[-0.5, 1.12], [-0.4, 1.12], [-0.4, 1.2], [-0.5, 1.2]];
+  const win = [[-0.33, 1.0], [-0.175, 1.0], [-0.175, 1.12], [-0.33, 1.12]];   // the sighting window, on the collimator's line (size ASSUMED)
   const slot = [[-0.15, 0.78], [0.15, 0.78], [0.15, 1.24], [-0.15, 1.24]];
   shieldPanel(shield, PL, [[-0.74, 0.46], [0.74, 0.46], [0.74, 1.3], [-0.74, 1.3]], [win, slot]);
   shieldPanel(shield, PL, [[-0.74, 0], [0.74, 0], [0.74, 0.24], [-0.74, 0.24]], [], [0, 1.31, 0.01], [-0.06, 0, 0]);   // top shield
@@ -183,30 +190,34 @@ export function build75(m) {
   const recoil = new THREE.Group(); elev.add(recoil);
   const gunG = new THREE.Group(); gunG.position.set(0, BY, 0); recoil.add(gunG);
   // tube and muzzle hoop, bronze jacket, locking hoop, breech hoop
-  mesh(latheZ([[0.0375, BREECH_Z - 0.3], [0.06, BREECH_Z - 0.3], [0.064, -0.75], [0.058, MUZZLE_Z + 0.13], [0.072, MUZZLE_Z + 0.12], [0.072, MUZZLE_Z], [0.0375, MUZZLE_Z]], 40), barrelMat, gunG);
+  mesh(latheZ([[0.0455, BF], [0.06, BF], [0.064, -0.75], [0.058, MUZZLE_Z + 0.13], [0.072, MUZZLE_Z + 0.12], [0.072, MUZZLE_Z], [0.0375, MUZZLE_Z]], 40), barrelMat, gunG);
   mesh(latheZ([[0.06, 0.3], [0.082, 0.3], [0.084, 0.0], [0.08, -0.75], [0.06, -0.75]], 40), bronzeMat, gunG);
   mesh(latheZ([[0.06, 0.42], [0.092, 0.42], [0.092, 0.3], [0.06, 0.3]], 40), barrelMat, gunG);
   mesh(latheZ([[0.06, BREECH_Z], [0.108, BREECH_Z], [0.11, 0.42], [0.06, 0.42]], 40), barrelMat, gunG);
   // the housing of the block, bulging below the hoop: open at the back, where the block's own face is the
   // breech face, a ring of the hoop round it
-  mesh(new THREE.CylinderGeometry(BLOCK_R + 0.012, BLOCK_R + 0.012, BREECH_Z - 0.56, 36, 1, true).rotateX(Math.PI / 2), barrelMat, gunG, [0, BLOCK_DY, (BREECH_Z + 0.56) / 2]);
-  mesh(new THREE.CircleGeometry(BLOCK_R + 0.012, 36), barrelMat, gunG, [0, BLOCK_DY, 0.56], [0, Math.PI, 0]);
+  mesh(new THREE.CylinderGeometry(BLOCK_R + 0.012, BLOCK_R + 0.012, BLOCK_L, 36, 1, true).rotateX(Math.PI / 2), barrelMat, gunG, [0, BLOCK_DY, BF + BLOCK_L / 2]);
+  const capS = new THREE.Shape(); capS.absarc(0, 0, BLOCK_R + 0.012, 0, Math.PI * 2, false);
+  const capH = new THREE.Path(); capH.absarc(0, -BLOCK_DY, 0.0455, 0, Math.PI * 2, true); capS.holes.push(capH);   // (the chamber's mouth)
+  mesh(new THREE.ShapeGeometry(capS, 36), barrelMat, gunG, [0, BLOCK_DY, BF - 0.001], [0, Math.PI, 0]);
   mesh(new THREE.RingGeometry(BLOCK_R + 0.001, BLOCK_R + 0.012, 36), barrelMat, gunG, [0, BLOCK_DY, BREECH_Z + 0.001]);
   mesh(new THREE.BoxGeometry(0.05, 0.07, 0.12), barrelMat, gunG, [0, -0.15, 0.55]);                          // recoil lug for the piston rod
   for (const [z, r] of [[0.2, 0.084], [-0.4, 0.082], [MUZZLE_Z + 0.06, 0.072]]) for (const s of [-1, 1]) mesh(cylX(0.028, 0.03, 16), m.steel, gunG, [s * (r + 0.015), -0.035, z]);   // the rollers
   mesh(new THREE.BoxGeometry(0.012, 0.03, 0.02), m.steel, gunG, [0, 0.09, 0.25]);                            // front sight on the jacket
-  const bore = buildBore({ ...m, boreSteel: boreMat }, { length: BREECH_Z - 0.3 - MUZZLE_Z, radius: 0.0375, depth: 0.0011, grooves: 24, turns: 2.23 / (25.6 * 0.075) });
-  bore.position.z = BREECH_Z - 0.3; gunG.add(bore);
+  // the chamber: the case's rim, its body and mouth, then the forcing cone into the rifling (facing inwards)
+  mesh(latheZ([[0.0375, BF - CH_L], [0.039, BF - CH_L + 0.02], [0.039, BF - 0.335], [0.042, BF - 0.31], [0.042, BF - 0.008], [0.0455, BF - 0.007], [0.0455, BF]], 40), C(m.boreSteel), gunG, null, null, { cast: false });
+  const bore = buildBore({ ...m, boreSteel: boreMat }, { length: BF - CH_L - MUZZLE_Z, radius: 0.0375, depth: 0.0011, grooves: 24, turns: 2.23 / (25.6 * 0.075) });
+  bore.position.z = BF - CH_L; gunG.add(bore);
   // the piston rod, fixed to the lug, and its piston in the upper cylinder
   const LUG_Z = 0.55, CYL_FRONT = CR_Z0 + 0.04, LOW_REAR = CR_Z1 - 0.04, PISTON_Z = CYL_FRONT + 0.08;
   const rod = mesh(cylZ(0.012, LUG_Z - PISTON_Z, 10), m.steel, recoil, [0, -0.15, (LUG_Z + PISTON_Z) / 2]); rod.visible = false;
   const piston = mesh(cylZ(0.036, 0.05, 20), m.brass, recoil, [0, -0.15, PISTON_Z]); piston.visible = false;
   // the breech block: turned by its handle; the round passes through its hole when open
-  const block = new THREE.Group(); block.position.set(0, BLOCK_DY, BREECH_Z - 0.16); gunG.add(block);
+  const block = new THREE.Group(); block.position.set(0, BLOCK_DY, BF); gunG.add(block);
   const bs = new THREE.Shape(); bs.absarc(0, 0, BLOCK_R, 0, Math.PI * 2, false);
   const hole = new THREE.Path(); const ha = Math.PI / 2 - OPEN_ANGLE;
   hole.absarc(Math.cos(ha) * -BLOCK_DY, Math.sin(ha) * -BLOCK_DY, 0.046, 0, Math.PI * 2, true); bs.holes.push(hole);
-  mesh(new THREE.ExtrudeGeometry(bs, { depth: 0.16, bevelEnabled: false, curveSegments: 32 }), blockMat, block);
+  mesh(new THREE.ExtrudeGeometry(bs, { depth: BLOCK_L, bevelEnabled: false, curveSegments: 32 }), blockMat, block);
   const handle = new THREE.Group(); handle.position.z = 0.17; block.add(handle);
   mesh(new THREE.BoxGeometry(0.2, 0.03, 0.02), PB, handle, [0.1, 0, 0]);
   mesh(cylZ(0.016, 0.08, 12), m.darkSteel, handle, [0.2, 0, 0.03]);
@@ -217,7 +228,8 @@ export function build75(m) {
   const chamber = new THREE.Object3D(); chamber.position.set(0, BY, CHAMBER_Z); recoil.add(chamber);
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, BY, MUZZLE_Z - 0.02); recoil.add(muzzle);
   const breechFace = new THREE.Object3D(); breechFace.position.set(0, BY, BREECH_Z); recoil.add(breechFace);
-  gun.boreEye = new THREE.Object3D(); gun.boreEye.position.set(0, 0, BREECH_Z + 0.2); gunG.add(gun.boreEye);
+  gun.boreEye = new THREE.Object3D(); gun.boreEye.position.set(0, 0, BREECH_Z + 0.07); gunG.add(gun.boreEye);   // (in front of the swung handle)
+  gun.boreAim = new THREE.Object3D(); gun.boreAim.position.set(0, 0, MUZZLE_Z); gunG.add(gun.boreAim);   // (on the bore's axis)
 
   const anchor = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
   gun.anchors = {
@@ -227,7 +239,7 @@ export function build75(m) {
     sight: anchor(sight, 0, 0.12, 0), rbar: anchor(rbar, -0.14, -0.2, 0.05),
     rangeDrum: anchor(body, 0.25, 0.94, 0.36), elevWheel: anchor(elevWheel, -0.02, 0.1, 0), travWheel: anchor(travWheel, -0.02, 0.09, 0),
     elevScrew: anchor(body, 0.04, 0.7, 0.3), trail: anchor(body, 0, 0.35, 1.6), spade: anchor(body, 0, 0.2, SPADE_Z),
-    wheel: anchor(wheels[1], 0.1, 0.7, 0), abatage: anchor(axleG, TRACK / 2, 0.15, 0.2), seat: anchor(axleG, -0.5, WHEEL_R + 0.2, 0.12),
+    wheel: anchor(wheels[1], 0.1, 0.7, 0), abatage: anchor(axleG, TRACK / 2, 0.15, 0.2), seat: anchor(axleG, -0.5, WHEEL_R + 0.1, SEAT_Z),
   };
   gun.cutAnchors = {
     block: anchor(block, 0, 0.1, 0.08), buffer: anchor(elev, 0, -0.15, -0.5),
