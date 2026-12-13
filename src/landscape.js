@@ -26,7 +26,7 @@ import { mulberry } from './util.js';
 export const CX = 240, CZ = 190;          // (a nominal field, for placing things relative to sites)
 const BS = 560;                           // the blocks: one to a cell of this size, irregular in shape
 const SEED = (MAP.seed * 2654435761) >>> 0;
-const WOODP = MAP.dry ? 0 : 0.075;        // the share of blocks that are woods
+const WOODP = MAP.dry ? 0 : MAP.woods ?? 0.075;        // the share of blocks that are woods
 const FRONTZ = (zBritish(0) + zGerman(0)) / 2;
 // The season in the fields (docs/country-notes.md). Midsummer, 1 July: the corn standing and ripening, the
 // harvest still to come (late July and August), the beet in rows. Early April: the winter corn up green in

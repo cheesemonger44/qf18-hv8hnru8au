@@ -44,11 +44,11 @@ export function rearSites() {
   const R = Q.railhead;
   return [
     ...(OPEN ? [] : [{ id: 'support', name: 'Support trench', sub: `part of the ${NATION.adj} front system, 175 yds behind the front line`, x: 560, z: zBritishSupport(560), view: [40, 25, 90] }]),   // (an open front has none)
-    { id: 'ads', name: 'Advanced dressing station', sub: 'R.A.M.C.: the wounded brought back from the aid posts in the line', x: Q.ads.x, z: Q.ads.z, view: [26, 14, 34] },
+    { id: 'ads', name: MAP.names?.ads?.[0] || 'Advanced dressing station', sub: MAP.names?.ads?.[1] || 'R.A.M.C.: the wounded brought back from the aid posts in the line', x: Q.ads.x, z: Q.ads.z, view: [26, 14, 34] },
     { id: 'dump', name: 'Ammunition dump', sub: Q.light ? 'shells and cartridges for the guns, at the end of the light railway' : 'shells and cartridges for the guns, brought up by camel convoy and wagon', x: Q.dump.x, z: Q.dump.z, view: [40, 18, 46] },
     { id: 'wagons', name: 'Wagon lines', sub: 'the brigade’s horses, limbers and wagons', x: Q.wagons.x, z: Q.wagons.z, view: [90, 32, 120] },
     { id: 'camp', name: 'Reserve camp', sub: !MAP.summer ? 'a reserve battalion in Nissen huts' : 'a reserve battalion under canvas', x: Q.camp.x, z: Q.camp.z, view: [90, 34, 120] },
-    ...(R ? [{ id: 'railhead', name: 'Light railway yard', sub: 'stores come up by lorry and rail from the railhead, miles back, and go forward from here', x: R.x, z: R.z, view: [110, 40, 150] }] : []),
+    ...(R ? [{ id: 'railhead', name: MAP.names?.railhead?.[0] || 'Light railway yard', sub: MAP.names?.railhead?.[1] || 'stores come up by lorry and rail from the railhead, miles back, and go forward from here', x: R.x, z: R.z, view: [110, 40, 150] }] : []),
     ...(Q.camels ? [{ id: 'camels', name: 'Camel lines', sub: 'Egyptian Camel Transport Corps: stores, water and ammunition up from the railhead, miles back', x: Q.camels.x, z: Q.camels.z, view: [70, 26, 90] }] : []),
     ...(Q.water ? [{ id: 'water', name: 'Water point', sub: 'water by pipe-line from the rear, filled into the fanatis, the tanks the camels carry', x: Q.water.x, z: Q.water.z, view: [36, 14, 44] }] : []),
   ].map((s) => ({ ...s, y: H(s.x, s.z) }));

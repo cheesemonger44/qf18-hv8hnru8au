@@ -334,7 +334,109 @@ const hills = {
   ],
 };
 
-export const MAPS = { plain, downs, hills };
+
+// ---------------- the heights above the Meuse, summer 1916: the French at Verdun ----------------
+// Typical of the right bank at Verdun in the summer of 1916, without being any particular place: a groupe of
+// 75s in a ravine behind the crest of a wooded ridge; in front, another ravine where the lines run, the
+// ground there churned into shell holes; beyond it the next ridge, and on its crest a fort taken by the
+// enemy, like Douaumont in February; a ruined village on its near slope. On the left the ridge falls a
+// hundred metres to the valley of the Meuse, with the river, the canal and the railway along its floor; on
+// the right, on the near ridge, a fort still held. The town lies some miles behind, down the valley,
+// out of sight but always there: everything comes up to it, by road and by the narrow-gauge railway, and is
+// carried forward from it at night. None of it is a real place: the shape of the ground, the forts, the
+// village and the distances are the demonstration's (ASSUMED), after the Verdun ground described in
+// docs/verdun-notes.md.
+const verdunLane = (x) => 520 - 0.12 * x + 10 * Math.sin(x / 230);
+const verdunRear = (x) => 1900 - 0.15 * x + 30 * Math.sin(x / 380 + 1);
+const verdun = {
+  id: 'verdun',
+  nation: 'french',   // whose guns (src/nation.js)
+  name: 'Heights of the Meuse, summer 1916',
+  sub: 'French 75s in a ravine above the Meuse, a fort lost on the ridge in front: Verdun, 1916',
+  summer: true,
+  flat: false,
+  woods: 0.22,   // (the côtes were wooded: the share of the blocks that are woods, shattered near the front)
+  zBritish: wave(-1430, [[30, 210, 0.9], [12, 61, 0.2]]),   // (the French front line)
+  zGerman: wave(-1690, [[34, 240, 2.2], [12, 70, 0.6]]),
+  zSupport: wave(-1900, [[26, 210, 0.4]]),
+  zSecond: wave(-4750, [[24, 260, 0.6], [9, 71, 1.3]]),
+  camp: { x: 650, z: -5300 },
+  railhead: { x: -300, z: -6600 },
+  shelled: [-2450, -1150],   // (wider than on the other fronts: months of shelling by both sides)
+  hostile: { x: -650, z: -4080 },
+  columnZ: -2420,
+  village: { x: 350, z: -2700 },
+  farm: { x: -560, z: -1230 },
+  reserveBack: 420,
+  trackX: wave(300, [[70, 380, 2950 / 380]]),
+  net: {
+    main: [[600, 3700], [420, 3000], [200, 2300], [60, 1700], [20, 1150], [120, 750], [520, 430], [640, 80], [560, -230], [326, -420]],
+    lane: verdunLane, laneX: [-1050, 467],
+    rearRoad: verdunRear, rearX: [-2050, 3350],
+    roads: [{ id: 'sunken', name: 'The sunken road', kind: 'sunken', pts: [[326, -420], [120, -385], [-150, -340], [-420, -305], [-650, -250]] }],
+  },
+  heads: [[-1150, -520], [-640, -256], [-262, -330], [200, -403], [900, -470], [1700, -560]],
+  rear: {
+    dump: { x: -750, z: 1150 }, wagons: { x: -1400, z: 2300 }, camp: { x: 560, z: 2600 }, railhead: { x: -200, z: 3350, flip: -1 }, ads: { x: 170, z: 980 },
+    // the narrow-gauge railway (60 cm) forward from its yard to the dump
+    light: [[180, 3350], [0, 2900], [-250, 2400], [-500, 1900], [-700, 1500], [-765, 1180]],
+    track: [[-1330, 2260], [-1250, 1900], [-1150, 1400], [-1060, 1000], [-1000, 800], [-960, verdunLane(-960)]],
+  },
+  poplars: false,
+  commTrenchesG: [-2300, -1500, -620, 140, 860, 1700, 2450],
+  commTrenchesB: [-1900, -1000, -300, 520, 1300, 2100],
+  mgX: -380,
+  heavies: null,   // (the French heavy guns, the Rimailho and the de Bange, are still to come)
+  // what the rear is called here (src/roadplan.js, src/rear.js): everything came up the one road from Bar-le-Duc,
+  // the Voie Sacrée, by lorry, and beside it by the metre-gauge Meusien railway, to the town; forward of it
+  // by the army's 60 cm railways and by horse (docs/verdun-notes.md)
+  names: {
+    main: 'The road up from the town',
+    railhead: ['Narrow-gauge yard', 'stores up the Voie Sacrée by lorry and by the Meusien railway to the town, and forward from here by the 60 cm railway'],
+    ads: ['Dressing station', 'poste de secours: the wounded brought back from the aid posts in the line'],
+  },
+  // the forts (src/verdun.js): one lost on the far ridge, one held on the near ridge to the right
+  forts: [
+    { id: 'fort-lost', name: 'The lost fort', held: 'german', x: 250, z: -3350, r: 150, rot: 0.2 },
+    { id: 'fort-held', name: 'The fort on the right', held: 'french', x: 1650, z: -420, r: 120, rot: -0.4 },
+  ],
+  // the Meuse: its valley floor along x = valley.x(z), `depth` below the guns, `floor` m wide, the sides
+  // `side` m across; the river, the canal and the railway along the floor, each `off` m from the middle
+  // (river, canal, rail) and so wide (riverW, canalW) (src/verdun.js)
+  valley: { x: wave(-2950, [[160, 1700, 0.3], [60, 610, 1.1]]), depth: 105, floor: 900, side: 650, river: -140, riverW: 70, canal: 220, canalW: 20, rail: 330 },
+  // the town, down the valley behind the guns: out of sight from them, its cathedral towers seen from the heights
+  town: { x: -2950, z: 6200 },
+  op: { x: 40, note: 'Field glasses ×6, from the observation post on the crest' },
+  seed: 1916,
+  date: { month: 8, day: 1, lat: 49.19, lon: 5.42, label: 'High summer 1916' },
+  startClock: 6.5,
+  zero: { clock: 6.0, weather: 'clear', note: 'Zero hour: 6 a.m., a hot August morning: the infantry go forward to retake the village' },
+  ops: [
+    { id: 'crest', kind: 'crest', name: 'Crest OP', x: 40, eye: 1.9, serves: ['A', 'B'], note: 'dug into the crest in front of the guns' },
+    { id: 'knoll', kind: 'summit', name: 'Fort OP', x: 1650, z: -420, r: 120, eye: 2.4, serves: ['C'], note: 'in an armoured observation post on the fort, looking obliquely across the ravine' },
+    { id: 'hill', kind: 'summit', name: 'Hill OP', x: -1500, z: -300, r: 150, eye: 1.7, serves: ['D'], note: 'on the shoulder of the ridge above the Meuse, looking across the ravine' },
+    { id: 'foo', kind: 'trench', name: 'Forward observer', x: 160, eye: 1.15, serves: 'all', note: 'an artillery observer in the French front line, by periscope' },
+  ],
+  // the ground along the line of fire: the near ridge, its crest 400 m in front of the guns; the ravine where
+  // the lines run; the far ridge, with the fort on its crest; the plateau beyond
+  profile: [[5000, 45], [3000, 42], [1500, 30], [800, 16], [300, 4], [0, 0], [-200, 9], [-380, 22], [-520, 21],
+    [-700, 8], [-900, -14], [-1100, -32], [-1300, -42], [-1450, -44], [-1560, -48], [-1700, -42], [-1900, -28],
+    [-2200, -6], [-2600, 18], [-2950, 40], [-3300, 58], [-3600, 52], [-4000, 34], [-4400, 40], [-4800, 52],
+    [-5600, 60], [-8000, 55], [-14000, 45]],
+  bumps: [
+    { x: -1500, z: -300, h: 30, r: 430 },     // the shoulder of the ridge above the valley
+    { x: 1650, z: -420, h: 42, r: 520 },      // the rise the fort on the right stands on
+    { x: 2500, z: -2600, h: 50, r: 700 },
+    { x: -900, z: -2200, h: 26, r: 320 },     // a spur running down from the far ridge
+    { x: 1500, z: 900, h: 30, r: 500 },
+    { x: 1300, z: -3300, h: -40, r: 420 },    // a ravine cutting into the far ridge
+    { x: -300, z: -1200, h: -14, r: 260 },    // ravines running down to the valley
+    { x: -1300, z: -1500, h: -22, r: 420 },
+  ],
+};
+verdun.fold = { depth: 18, width: 110, z0: -2880, z1: -1750 };
+
+export const MAPS = { plain, downs, hills, verdun };
 export const ENEMY = (() => { const q = new URLSearchParams(location.search).get('map'); return (MAPS[q] || plain).enemy || 'German'; })();
 export const MAP_IDS = Object.keys(MAPS);
 export const MAP = (() => {

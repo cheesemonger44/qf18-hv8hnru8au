@@ -66,6 +66,26 @@ if (!MAP.flat) {
     // gentler round the brigade, so the guns' line of fire clears the brow in front of them
     const calm = 0.2 + 0.8 * sstep(700, 1500, Math.hypot(x + 100, z - 150));
     h += calm * (8 * vnoise(x / 650, z / 650) + 3.2 * vnoise(x / 240 + 17.3, z / 240 + 3.1)) + 0.9 * vnoise(x / 90 + 5.7, z / 90 + 11.9);
+    // a river valley (the Meuse): a flat floor `depth` below the guns, its sides falling steeply to it; the
+    // river and the canal in their beds along the floor
+    const RV = MAP.valley;
+    if (RV) {
+      const xc = RV.x(z), k = 1 - sstep(RV.floor / 2, RV.floor / 2 + RV.side, Math.abs(x - xc));
+      if (k > 0) {
+        h += (-RV.depth + 0.4 * vnoise(x / 60, z / 60) - h) * k;
+        for (const [off, w, d] of [[RV.river, RV.riverW, 2.6], [RV.canal, RV.canalW, 2.0]]) h -= d * k * (1 - sstep(w / 2, w / 2 + 6, Math.abs(x - xc - off)));
+      }
+    }
+    // the forts: a low polygonal mound inside a dry ditch, a glacis rising gently to the ditch's outer edge
+    for (const f of MAP.forts || []) {
+      const dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz);
+      if (d > f.r * 1.7) continue;
+      const seg = (2 * Math.PI) / 5, a = (((Math.atan2(dz, dx) - f.rot) % seg) + seg) % seg - seg / 2;
+      const s2 = d * Math.cos(a) / (f.r * Math.cos(seg / 2));   // 1 at the ditch's outer edge, along each face
+      h += 5 * (1 - sstep(0.72, 0.84, s2))                       // the mound, its rampart falling to the ditch
+        - 5.5 * sstep(0.8, 0.86, s2) * (1 - sstep(0.97, 1.02, s2))   // the ditch, 5½ m below the ground outside
+        + 1.6 * sstep(1.0, 1.08, s2) * (1 - sstep(1.15, 1.6, s2));   // the glacis
+    }
     return h;
   };
   // levelled places: a rectangle (or circle) brought to the height at its centre, blended into the

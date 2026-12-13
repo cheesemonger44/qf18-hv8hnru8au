@@ -4,15 +4,16 @@ import * as THREE from 'three';
 import { aimingPostsStep, layingForLineStep } from '../tutorial.js';
 import { buildAmmoPoint } from '../gun.js';
 import { build75, buildRound75, BY, CHAMBER_Z, RECOIL_LENGTH } from '../fr75.js';
+import { toRange } from '../units.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const M = (m) => Math.round(m * 1.0936);   // metres → yards (the drill's ranges are given in metres)
+const M = (m) => Math.round(toRange(m));   // metres → the army's unit of range (the drill's ranges are given in metres)
 
 export default {
   id: 'fr75',
   name: '75 mm',
   docTitle: 'Canon de 75',
-  title: ['Matériel de 75 mm mle 1897', 'French field artillery · 1916'],
+  title: ['Canon de 75 mm mle 1897', 'Affût mle 1897 · French field artillery'],
   loaderSub: 'French field artillery · 1916',
 
   build: (m) => build75(m),
@@ -40,7 +41,7 @@ export default {
   // to 6,800 m, H.E. 585 m/s to 7,900 m (short fuze), both at 19° on the carriage (FS-75; HOA-1920 p. 83)
   charges: [{ name: 'Normale', mv: 530, calib: [6800, 19], he: { mv: 585, calib: [7900, 19] } }],
   defaultCharge: 0,
-  startYds: 2175,
+  startYds: Math.round(toRange(2000) / 25) * 25,
   rangeHint: 'range handwheel, right (tireur)',
   aosHint: 'pointeur, left',
   rangeWord: 'Range drum (metres)',

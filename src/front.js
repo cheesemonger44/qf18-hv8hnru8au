@@ -162,6 +162,9 @@ export const SHELLED_GLSL = /* glsl */`
     // the wrecked ground behind the belt on both sides (ruinAt in front.js): crops gone to rank grass,
     // weeds and thistles, the old field pattern all but lost, and old shell holes scattered over it
     float outer = smoothstep(${(SHELLED_Z0 - RUIN_BACK).toFixed(1)}, ${(SHELLED_Z0 - 40).toFixed(1)}, p.y) * (1.0 - smoothstep(${(SHELLED_Z1 + 40).toFixed(1)}, ${(SHELLED_Z1 + RUIN_NEAR).toFixed(1)}, p.y)) * xin;
+    // the forts (MAP.forts): the lost one churned all over like the belt, the held one less
+    float fortK = ${(MAP.forts || []).length ? (MAP.forts || []).map((f) => `${f.held === 'german' ? '1.0' : '0.55'} * (1.0 - smoothstep(${(f.r * 1.15).toFixed(1)}, ${(f.r * 1.75).toFixed(1)}, length(p - vec2(${f.x.toFixed(1)}, ${f.z.toFixed(1)}))))`).reduce((a, b) => `max(${a}, ${b})`) : '0.0'};
+    outer = max(outer, fortK);
     if (outer <= 0.0) return col;
     float w1 = hash12(floor(p / 5.0)), w2 = hash12(floor(p / 1.7) + 9.0);
     vec3 rank = ${MAP.dry ? 'mix(vec3(0.10, 0.085, 0.05), vec3(0.15, 0.125, 0.075), w1 * 0.7 + w2 * 0.3)' : 'mix(vec3(0.060, 0.064, 0.028), vec3(0.098, 0.084, 0.046), w1 * 0.7 + w2 * 0.3)'};
@@ -173,6 +176,7 @@ export const SHELLED_GLSL = /* glsl */`
       col = mix(col, turned, tp * outer * outer * 0.8);
     }
     float band = smoothstep(${(SHELLED_Z0 - 40).toFixed(1)}, ${SHELLED_Z0.toFixed(1)}, p.y) * (1.0 - smoothstep(${SHELLED_Z1.toFixed(1)}, ${(SHELLED_Z1 + 40).toFixed(1)}, p.y));
+    band = max(band, fortK);
     band *= xin;
     gChurn = max(band, outer * 0.6);
     // (the fields' own relief, furrows and tussocks, is gone where the ground is churned)

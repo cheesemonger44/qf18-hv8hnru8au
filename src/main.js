@@ -21,6 +21,7 @@ import { buildForward } from './forward.js';
 import { buildTrenchLife } from './trenchlife.js';
 import { buildCorn } from './corn.js';
 import { buildHeavies, heavySites } from './heavies.js';
+import { buildVerdun } from './verdun.js';
 import { buildHeavyCrews } from './heavy/crew6.js';
 import { heavySteps6 } from './heavy/tutorial6.js';
 import { heavySteps60 } from './heavy/tutorial60.js';
@@ -198,6 +199,12 @@ class LabelLayer {
   sel.value = MAP.id;
   $('map-sub').textContent = MAP.sub;
   document.querySelector('.loader-sub').textContent = `${NATION.tagline} · ${MAP.name}`;
+  // a French map: the start's words for its guns, and no ammunition tour until the 75's own is written
+  if (NATION.id === 'french') {
+    document.querySelector('.start-lede').textContent = 'A French groupe of 75s at Verdun in 1916, with a battery of the next groupe beside it: sixteen guns in four batteries, laid, fired and observed. The French drill, crews and words of command are still to come.';
+    document.querySelector('[data-start="ammo"]').hidden = true;
+    document.querySelector('[data-start="barrage"] small').textContent = 'Three batteries of 75s lay a curtain of shrapnel and lift it forward ahead of the infantry.';
+  }
   sel.addEventListener('change', () => {
     const url = new URL(location.href);
     if (sel.value === 'plain') url.searchParams.delete('map'); else url.searchParams.set('map', sel.value);
@@ -271,6 +278,7 @@ async function main() {
   buildOldLine(scene, { groundMat: env.ground.material });   // old lines of trenches far behind the guns (src/oldline.js)
   const forward = buildForward(scene, { groundMat: env.ground.material });   // between the guns and the front line: trench boards, headquarters, dumps, old trenches (src/forward.js)
   const village = buildVillage(scene);   // the village behind the enemy's line, shelled and billeted (src/village.js)
+  const verdun = buildVerdun(scene);   // the Meuse, the forts and the town, on the Verdun map (src/verdun.js)
   // smoke from the dug-outs' stoves and the trenches' braziers at dawn and dusk, from the cookhouses in the
   // camps behind, and from the stovepipes of the enemy's billets in the village (src/stoves.js; the
   // cookhouses' places ASSUMED)
@@ -299,6 +307,7 @@ async function main() {
   emp.seedCraters(craters);   // the enemy's counter-battery fire, from before you arrived
   for (const c of village.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (the village's gardens and yards)
   for (const c of roads.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (round the shelled crossroads)
+  for (const c of verdun.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age, water: c.age > 0.5 && c.r > 3 });   // (the forts, src/verdun.js)
   // The old craters of the shelled ground, months of it: thickest in no man's land, many over both
   // sides' trench lines, of every size from the field guns' to the heavies' (with water standing in
   // some). Kept off the trench lines themselves and the brigade's targets, so both still show.

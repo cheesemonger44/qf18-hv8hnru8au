@@ -22,6 +22,7 @@ export const TARGETS = [
   { id: 'support', group: FRONT, name: 'Support trench', sub: '200 yds behind their front line', x: -120, z: zSupport(-120), ammo: 'he', look: 70 },
   { id: 'infantry', group: BEHIND, name: 'Infantry in the open', sub: 'a company moving up the track in column, four abreast', x: COLUMN.x, z: COLUMN.z, ammo: 'shrapnel', look: 55, converge: true },
   { id: 'village', group: BEHIND, name: 'Village crossroads', sub: MAP.flat ? 'billets and the road junction' : MAP.dry ? 'billets and the road junction, out on the plain' : 'billets and the road junction, on the ridge', x: VILLAGE.x, z: VILLAGE.y, ammo: 'he', look: 160 },
+  ...(MAP.forts || []).filter((f) => f.held === 'german').map((f) => ({ id: 'fort', group: BEHIND, name: f.name, sub: 'concrete and steel under earth, inside a dry ditch: work for the heavy howitzers; the field guns search its approaches', x: f.x, z: f.z + f.r * 0.6, ammo: 'he', look: 220 })),
   { id: 'battery', group: BEHIND, name: 'Hostile battery', sub: 'four field guns at the edge of a wood', x: HOSTILE.x, z: HOSTILE.z, ammo: 'he', look: 80 },
   { id: 'wire2', group: DEEP, name: 'Second-line wire', sub: 'the belt in front of their second position', x: 180, z: zSecond(180) + 28, ammo: 'shrapnel', look: 70 },
   { id: 'second', group: DEEP, name: 'Second-line trench', sub: 'their second position, about 3,300 yds behind their front line', x: -300, z: zSecond(-300), ammo: 'he', look: 70 },

@@ -2,8 +2,9 @@
 
 The first piece of the French chapter (see `docs/french-artillery-sources.md` for every source key used
 here). The gun is built in `src/fr75.js`; what the battery needs to know about it is in `src/guns/fr75.js`.
-It has no map of its own yet: `?field=fr75` arms A, B and C Batteries of the British maps with 75s to try it,
-and the comparison page (`compare.html`) stands it beside the British guns at true scale.
+Its own map is `?map=verdun` (`docs/verdun-notes.md`), where ranges are in metres; `?field=fr75` also arms
+A, B and C Batteries of the British maps with 75s, and the comparison page (`compare.html`) stands it
+beside the British guns at true scale.
 
 ## From the sources
 

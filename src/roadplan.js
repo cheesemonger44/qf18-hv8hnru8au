@@ -107,7 +107,7 @@ let PLAN = null;
 export function roadPlan() {
   if (PLAN) return PLAN;
   const roads = [];
-  roads.push({ id: 'main', name: 'The main road', kind: 'main', pts: NET.main });
+  roads.push({ id: 'main', name: MAP.names?.main || 'The main road', kind: 'main', pts: NET.main });
   roads.push({ id: 'lane', name: 'The lane behind the guns', kind: 'lane', pts: [...alongX(laneZ, NET.laneX[0], NET.laneX[1], 4), ...(NET.laneOn || [])] });
   roads.push({ id: 'rear', name: 'The road behind', kind: 'lane', pts: alongX(rearRoadZ, NET.rearX[0], NET.rearX[1], 5) });
   for (const r of NET.roads || []) roads.push({ ...r, posts: r.kind === 'path' });

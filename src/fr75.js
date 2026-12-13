@@ -25,6 +25,7 @@ import { mesh, latheZ, cylX, cylZ, taperBox, placeBetween, rivets, shieldPanel, 
 import { buildBore, opticMaterials } from './optics.js';
 import { bakeGun } from './bake.js';
 import { frenchPaint } from './textures.js';
+import { fromRange } from './units.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const WHEEL_R = 0.667;                  // 1,334 mm wheels (HOA-1920 p. 91)
@@ -259,7 +260,7 @@ export function build75(m) {
     wheels[0].rotation.x = -(TRACK / 2) * th / WHEEL_R; wheels[1].rotation.x = (TRACK / 2) * th / WHEEL_R;
     elevWheel.rotation.x = -gun.aosDeg * D2R * 38; rangeWheel.rotation.x = (gun.elevDeg - gun.aosDeg) * D2R * 38;
     travWheel.rotation.x = gun.travDeg * D2R * 120;
-    rangeDrum.rotation.x = (gun.yardsForQE(gun.qeDeg) / 1.0936 / 6000) * Math.PI * 2;
+    rangeDrum.rotation.x = (fromRange(gun.yardsForQE(gun.qeDeg)) / 6000) * Math.PI * 2;   // (in metres, whatever the army's unit)
     elev.updateMatrix(); rbar.updateMatrix();
     _a.copy(SCREW_BASE).applyMatrix4(rbar.matrix); _b.copy(SCREW_TOP).applyMatrix4(elev.matrix);
     placeBetween(screw, _a, _b); screw.scale.z = _a.distanceTo(_b);

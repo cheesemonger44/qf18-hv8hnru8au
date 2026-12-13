@@ -495,7 +495,11 @@ The figures are approximate, and each crater varies a little in size and shape. 
 
 ## The French 75 (in progress)
 
-The first piece of a French chapter: the **75 mm modèle 1897**, its long recoil on the carriage, its Nordenfelt breech, the rocker sight laid by two seated men, the traverse along the axle and the abatage under the wheels. It is on the comparison page, and `?field=fr75` arms A, B and C Batteries with it until it has its own Verdun-style map. Sources, figures and what is assumed: [docs/fr75-notes.md](docs/fr75-notes.md).
+The first piece of a French chapter: the **75 mm modèle 1897**, its long recoil on the carriage, its Nordenfelt breech, the rocker sight laid by two seated men, the traverse along the axle and the abatage under the wheels. It has its own map (below), is on the comparison page, and `?field=fr75` arms the British maps' A, B and C Batteries with it. Sources, figures and what is assumed: [docs/fr75-notes.md](docs/fr75-notes.md).
+
+## Heights of the Meuse, summer 1916 (in progress)
+
+The French map (`?map=verdun`): a groupe of 75s in a ravine on the heights above the Meuse; the lines across the next ravine in a wide belt of shell holes; a fort lost on the far crest, like Douaumont, and one still held on the near ridge; the river, canal and railway in the valley on the left; the town down the valley behind. Ranges are in metres on this map. What is on it, why, and what is assumed: [docs/verdun-notes.md](docs/verdun-notes.md).
 
 ## The heavy artillery (in progress)
 
@@ -639,6 +643,7 @@ The renderer still steps its resolution down if frames become slow, but never be
 
 ## Files
 
+- `src/verdun.js` — the Verdun map's river, canal and railway, its forts and the town
 - `src/fr75.js`, `src/guns/fr75.js` — the French 75 mm mle 1897 and what the battery needs to know about it
 - `src/gun.js` — the 18-pounder: gun, carriage, breech mechanism, ammunition and ready-use row; also the shared building helpers (wheels, springs, handwheels)
 - `src/howitzer.js` — the 4.5-inch howitzer (sources: `docs/howitzer-45-notes.md`): carriage with box trail, sliding-block breech, variable-recoil cradle, reciprocating sight carrier, shell, cartridge and ready-use row

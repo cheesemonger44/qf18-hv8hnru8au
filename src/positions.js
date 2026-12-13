@@ -1,3 +1,4 @@
+import { MAP } from './maps.js';
 // Battery positions, shared by the brigade and the shape of the ground (each battery stands on a
 // levelled position).
 export const GUN_INTERVAL = 18.3;   // 20 yds between guns in a battery
@@ -9,8 +10,13 @@ export const BATTERIES = {
   C: { type: 'qf18', x: 300, z: 30, name: 'C Battery', sub: '4 × 18-pr' },
   D: { type: 'how45', x: -140, z: 400, name: 'D (Howitzer) Battery', sub: '4 × 4.5-in howitzers' },
 };
-// (?field=fr75: the field batteries armed with the French 75 instead, to try the gun before its own map is built)
-if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('field') === 'fr75') {
+// On a French map, a groupe of three batteries of 75s, and a fourth battery of 75s from the next groupe
+// where the British have their howitzers (ASSUMED: until the French howitzers are built). ?field=fr75 arms
+// the British maps' field batteries with 75s, to compare them on the same ground.
+if (MAP.nation === 'french') {
+  const N = { A: '1re batterie', B: '2e batterie', C: '3e batterie', D: '4e batterie (next groupe)' };
+  for (const b of ['A', 'B', 'C', 'D']) Object.assign(BATTERIES[b], { type: 'fr75', name: N[b], sub: '4 × 75 mm' });
+} else if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('field') === 'fr75') {
   for (const b of ['A', 'B', 'C']) Object.assign(BATTERIES[b], { type: 'fr75', sub: '4 × 75 mm' });
 }
 export const BATTERY_IDS = Object.keys(BATTERIES);

@@ -4,9 +4,10 @@
 // tables in the army's own unit of range (src/nation.js: yards for the British); only what is shown changes.
 import { NATION } from './nation.js';
 
-const KEY = 'qf.units';
-let metric = false;
-try { metric = localStorage.getItem(KEY) === 'metric'; } catch (e) { /* storage unavailable */ }
+// (kept for each army: an army that measured in metres starts in metres)
+const KEY = NATION.id === 'british' ? 'qf.units' : `qf.units.${NATION.id}`;
+let metric = NATION.range.unit === 'm';
+try { const v = localStorage.getItem(KEY); if (v) metric = v === 'metric'; } catch (e) { /* storage unavailable */ }
 const listeners = [];
 export const units = {
   get metric() { return metric; },

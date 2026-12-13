@@ -3,7 +3,7 @@
 // here, so that another army's map can change them in one place (docs/nation-survey.md lists what still
 // assumes the British).
 //
-// Only the British so far. A nation:
+// A nation:
 //   adj       the army's adjective: "the British front system"
 //   range     the unit orders, range tables, sights and the map board give ranges in: unit 'yd' or 'm';
 //             perMetre (that unit in one metre); abbr, word, one (as written: "2,175 yds", "yards", "a 100-yard
@@ -27,5 +27,19 @@ const british = {
   tagline: 'British artillery at work, 1916–17',
 };
 
-export const NATIONS = { british };
+// The French (docs/french-artillery-sources.md): ranges in metres; angles still in degrees until the
+// millième is sourced (docs/nation-survey.md); the words of command still English until the French drill
+// is built with the crews.
+const french = {
+  id: 'french',
+  adj: 'French',
+  range: { unit: 'm', perMetre: 1, abbr: 'm', word: 'metres', one: 'metre' },
+  angle: 'degrees',
+  locale: 'en-GB',
+  field: { arm: 'French field artillery', group: 'groupe', hq: 'Groupe H.Q.', hqShort: 'Gpe H.Q.', from: 'From the groupe' },
+  heavy: { arm: 'French heavy artillery' },
+  tagline: 'French artillery at work, 1916',
+};
+
+export const NATIONS = { british, french };
 export const NATION = NATIONS[MAP.nation] || british;
