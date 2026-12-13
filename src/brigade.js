@@ -116,13 +116,14 @@ function buildDressing(scene, tex, count) {
 export function buildBrigade(ctx) {
   const { scene, m, tex, specs, layout, sched, fx } = ctx;
   const B = { ...ctx, kits: {}, hooks: ctx.hooks || {} };
-  const byType = { qf18: layout.guns.filter((g) => g.type === 'qf18'), how45: layout.guns.filter((g) => g.type === 'how45') };
+  const byType = {};
+  for (const g of layout.guns) (byType[g.type] ||= []).push(g);
   for (const [type, list] of Object.entries(byType)) B.kits[type] = buildKit(ctx, specs[type], list.length);
   const dressing = buildDressing(scene, tex, layout.guns.length);
 
   const pieces = [];
-  const index = { qf18: 0, how45: 0 };
-  for (const g of layout.guns) pieces.push(new Piece(B, g, index[g.type]++));
+  const index = {};
+  for (const g of layout.guns) pieces.push(new Piece(B, g, (index[g.type] = (index[g.type] ?? -1) + 1)));
   pieces.forEach((p, i) => { p.n = i; });
 
   // every gun of a type drawn as instances of a spare build of the same model

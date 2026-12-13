@@ -8,11 +8,12 @@
 // chosen at random, because a map range was seldom right on the day: the battery's own place on the
 // map, the wind and the weather, the warmth of the charges and the wear of the guns all counted. That is
 // why he ranges. See director() in main.js for the helpers (d.rangingRound, d.batteryFire …).
+import { RANGE, PER_M, fmtNum } from './units.js';
 
 const STEP = 400;    // the first step in range, to be sure of getting the target between two rounds
 const ENOUGH = 100;  // fire for effect once it is bracketed this closely
 
-const yds = (y) => Math.round(y).toLocaleString('en-GB');
+const yds = (y) => fmtNum(y);
 // an angle in degrees and minutes, to the nearest 5 minutes
 const ang = (deg) => {
   const m = Math.round(Math.abs(deg) * 60 / 5) * 5, D = Math.floor(m / 60), M = m % 60;
@@ -34,7 +35,7 @@ export function fireMissionSteps({ BATTERIES, how }) {
         // his measurement off the map: near enough to start with, but not right
         st.yds = Math.round((m.mapYds + (Math.random() < 0.5 ? -1 : 1) * (175 + Math.random() * 150)) / 25) * 25;
         st.line = m.switch + (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 14) / 60;
-        await d.say(`He finds it on his map and measures the range and line from his battery: about <b>${yds(st.yds)} yards</b>, <b>${ang(st.line)} ${sideWord(st.line).toLowerCase()}</b> of the battery’s zero line.`);
+        await d.say(`He finds it on his map and measures the range and line from his battery: about <b>${yds(st.yds)} ${RANGE.word}</b>, <b>${ang(st.line)} ${sideWord(st.line).toLowerCase()}</b> of the battery’s zero line.`);
         await d.say('A map range is seldom right on the day: the battery’s own place on the map, the wind and the weather, the warmth of the charges and the wear of the guns all count. So he will not fire for effect straight away. First he will <b>range</b>: find the target with single rounds from one gun.');
       },
     },
@@ -78,7 +79,7 @@ export function fireMissionSteps({ BATTERIES, how }) {
             await d.say(msg); d.buzz('op'); await d.wait(0.8);
             continue;
           }
-          const over = rec.along > 0, onIt = Math.abs(rec.along) * 1.0936 < 15;
+          const over = rec.along > 0, onIt = Math.abs(rec.along) * PER_M < 15;
           const lineMin = Math.round(rec.lineDeg * 60 / 5) * 5;   // left +
           const seen = onIt ? '<b>Target!</b> The round burst right on it' : `<b>${over ? 'Over' : 'Short'}</b>${lineMin ? `, and ${ang(Math.abs(lineMin) / 60)} ${lineMin > 0 ? 'left' : 'right'}` : ', and on the line'}`;
           const lineOrder = lineMin ? `, ${lineMin > 0 ? 'Right' : 'Left'} ${ang(Math.abs(lineMin) / 60)}` : '';
@@ -91,11 +92,11 @@ export function fireMissionSteps({ BATTERIES, how }) {
           } else {
             const w = st.hi - st.lo;
             if (w <= ENOUGH) {
-              await d.say(`${seen}. The target lies between ${yds(st.lo)} and ${yds(st.hi)}: a <b>${w}-yard bracket</b>. Close enough to fire for effect.`);
+              await d.say(`${seen}. The target lies between ${yds(st.lo)} and ${yds(st.hi)}: a <b>${w}-${RANGE.one} bracket</b>. Close enough to fire for effect.`);
               break;
             }
             next = st.lo + w / 2;
-            why = `the target lies between ${yds(st.lo)} and ${yds(st.hi)}, a <b>${w}-yard bracket</b>, so he splits it`;
+            why = `the target lies between ${yds(st.lo)} and ${yds(st.hi)}, a <b>${w}-${RANGE.one} bracket</b>, so he splits it`;
           }
           const step = next - r;
           await d.say(`${seen}. He orders <b>“${step > 0 ? 'Add' : 'Drop'} ${Math.abs(step)}${lineOrder}”</b>: ${why}.`);

@@ -20,6 +20,7 @@
 //
 // The AudioContext starts on the first click of "Sound".
 import { windUniforms } from './wind.js';
+import { NATION } from './nation.js';
 
 const C = 343;                 // speed of sound, m/s
 // The 6-in howitzer's loading drill (Audio.heavy): how loud each sound is close by (ref, in metres, as
@@ -719,11 +720,11 @@ export class Audio {
     const u = new SpeechSynthesisUtterance(words);
     if (this.voice === undefined) {
       const vs = ss.getVoices();
-      this.voice = vs.find((x) => x.lang === 'en-GB' && /Daniel|Arthur|George|Male/i.test(x.name)) || vs.find((x) => x.lang === 'en-GB') || null;
+      this.voice = vs.find((x) => x.lang === NATION.locale && /Daniel|Arthur|George|Male/i.test(x.name)) || vs.find((x) => x.lang === NATION.locale) || null;
       if (!vs.length) this.voice = undefined;   // (the list loads late in some browsers: look again next time)
     }
     if (this.voice) u.voice = this.voice;
-    u.lang = 'en-GB'; u.rate = rate; u.pitch = pitch;
+    u.lang = NATION.locale; u.rate = rate; u.pitch = pitch;
     u.volume = Math.max(0.12, Math.min(1, ref / Math.max(d, ref)));
     ss.speak(u);
   }

@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { AIR } from './air.js';
 import { H } from './ground.js';
-import { ballisticsFor } from './ballistics.js';
+import { ballisticsFor, chargeOf } from './ballistics.js';
+import { PER_M } from './units.js';
 import { mulberry, freeRecoil, recoilCycle } from './util.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -116,7 +117,7 @@ export class Piece {
     if (o.converge) {
       const c = o.converge, own = Math.hypot(c.x - this.x, c.z - this.z), ctr = Math.hypot(c.x - c.cx, c.z - c.cz);
       const d = Math.atan2(-(c.x - this.x), -(c.z - this.z)) - Math.atan2(-(c.x - c.cx), -(c.z - c.cz));
-      o = { ...o, yds: o.yds + (own - ctr) * 1.0936, bearing: (o.bearing || 0) + d };
+      o = { ...o, yds: o.yds + (own - ctr) * PER_M, bearing: (o.bearing || 0) + d };
     }
     const aim = this.aim(o);
     g.qeTarget = aim.qe;
@@ -468,7 +469,7 @@ export class Piece {
     const graze = kind === 'shrapnel' && Math.random() < 0.1;
     const scatter = (Math.random() + Math.random() + Math.random() - 1.5) * 0.05;
     const burstTime = kind !== 'shrapnel' || graze ? Infinity : Math.max(0.05, tr.burstT + scatter + (this.fuzeAdj || 0));   // (fuzeAdj: set long or short, for a demonstration)
-    const ch = S.charges[this.charge];
+    const ch = chargeOf(S, this.charge, kind);
     const proj = kit.pool.projectile(kind);
     const s = B.shells.launch(proj, pos.clone().addScaledVector(dir, 0.4), dir, {
       // (through the air of the day: its density, and the charge's temperature; src/air.js)
@@ -536,7 +537,7 @@ export class Piece {
   // where a round would fall with the present laying (flat ground): along the line of fire at the range
   fallPoint(o, out = new THREE.Vector3()) {
     const yaw = (o.bearing || 0) - THREE.MathUtils.degToRad(o.defl || 0);
-    const r = o.yds / 1.0936;
+    const r = o.yds / PER_M;
     const x = this.x - Math.sin(yaw) * r, z = this.z - Math.cos(yaw) * r;
     return out.set(x, H(x, z), z);
   }

@@ -268,6 +268,19 @@ function stencilText(lines, w = 256, h = 128, bg = null) {
 }
 
 // ---------- material library ----------
+// A faint sheen where the painted surface turns away from you, as worn, handled paint has: it picks out
+// the edges and rounded forms of the gun against each other, which flat paint in the shadow of the pit loses.
+const sheen = (mat) => {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+      { float f = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
+        outgoingLight += diffuseColor.rgb * (0.10 + 0.9 * totalEmissiveRadiance) * pow(f, 2.5) * 0.9; }
+      #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'paint-sheen';
+  return mat;
+};
+
 export function buildMaterials() {
   const GUN = [86, 92, 68];      // grey-green service colour
   const gunPaint = paintedMetal(GUN, 512, 3);
@@ -278,20 +291,6 @@ export function buildMaterials() {
   const crate = crateWood();
 
   const m = {};
-  // A faint sheen where the painted surface turns away from you, as worn, handled paint has: it picks
-  // out the edges and rounded forms of the gun against each other, which flat paint in the shadow of the
-  // pit otherwise loses.
-  const sheen = (mat) => {
-    mat.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
-        { float f = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
-          outgoingLight += diffuseColor.rgb * (0.10 + 0.9 * totalEmissiveRadiance) * pow(f, 2.5) * 0.9; }
-        #include <opaque_fragment>`);
-    };
-    mat.customProgramCacheKey = () => 'paint-sheen';
-    return mat;
-  };
-  // (service paint: matt, but with a soft sheen where it has been handled and weathered, catching the sun)
   m.paint = sheen(new THREE.MeshStandardMaterial({ ...gunPaint, color: 0xffffff, metalness: 0.12, roughness: 0.84, envMapIntensity: 0.7 }));
   m.paintB = sheen(new THREE.MeshStandardMaterial({ ...gunPaint2, color: 0xffffff, metalness: 0.15, roughness: 0.82, envMapIntensity: 0.7 }));
   m.paintDS = sheen(m.paint.clone()); m.paintDS.side = THREE.DoubleSide;
@@ -344,4 +343,18 @@ export function buildMaterials() {
     stencil: (lines, w, h, bg) => stencilText(lines, w, h, bg),
   };
   return { m, tex };
+}
+
+// French gun paint, made when a French piece is first built: a blue-grey (ASSUMED: no 1916 colour found;
+// many 75s were also painted in camouflage patches from 1915)
+export function frenchPaint(m) {
+  if (m.paint75) return m;
+  const FR = [92, 101, 106];
+  const a = paintedMetal(FR, 512, 33), b = paintedMetal([94, 101, 104], 512, 38), pl = paintedMetal(FR, 512, 41, { mottle: 0.25, chips: 0.45 });
+  pl.map.repeat.set(1.6, 1.6);
+  m.paint75 = sheen(new THREE.MeshStandardMaterial({ ...a, color: 0xffffff, metalness: 0.12, roughness: 0.84, envMapIntensity: 0.7 }));
+  m.paint75B = sheen(new THREE.MeshStandardMaterial({ ...b, color: 0xffffff, metalness: 0.15, roughness: 0.82, envMapIntensity: 0.7 }));
+  m.plate75 = sheen(new THREE.MeshStandardMaterial({ map: pl.map, color: 0xffffff, metalness: 0.12, roughness: 0.78, envMapIntensity: 0.65 }));
+  m.wheel75 = new THREE.MeshStandardMaterial({ ...paintedWood(FR, [140, 104, 64], 512, 43), color: 0xffffff, metalness: 0, roughness: 1, envMapIntensity: 0.6 });
+  return m;
 }

@@ -493,6 +493,10 @@ Firing over hills brings in what the flat map leaves out:
 
 The figures are approximate, and each crater varies a little in size and shape. The old craters of the shelled ground (see *The shelled ground*) are kept apart from these and never reused; the smallest of them are painted onto the ground rather than modelled.
 
+## The French 75 (in progress)
+
+The first piece of a French chapter: the **75 mm modèle 1897**, its long recoil on the carriage, its Nordenfelt breech, the rocker sight laid by two seated men, the traverse along the axle and the abatage under the wheels. It is on the comparison page, and `?field=fr75` arms A, B and C Batteries with it until it has its own Verdun-style map. Sources, figures and what is assumed: [docs/fr75-notes.md](docs/fr75-notes.md).
+
 ## The heavy artillery (in progress)
 
 Behind the brigade, on every map, stand two batteries of the corps heavy artillery, Royal Garrison Artillery: a **siege battery of four 6-inch 26-cwt howitzers** and a **heavy battery of four 60-pounder guns**. Any of their guns can be yours (*Your gun*, or click it in the scene), the *Fire plan* sets them to work beside the field guns, and *Compare* in the dock puts all the guns side by side at true scale. The brigade can't order them: the heavies worked to the corps' fire plan, on trenches, strong points, the enemy's batteries, roads and railways, while the field guns cut the wire and fired the barrage. Click *Siege battery, R.G.A.* on the map to go there.
@@ -635,6 +639,7 @@ The renderer still steps its resolution down if frames become slow, but never be
 
 ## Files
 
+- `src/fr75.js`, `src/guns/fr75.js` — the French 75 mm mle 1897 and what the battery needs to know about it
 - `src/gun.js` — the 18-pounder: gun, carriage, breech mechanism, ammunition and ready-use row; also the shared building helpers (wheels, springs, handwheels)
 - `src/howitzer.js` — the 4.5-inch howitzer (sources: `docs/howitzer-45-notes.md`): carriage with box trail, sliding-block breech, variable-recoil cradle, reciprocating sight carrier, shell, cartridge and ready-use row
 - `src/guns/qf18.js`, `src/guns/how45.js` — what the app needs to know about each piece: ballistics and charges, labels, camera views, look-through views and the tutorial

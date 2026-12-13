@@ -19,6 +19,8 @@ import { zBritishReserve, GERMAN_MG, zGermanWire, zBritish, zGerman, zSupport, z
 import { VILLAGE, trackX, FIELD } from './landscape.js';
 import { roadPlan, HEAD, TRENCH_HEADS } from './roadplan.js';
 import { MAP } from './maps.js';
+import { NATION } from './nation.js';
+import { RANGE, fromRange, fmtNum, fmtAngle } from './units.js';
 import { OPS, CABLE } from './ops.js';
 import { OLD_LINES, OLD_X0, OLD_X1 } from './oldline.js';
 import { MINES } from './mines.js';
@@ -55,9 +57,9 @@ export const PLANS = [
 // What the fire has done to each target, roughly. None of these thresholds is from a source (ASSUMED,
 // docs/fire-plan.md): chosen so that the effect builds over a few dozen rounds.
 const WIRE = ['wire', 'wire2'], TRENCH = ['front', 'support', 'second', 'mg'];
-const YD = 0.9144;
-const fmt = (y) => (Math.round(y / 25) * 25).toLocaleString('en-GB');
-const mins = (d) => { const m = Math.round(Math.abs(d) * 60 / 5) * 5; return `${Math.floor(m / 60)}°${String(m % 60).padStart(2, '0')}′`; };
+const YD = fromRange(1);   // metres in the unit of range (src/units.js)
+const fmt = (y) => fmtNum(Math.round(y / 25) * 25);
+const mins = (d) => fmtAngle(d, 5, '');
 
 // you(): where you are and which way you look, { x, z, dx, dz, fov (the view's width, radians) }, drawn on the
 // map as it changes. onPick(targetId, unit): asked before a target chosen in a battery's box is given it
@@ -77,7 +79,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
   const start = (u) => {
     stop(u);
     if (u.rate === 'stand' || u.barrage()) return;
-    if (!u.inRange()) { caption(`${u.name}: out of range. The target is ${fmt(u.yds())} yds off; it reaches ${fmt(u.reachYds())}`, 3.5); u.rate = 'stand'; sync(); return; }
+    if (!u.inRange()) { caption(`${u.name}: out of range. The target is ${fmt(u.yds())} ${RANGE.abbr} off; it reaches ${fmt(u.reachYds())}`, 3.5); u.rate = 'stand'; sync(); return; }
     const tok = u.tok, [, , order, gap] = rateOf(u);
     u.running = true;
     u.announce(gap ? `${u.short} ${order}!` : `${u.short}, gun fire!`);
@@ -146,7 +148,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     // (shrapnel is meant to burst 50 to 100 yds short of its target: 70 yds short counts as on it)
     const shrap = air > list.length / 2, errYds = along / YD + (shrap ? 70 : 0), add = -Math.round(errYds / 25) * 25;
     const lineOk = Math.abs(line) * 60 < 5, ok = add === 0 && lineOk;
-    const seen = ok ? 'on the target' : [Math.abs(errYds) < 13 ? '' : `${fmt(Math.abs(errYds))} yds ${errYds > 0 ? 'over' : 'short'}`, lineOk ? '' : `${mins(line)} ${line > 0 ? 'left' : 'right'}`].filter(Boolean).join(', ');
+    const seen = ok ? 'on the target' : [Math.abs(errYds) < 13 ? '' : `${fmt(Math.abs(errYds))} ${RANGE.abbr} ${errYds > 0 ? 'over' : 'short'}`, lineOk ? '' : `${mins(line)} ${line > 0 ? 'left' : 'right'}`].filter(Boolean).join(', ');
     const order = ok ? '' : [add ? `${add > 0 ? 'Add' : 'Drop'} ${Math.abs(add)}` : '', lineOk ? '' : `${line > 0 ? 'Right' : 'Left'} ${mins(line)}`].filter(Boolean).join(', ');
     return { n: list.length, add, line: lineOk ? 0 : line, ok, seen, order, shrap };
   };
@@ -236,7 +238,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     let opts = `<option value="" ${t ? '' : 'selected'} disabled>None</option>`, grp = '';
     for (const q of targets) { if (q.group !== grp) { opts += `${grp ? '</optgroup>' : ''}<optgroup label="${q.group}">`; grp = q.group; } opts += `<option value="${q.id}" ${t === q ? 'selected' : ''}>${q.pick || q.name}</option>`; }
     const tgt = bar ? '<b>The creeping barrage</b> <small>its lanes and lifts by the timetable</small>'
-      : `<select data-target aria-label="${u.name}: target">${opts}</optgroup></select>${t ? `<small>${fmt(u.yds())} yds${u.inRange() ? '' : ` · <em>out of range: it reaches ${fmt(u.reachYds())}</em>`}</small>` : ''}`;
+      : `<select data-target aria-label="${u.name}: target">${opts}</optgroup></select>${t ? `<small>${fmt(u.yds())} ${RANGE.abbr}${u.inRange() ? '' : ` · <em>out of range: it reaches ${fmt(u.reachYds())}</em>`}</small>` : ''}`;
     $card.style.setProperty('--c', u.colour);
     $card.innerHTML = `
       <div class="fp-card-head"><i>${u.id}</i><b>${u.name}</b><small>${u.sub}</small></div>
@@ -494,7 +496,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       const nx = -650, nz = (zGerman(nx) + zBritish(nx)) / 2;
       placeName('No Man’s Land', sx(nx), sz(nz) + 4, { size: 13 });
       placeName('German front system', sx(-1750), sz(zSupport(-1750)) - 9, { size: 12, colour: '#7a1c14' });
-      placeName('British front system', sx(-1750), sz(zBritish(-1750) + 115), { size: 12, colour: '#1d3f78' });
+      placeName(`${NATION.adj} front system`, sx(-1750), sz(zBritish(-1750) + 115), { size: 12, colour: '#1d3f78' });
       placeName('German second position', sx(-1100), sz(zSecond(-1100)) - 12, { size: 12, colour: '#7a1c14' });
     }
     // the creeping barrage
@@ -523,7 +525,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       ctx.strokeStyle = u.colour; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.globalAlpha = 0.85;
       ctx.beginPath(); ctx.arc(X, Z, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
       const lz = Z - r;
-      if (lz > 30) placeName(`${u.name}: its range, ${fmt(u.reachYds())} yds`, X, lz - 6, { size: 11, colour: u.colour, italic: false });
+      if (lz > 30) placeName(`${u.name}: its range, ${fmt(u.reachYds())} ${RANGE.abbr}`, X, lz - 6, { size: 11, colour: u.colour, italic: false });
     }
     // observation posts and brigade H.Q.
     for (const o of OPS) {
@@ -531,7 +533,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       ctx.fillStyle = BLUE; ctx.beginPath(); ctx.moveTo(X, Z - 7); ctx.lineTo(X + 6, Z + 4); ctx.lineTo(X - 6, Z + 4); ctx.closePath(); ctx.fill();
       if (view.s > 0.1) placeName('O.P.', X + 8, Z + 4, { size: 10, italic: false, align: 'left', colour: BLUE });
     }
-    if (hq) { const X = sx(hq.x), Z = sz(hq.z); ctx.fillStyle = BLUE; ctx.fillRect(X - 4, Z - 4, 8, 8); if (view.s > 0.12) placeName('Bde H.Q.', X + 7, Z + 4, { size: 10, italic: false, align: 'left', colour: BLUE }); }
+    if (hq) { const X = sx(hq.x), Z = sz(hq.z); ctx.fillStyle = BLUE; ctx.fillRect(X - 4, Z - 4, 8, 8); if (view.s > 0.12) placeName(NATION.field.hqShort, X + 7, Z + 4, { size: 10, italic: false, align: 'left', colour: BLUE }); }
     // the batteries: each gun, and the battery's badge behind them
     for (const u of units) {
       const sel = u.id === selected, hot = hover === u;
@@ -600,7 +602,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     // the scale, and which way the enemy is
     const len = 1000 * YD * view.s, yb = Ht - 14;
     ctx.fillStyle = '#2b2118'; ctx.fillRect(12, yb, len, 4); ctx.fillStyle = '#f0e9d6'; ctx.fillRect(12 + len / 2, yb + 1, len / 2 - 1, 2);
-    ctx.font = serif(11); ctx.fillStyle = '#2b2118'; ctx.fillText('0', 9, yb - 4); ctx.textAlign = 'right'; ctx.fillText('1,000 yds', 12 + len + 4, yb - 4);
+    ctx.font = serif(11); ctx.fillStyle = '#2b2118'; ctx.fillText('0', 9, yb - 4); ctx.textAlign = 'right'; ctx.fillText(`${fmtNum(1000)} ${RANGE.abbr}`, 12 + len + 4, yb - 4);
     ctx.font = serif(12, true); ctx.fillText('↑ towards the enemy', W - 12, Ht - 12); ctx.textAlign = 'left';
   }
 
@@ -633,7 +635,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       $tip.innerHTML = `<b>${h.name}</b> · ${h.sub}<br>${h.barrage() ? 'Firing the creeping barrage' : t ? `${statusOf(h)[0]}: ${t.name.toLowerCase()}` : 'No target'}${h.id === selected ? '' : '<br><i>Click to choose it</i>'}`;
     } else {
       const yds = Math.hypot(h.x - u.centre.x, h.z - u.centre.z) / YD, e2 = effectOf(h), out = yds > u.reachYds();
-      $tip.innerHTML = `<b>${h.name}</b><br>${h.sub}${e2 ? `<br><span class="eff">${e2.text}</span>` : ''}<br>${fmt(yds)} yds from ${u.name}${out ? ': <em>out of its range</em>' : `<br><i>Click to give it to ${u.name}</i>`}`;
+      $tip.innerHTML = `<b>${h.name}</b><br>${h.sub}${e2 ? `<br><span class="eff">${e2.text}</span>` : ''}<br>${fmt(yds)} ${RANGE.abbr} from ${u.name}${out ? ': <em>out of its range</em>' : `<br><i>Click to give it to ${u.name}</i>`}`;
     }
   });
   canvas.addEventListener('pointerleave', () => { hover = null; $tip.hidden = true; draw(); });

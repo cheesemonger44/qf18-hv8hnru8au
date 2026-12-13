@@ -20,6 +20,8 @@ import { sizeOf } from './piece.js';
 const AMMO_WORD = { shrapnel: 'Shrapnel', he: 'H.E.', gas: 'Gas shell' };
 import { H } from './ground.js';
 import { MAP } from './maps.js';
+import { NATION } from './nation.js';
+import { RANGE, fmtNum } from './units.js';
 import { commandPost, OPS, BRIGADE_HQ, HQ_LOCAL, opFace } from './ops.js';
 import { TARGETS } from './targets.js';
 import { BATTERIES } from './positions.js';
@@ -832,9 +834,9 @@ class Detachment {
       const ammo = AMMO_WORD[o.ammo] || 'Shrapnel';
       const lift = o.target === 'barrage' && this.ordTarget === 'barrage';
       const ch = orderChange(this.prevOrder, o);
-      const text = lift ? `Lift! ${yds.toLocaleString('en-GB')}!`
-        : ch.kind === 'correction' ? `${ch.text}! ${yds.toLocaleString('en-GB')}!`
-          : `${ammo}! ${how ? `Charge ${p.spec.charges[p.charge].name}! ` : ''}${yds.toLocaleString('en-GB')}!`;
+      const text = lift ? `Lift! ${fmtNum(yds)}!`
+        : ch.kind === 'correction' ? `${ch.text}! ${fmtNum(yds)}!`
+          : `${ammo}! ${how ? `Charge ${p.spec.charges[p.charge].name}! ` : ''}${fmtNum(yds)}!`;
       // with a command post, the order comes from the officer there, and each No. 1 repeats it in turn
       if (this.cp && !lift && o.target !== 'barrage') { const dl = 2.3 + (p.no - 1) * 0.45; this.sayLater('no1', text, 2.0, dl); this.echoAt = this.t + dl; }
       else { this.say('no1', text, 2.2); this.echoAt = this.t; }
@@ -949,9 +951,9 @@ class CommandPost {
         this.say('tel', `From the O.P.: ${ch.text[0].toLowerCase()}${ch.text.slice(1)}!`, 2.2);
         this.sayLater('off', `${this.b} Battery! ${ch.text}!`, 2.2, 1.1);
       } else {
-        const from = this.viaBde !== undefined && t - this.viaBde < 1.5 ? 'From Brigade' : 'From the O.P.';
-        this.say('tel', tgt ? `${from}: target, ${tgt.said || tgt.name}!` : `${from}: ${yds.toLocaleString('en-GB')} yards!`, 2.2);
-        this.sayLater('off', `${this.b} Battery! ${AMMO_WORD[o.ammo] || 'Shrapnel'}! ${how ? `Charge ${lead.spec.charges[lead.charge].name}! ` : ''}${yds.toLocaleString('en-GB')}!`, 2.2, 1.1);
+        const from = this.viaBde !== undefined && t - this.viaBde < 1.5 ? NATION.field.from : 'From the O.P.';
+        this.say('tel', tgt ? `${from}: target, ${tgt.said || tgt.name}!` : `${from}: ${fmtNum(yds)} ${RANGE.word}!`, 2.2);
+        this.sayLater('off', `${this.b} Battery! ${AMMO_WORD[o.ammo] || 'Shrapnel'}! ${how ? `Charge ${lead.spec.charges[lead.charge].name}! ` : ''}${fmtNum(yds)}!`, 2.2, 1.1);
       }
       this.ordersAt = this.t;
     }
@@ -1017,7 +1019,7 @@ const telephone = (at, yaw) => {
 function orderText(o, lead, ch, how) {
   if (ch.kind === 'correction') return `${ch.text}!`;
   const tgt = TARGETS.find((x) => x.id === o.target), yds = Math.round((o.yds || 0) / 25) * 25;
-  return `${tgt ? `Target, ${tgt.said || tgt.name}! ` : ''}${AMMO_WORD[o.ammo] || 'Shrapnel'}! ${how ? `Charge ${lead.spec.charges[lead.charge].name}! ` : ''}${yds.toLocaleString('en-GB')}!`;
+  return `${tgt ? `Target, ${tgt.said || tgt.name}! ` : ''}${AMMO_WORD[o.ammo] || 'Shrapnel'}! ${how ? `Charge ${lead.spec.charges[lead.charge].name}! ` : ''}${fmtNum(yds)}!`;
 }
 class OPParty {
   constructor(op, batteries, brigade, men, sig) {
@@ -1065,7 +1067,7 @@ class OPParty {
       if (k.key !== undefined && key !== k.key && o.target !== 'barrage') {
         const text = orderText(o, lead, orderChange(k.prev, o), how);
         const cp = this.crew && this.crew.cpOf(k.b);
-        if (cp && cp.viaBde !== undefined && t - cp.viaBde < 1.5) this.say(sig, `From Brigade: ${k.b} Battery, ${text[0].toLowerCase()}${text.slice(1)}`, 2.4);
+        if (cp && cp.viaBde !== undefined && t - cp.viaBde < 1.5) this.say(sig, `${NATION.field.from}: ${k.b} Battery, ${text[0].toLowerCase()}${text.slice(1)}`, 2.4);
         else { this.say(k.m, `${k.b} Battery: ${text}`, 2.4); this.sayLater(sig, `${k.b} Battery, ${text[0].toLowerCase()}${text.slice(1)}`, 2.2, 1.2); }
         k.orderT = this.t;
       }

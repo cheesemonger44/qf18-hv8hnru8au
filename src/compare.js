@@ -10,6 +10,7 @@
 //   docs/research-6in-ranges-ammo.md  the 6-inch's velocity and range (US Handbook of Ordnance Data, 1918), charges,
 //                                     shells; the 18-pr's and 4.5-in's recoil from their handbooks (1913, 1915)
 //   src/guns/qf18.js, src/guns/how45.js, src/effects.js, src/heavies.js   range table figures, velocities, charges
+//   docs/french-artillery-sources.md  the French 75 mm mle 1897 (its keys: FS-75, HOA-1920, KELLY-1920 and others)
 // A figure that is not in those is null and shows as a dash. Nothing is filled in by guesswork.
 //
 // ADDING A GUN: append an entry to GUNS below. It needs
@@ -32,6 +33,7 @@ import { buildGun } from './gun.js';
 import { buildHowitzer } from './howitzer.js';
 import { buildHow6 } from './heavy/how6.js';
 import { buildGun60 } from './heavy/gun60.js';
+import { build75 } from './fr75.js';
 import { bakeGun } from './bake.js';
 
 const $ = (id) => document.getElementById(id);
@@ -67,6 +69,7 @@ const S = {
   det: 'README: The gun detachments',
 };
 const f = (v, src, note) => ({ v, src, note });
+const FR = (k) => `docs/french-artillery-sources.md: ${k}`;
 
 // ---------------------------------------------------------------- the guns
 const GUNS = [
@@ -107,6 +110,45 @@ const GUNS = [
       rofMax: null,
       tasks: f('Cutting the wire and men in the open, with shrapnel; trenches and strong points; the creeping barrage', 'README: Targets and The creeping barrage; Official History captions via The Long, Long Trail'),
       somme: f('808', S.oh, 'on 25,000 yds of front'),
+    },
+  },
+  {
+    id: 'fr75', name: '75 mm mle 1897', short: 'French 75', sub: 'Field gun · French artillery', colour: '#8fa6c9',
+    build: (m) => build75(m),
+    pose: (g, deg) => {
+      Object.assign(g, { qeDeg: deg, qeTarget: deg, aosDeg: 0, aosTarget: 0, travDeg: 0, travTarget: 0, recoilPos: 0, breechT: 0, jumpAngle: 0 });
+      g.update(0);
+    },
+    elevMax: 18,
+    mapYdsBehind: null,   // not on a map yet
+    ranges: { max: 7440, charges: null, alt: 'shrapnel 7,440 yds (6,800 m); H.E. 8,640 yds (7,900 m), both at 19° (HOA-1920 p. 83)' },
+    stats: {
+      designation: 'Matériel de 75 mm mle 1897',
+      kind: 'Field gun',
+      arm: f('French field artillery: batteries of four guns, three batteries to a groupe', FR('MUSEE-75; CHARENTE')),
+      calibre: f('75 mm (2.95 in)', FR('FS-75')),
+      barrel: f('2.733 m (8 ft 11½ in); 24 grooves', FR('FS-75; HOA-1920 p. 83')),
+      breech: f('Nordenfelt eccentric screw: a threaded cylinder below the bore, turned 156° by one handle', FR('TM9-305 par. 7')),
+      weight: f('1,138 kg (22 cwt 1 qr)', FR('FS-75')),
+      length: f('4.70 m, muzzle to trail end', FR('FS-75')),
+      boreH: f('1.026 m (3 ft 4½ in)', FR('HOA-1920 p. 83')),
+      wheels: f('1.334 m (4 ft 4½ in)', FR('HOA-1920 p. 91')),
+      track: f('1.52 m (60 in)', FR('FS-75')),
+      shield: f('Steel, with a hinged top shield and an apron', FR('TM9-305 pars. 9, 13'), 'its size and thickness not found; drawn from photographs'),
+      shell: f('H.E. 5.3 kg (11.7 lb); shrapnel 7.24 kg (16 lb)', FR('FS-75')),
+      natures: f('Shrapnel (290 balls); H.E. (about 0.8 kg of melinite); gas from 1916', FR('FS-75; GASCOUIN-1920'), 'the 1916 gas shell not found in a primary source'),
+      loading: f('Fixed: shell and brass case in one round', FR('FS-75')),
+      mv: f('H.E. 585 m/s (1,920 ft/s); shrapnel 530 m/s (1,740 ft/s)', FR('FS-75')),
+      range: f('Shrapnel 6,800 m (7,440 yds); H.E. 7,900 m (8,640 yds)', FR('HOA-1920 p. 83'), 'at 19°, with US ammunition; ENG-1915 gives 6,500 m'),
+      elev: f('−11° to +18°', FR('FS-75')),
+      trav: f('3° each side, the carriage sliding along its axle', FR('KELLY-1920; HOA-1920 p. 90')),
+      recoil: f('About 1.20 m (47 in), constant; hydropneumatic, secret until after the war', FR('ENG-1915 p. 7; MUSEE-75')),
+      detachment: f('Seven: the chef de pièce and six', FR('GONDRY-1918 p. 58')),
+      laying: f('Two men seated on the axle: the pointeur for line and angle of site, the tireur for range (independent line of sight)', FR('HOA-1920 p. 86')),
+      rofNormal: f('6 rounds a minute advisable (US)', FR('TM9-305 par. 4b')),
+      rofMax: f('About 20 a minute in theory; up to 30 on trial', FR('MUSEE-75; HOA-1920 p. 80')),
+      tasks: f('Shrapnel against men in the open, H.E. on trenches and wire, barrages, sweeping fire over an area', FR('AF-1918')),
+      somme: f('444 French 75s on 15 km', FR('GASCOUIN-1920 p. 169'), 'the French sector of the Somme'),
     },
   },
   {

@@ -12,7 +12,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { buildMaterials } from './textures.js';
 import { buildEnvironment, WIND } from './environment.js';
 import { buildEffects, Shells } from './effects.js';
-import { ballisticsFor, fuzeText } from './ballistics.js';
+import { ballisticsFor, chargeOf, fuzeText } from './ballistics.js';
 import { brigadeLayout, buildBrigade, BATTERIES, BATTERY_IDS } from './brigade.js';
 import { buildTargets, TARGETS } from './targets.js';
 import { buildRear } from './rear.js';
@@ -36,7 +36,8 @@ import { Wind } from './wind.js';
 import { Audio } from './audio.js';
 import { MAP, MAPS, MAP_IDS, ENEMY } from './maps.js';
 import { H, crest } from './ground.js';
-import { units, fmtRange, fmtDist, fmtHeight, fmtSpeed, fmtWind, localize } from './units.js';
+import { units, fmtRange, fmtDist, fmtHeight, fmtSpeed, fmtWind, localize, fmtAngle, PER_M, RANGE } from './units.js';
+import { NATION } from './nation.js';
 import { sunAt, clockText, compass, WEATHER, WEATHER_IDS } from './sky.js';
 import { OPS, buildOPs, sightLine, BRIGADE_HQ } from './ops.js';
 import { buildBarrage, LANE_YDS, ROUNDS_PER_MIN } from './barrage.js';
@@ -59,14 +60,14 @@ import { lcg } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 // Each piece of ordnance supplies its model, ballistics, labels, views and tutorial (src/guns/*.js).
-const GUNS = { qf18: () => import('./guns/qf18.js'), how45: () => import('./guns/how45.js') };
+const GUNS = { qf18: () => import('./guns/qf18.js'), how45: () => import('./guns/how45.js'), fr75: () => import('./guns/fr75.js') };
 
 // Fit the page's text and controls to the gun you are drilling.
 function setupPage(spec, p) {
   document.title = `Gun Line · ${spec.docTitle} · ${p.battery} Bty No. ${p.no}`;
   document.querySelector('#title .t1').textContent = spec.title[0];
   const sub = 'ABCD'[p.no - 1];
-  document.querySelector('#title .t2').textContent = `${spec.title[1].split(' · ')[0]} · “${sub}” Sub-section, ${BATTERIES[p.battery].name}, Royal Field Artillery`;
+  document.querySelector('#title .t2').textContent = `${spec.title[1].split(' · ')[0]} · “${sub}” Sub-section, ${BATTERIES[p.battery].name}, ${NATION.field.arm}`;
   document.querySelectorAll('[data-view]').forEach((b) => {
     if (!b.dataset.name) b.dataset.name = b.innerHTML;
     b.hidden = (spec.hideEyes || []).includes(b.dataset.view);
@@ -196,7 +197,7 @@ class LabelLayer {
   for (const id of MAP_IDS) { const o = document.createElement('option'); o.value = id; o.textContent = MAPS[id].name; sel.append(o); }
   sel.value = MAP.id;
   $('map-sub').textContent = MAP.sub;
-  document.querySelector('.loader-sub').textContent = `British artillery at work, 1916–17 · ${MAP.name}`;
+  document.querySelector('.loader-sub').textContent = `${NATION.tagline} · ${MAP.name}`;
   sel.addEventListener('change', () => {
     const url = new URL(location.href);
     if (sel.value === 'plain') url.searchParams.delete('map'); else url.searchParams.set('map', sel.value);
@@ -205,8 +206,9 @@ class LabelLayer {
 }
 
 async function main() {
-  // both pieces are needed: the brigade has both, and you can drill any gun in it
-  const specs = { qf18: (await GUNS.qf18()).default, how45: (await GUNS.how45()).default };
+  // every piece in the brigade is needed, since you can drill any gun in it (and the 18-pr's drag sets the shells')
+  const specs = {};
+  for (const t of new Set(['qf18', 'how45', ...Object.values(BATTERIES).map((b) => b.type)])) specs[t] = (await GUNS[t]()).default;
   const layout = brigadeLayout();
   const q = new URLSearchParams(location.search).get('gun') || '';
   const startId = /^[A-D][1-4]$/i.test(q) ? q.toUpperCase() : q === 'how45' ? 'D1' : 'A1';
@@ -397,7 +399,7 @@ async function main() {
   const infantry = buildInfantry(scene);
   fx.targets = infantry;
   await step(45, 'Calibrating the range tables…');
-  ballisticsFor(specs.qf18); ballisticsFor(specs.how45);   // calibrates the drag for each charge
+  Object.values(specs).forEach(ballisticsFor);   // calibrates the drag for each charge
   const shells = new Shells(scene, specs.qf18.charges[0].k);
   // The weather, in the background. The wind (src/wind.js) wanders gently round a westerly, the prevailing
   // wind on the Western Front, and gusts. The shells fly through it as it is; the guns are laid from the
@@ -750,7 +752,7 @@ async function main() {
     return o;
   });
   // brigade headquarters, named on the map like the posts
-  const hqLabel = OPS.length ? mkLabel('plabel op', 'Brigade H.Q.<small>the lieutenant-colonel commanding · wired to the four batteries</small>') : null;
+  const hqLabel = OPS.length ? mkLabel('plabel op', `${NATION.field.hq}<small>the lieutenant-colonel commanding · wired to the four batteries</small>`) : null;
   if (hqLabel) { hqLabel.position.copy(BRIGADE_HQ).setY(BRIGADE_HQ.y + 3.3); scene.add(hqLabel); }
   // the men away from the guns: the majors and their signallers at the observation posts, the colonel and
   // his signaller at brigade headquarters. Each is labelled, and his words shown, when you are near him.
@@ -794,9 +796,9 @@ async function main() {
   const youDir = new THREE.Vector3();
   const markMine = (centres) => {
     const p = camera.position;
-    const close = centres.map((c) => ({ ...c, yds: Math.hypot(c.x - p.x, c.z - p.z) * 1.0936 })).filter((c) => c.yds < 200);
+    const close = centres.map((c) => ({ ...c, yds: Math.hypot(c.x - p.x, c.z - p.z) * PER_M })).filter((c) => c.yds < 200);
     if (close.length) {
-      caption(`Too close: you are ${Math.round(close[0].yds / 10) * 10} yds from ${close[0].name}. Move at least 200 yds from the guns to call fire on your position`, 4);
+      caption(`Too close: you are ${Math.round(close[0].yds / 10) * 10} ${RANGE.abbr} from ${close[0].name}. Move at least 200 ${RANGE.abbr} from the guns to call fire on your position`, 4);
       return false;
     }
     MINE.x = p.x; MINE.z = p.z; MINE.y = H(p.x, p.z); MINE.marked = true;
@@ -927,7 +929,7 @@ async function main() {
   const sightAngle = (b, exact, dh, D, yds, ci, nature) => {
     const rigid = Math.atan2(dh, D) * 180 / Math.PI;
     if (!exact) return rigid;
-    const S = specs[typeOf(b)], { mv, k } = S.charges[ci], qe = balOf(b).yardsToQE(yds, ci, nature);
+    const S = specs[typeOf(b)], { mv, k } = chargeOf(S, ci, nature), qe = balOf(b).yardsToQE(yds, ci, nature);
     const heightAt = (eDeg) => {   // the shell's height (from the ground at the gun) where it passes D
       const e = eDeg * Math.PI / 180, dt = 0.005;
       let vy = mv * Math.sin(e), vz = mv * Math.cos(e), y = S.muzzleH, z = 0, py = y, pz = 0, tt = 0;
@@ -958,8 +960,8 @@ async function main() {
       if (t) {
         const c = layout.centres[b], dx = t.x - c.x, dz = t.z - c.z;
         o.bearing = Math.atan2(-dx, -dz);
-        o.mapYds = Math.round(Math.hypot(dx, dz) * 1.0936);   // the range on the map, before the gun's reach caps it
-        o.yds = Math.round(Math.hypot(dx, dz) * 1.0936 / 25) * 25;
+        o.mapYds = Math.round(Math.hypot(dx, dz) * PER_M);   // the range on the map, before the gun's reach caps it
+        o.yds = Math.round(Math.hypot(dx, dz) * PER_M / 25) * 25;
         // the angle of sight: how far the target stands above (or below) the guns, seen from the battery;
         // for H.E. with the complementary angle added (sightAngle)
         const aos = sightAngle(b, t.ammo !== 'shrapnel', t.y - c.y, Math.hypot(dx, dz), o.yds, how ? bb.chargeFor(o.yds, t.ammo) : 0, t.ammo);
@@ -978,7 +980,7 @@ async function main() {
     // line, as the battery commander would take it off the map. Without it, on ground falling away from the
     // guns the shell would fly on over the low ground and its fuze, set for the range, burst far too high.
     if (patch.ground && patch.yds !== undefined && patch.aos === undefined) {
-      const c = layout.centres[b], yaw = (o.bearing || 0) - THREE.MathUtils.degToRad(o.defl || 0), r = o.yds / 1.0936;
+      const c = layout.centres[b], yaw = (o.bearing || 0) - THREE.MathUtils.degToRad(o.defl || 0), r = o.yds / PER_M;
       const x = c.x - Math.sin(yaw) * r, z = c.z - Math.cos(yaw) * r;
       o.aos = THREE.MathUtils.clamp(sightAngle(b, o.ammo !== 'shrapnel', H(x, z) - c.y, r, o.yds, how ? o.charge : 0, o.ammo), -10, 10);
     }
@@ -1038,7 +1040,7 @@ async function main() {
   };
   function buildArc() {
     const { pos, dir } = boreWorld();
-    const ch = HV ? heavies.chargeOf(hbat) : spec.charges[P.charge];
+    const ch = HV ? heavies.chargeOf(hbat) : chargeOf(spec, P.charge, P.ammo);
     const p = pos.clone().addScaledVector(dir, 0.4), v = dir.clone().multiplyScalar(ch.mv * (HV ? 1 : P.mv) * AIR.mvF);   // this gun's own muzzle velocity, and the day's charge
     const w = shells.wind, K = ch.k * AIR.rho;   // (and the day's air)
     const burstT = HV ? (hbat.ammo === 'shrapnel' && hbat.fuzeT ? hbat.fuzeT : Infinity) : P.ammo !== 'shrapnel' ? Infinity : trajectory(P.fuzeElev()).burstT + (P.fuzeAdj || 0);   // the fuze is set for the range, without the angle of sight
@@ -1130,7 +1132,7 @@ async function main() {
     let on = new Set();
     const set = (k, pts) => { const l = lines[k]; l.geometry.setPositions(pts.flatMap((p) => [p.x, p.y, p.z])); l.computeLineDistances(); };
     const arcPts = (o, a, b, r, n = 24) => { const pts = []; for (let i = 0; i <= n; i++) { const t = i / n, d = a.clone().lerp(b, t).normalize(); pts.push(o.clone().addScaledVector(d, r)); } return pts; };
-    const deg = (rad) => { const m = Math.round(Math.abs(rad) * 180 / Math.PI * 60); return `${Math.floor(m / 60)}° ${String(m % 60).padStart(2, '0')}′`; };
+    const deg = (rad) => fmtAngle(rad * 180 / Math.PI);
     const _q = new THREE.Quaternion(), O = new THREE.Vector3();
     const update = () => {
       if (!on.size) return;
@@ -1189,7 +1191,7 @@ async function main() {
   // ---------------- the creeping barrage (A, B and C Batteries) ----------------
   // each gun laid on its own point: the range and line from where it stands, shrapnel, the angle of sight
   const layOn = (p, x, z) => {
-    const dx = x - p.x, dz = z - p.z, D = Math.hypot(dx, dz), yds = D * 1.0936;
+    const dx = x - p.x, dz = z - p.z, D = Math.hypot(dx, dz), yds = D * PER_M;
     const aos = THREE.MathUtils.clamp(sightAngle(p.battery, false, H(x, z) - p.site.position.y, D, yds, 0, 'shrapnel'), -10, 10);
     p.lay({ yds, aos, defl: 0, ammo: 'shrapnel', charge: 0, bearing: Math.atan2(-dx, -dz), target: 'barrage', aimPt: new THREE.Vector3(x, H(x, z), z) });
   };
@@ -1219,7 +1221,7 @@ async function main() {
   // could be seen at all, and the correction the observer would telephone back.
   const OP_SERIES = 4;   // rounds to watch before correcting
   for (const op of OPS) op.series = {};
-  const minutes = (deg) => { const m = Math.round(Math.abs(deg) * 60 / 5) * 5; return `${Math.floor(m / 60)}°${String(m % 60).padStart(2, '0')}′`; };
+  const minutes = (deg) => fmtAngle(deg, 5, '');
   // the point a gun is laid on: its own lane in the barrage, its battery's target, or its range and line
   const aimOf = (p) => {
     const o = p.orders || orders[p.battery];
@@ -1267,7 +1269,7 @@ async function main() {
     if (r.why === 'haze') return '<i>unobserved: lost in the heat haze</i>';
     if (r.why === 'dust') return '<i>unobserved: hidden by the dust over the target</i>';
     const kind = r.kind === 'he' ? 'H.E.' : r.kind === 'gas' ? 'gas' : r.kind === 'air' ? `air burst, <span>${fmtHeight(r.up)}</span> up` : 'graze';
-    const yds = Math.abs(r.along * 1.0936);
+    const yds = Math.abs(r.along * PER_M);
     const range = yds < 15 ? 'on the range' : `<span>${fmtYds(yds)}</span> ${r.along > 0 ? 'over' : 'short'}`;
     const line = Math.abs(r.lineDeg) * 60 < 5 ? 'on the line' : `${minutes(r.lineDeg)} ${r.lineDeg > 0 ? 'left' : 'right'}`;
     return `${kind}, ${range}, ${line}${r.night ? ' <i>(seen by its flash)</i>' : ''}${r.barrage ? ' <i>(barrage)</i>' : ''}`;
@@ -1279,7 +1281,7 @@ async function main() {
     if (list.length < Math.min(OP_SERIES, state.scope === 'gun' ? 1 : OP_SERIES)) return null;
     const mean = (f) => list.reduce((a, r) => a + f(r), 0) / list.length;
     const shrap = list.filter((r) => r.kind === 'air').length > list.length / 2;
-    const errYds = mean((r) => r.along) * 1.0936 + (shrap ? 70 : 0);
+    const errYds = mean((r) => r.along) * PER_M + (shrap ? 70 : 0);
     const add = -Math.round(errYds / 25) * 25;
     const line = mean((r) => r.lineDeg);
     const lineOk = Math.abs(line) * 60 < 5;
@@ -1449,7 +1451,7 @@ async function main() {
     // beside the observers in the basket of the kite balloon behind the brigade
     balloon: () => balloons.view(),
     // a gun's own views are in its own frame, so they follow it wherever it stands and whichever way it is laid
-    ...Object.fromEntries(Object.keys(specs.qf18.views).concat(Object.keys(specs.how45.views)).map((k) => [k, () => {
+    ...Object.fromEntries(Object.values(specs).flatMap((s) => Object.keys(s.views)).map((k) => [k, () => {
       const v = (spec.views[k] || spec.views.overview)();
       return v.map((p) => P.site.localToWorld(p.clone()));
     }])),
@@ -1857,7 +1859,7 @@ async function main() {
     const o = P.orders || orders[P.battery], ci = P.type === 'how45' ? o.charge : 0, nat = o.ammo === 'shrapnel' ? 'shrapnel' : 'he';
     const yds = Math.min(o.yds > 500 ? o.yds : 3000, P.bal.rangeMax(ci, nat) - 50), qe = P.bal.yardsToQE(yds, ci, nat);
     const T = P.bal.fly(qe, ci, 0), A = P.bal.fly(qe, ci, 0, AIR.mvF, 0, 0, 0.02, AIR.rho);
-    const d = (Math.hypot(A.x, A.z) - Math.hypot(T.x, T.z)) * 1.0936, dmv = (AIR.mvF - 1) * P.spec.charges[ci].mv;
+    const d = (Math.hypot(A.x, A.z) - Math.hypot(T.x, T.z)) * PER_M, dmv = (AIR.mvF - 1) * P.spec.charges[ci].mv;
     const dens = Math.round((AIR.rho - 1) * 100);
     $('air-note').innerHTML = `The air is ${dens === 0 ? 'at the standard density' : `${Math.abs(dens)}% ${dens > 0 ? 'denser' : 'thinner'} than standard`}, and the charges ${Math.abs(dmv) < 1 ? 'burn as standard' : `give ${fmtSpeed(Math.abs(dmv))} ${dmv < 0 ? 'less' : 'more'}`}. `
       + `Uncorrected, for the air alone, a round from ${P.id} at ${fmtYds(yds)} would fall <span>${Math.abs(d) < 12 ? 'about right' : `${fmtYds(Math.abs(d)).replace(/^0 /, '')} ${d < 0 ? 'short' : 'over'}`}</span>`
@@ -2154,7 +2156,7 @@ async function main() {
       hbat.chargeFixed = bt.dataset.hcharge === 'auto' ? null : +bt.dataset.hcharge;
       heavies.lay(hbat, hbat.target);
       const cn = (i) => hui().charges[i] || String(i + 1);
-      if (hbat.chargeFixed !== null && hbat.charge !== hbat.chargeFixed) caption(`The ${cn(hbat.chargeFixed).toLowerCase()} charge does not reach ${Math.round(hbat.rangeYds / 25) * 25} yds: the battery stays on the ${cn(hbat.charge).toLowerCase()}`, 3.2);
+      if (hbat.chargeFixed !== null && hbat.charge !== hbat.chargeFixed) caption(`The ${cn(hbat.chargeFixed).toLowerCase()} charge does not reach ${Math.round(hbat.rangeYds / 25) * 25} ${RANGE.abbr}: the battery stays on the ${cn(hbat.charge).toLowerCase()}`, 3.2);
       syncPanel();
     }));
     $('sl-hv-defl').addEventListener('input', (e) => { heavies.setDefl(hbat, +e.target.value); syncPanel(); });
@@ -2236,7 +2238,7 @@ async function main() {
   // what the page says of each kind of heavy piece
   const HUI = {
     how6: {
-      t1: 'Ordnance, B.L. 6-in. 26-cwt. Howitzer Mk I', t2: (no) => `on Carriage, Travelling, Mk I · No. ${no} Howitzer, Siege Battery, Royal Garrison Artillery`,
+      t1: 'Ordnance, B.L. 6-in. 26-cwt. Howitzer Mk I', t2: (no) => `on Carriage, Travelling, Mk I · No. ${no} Howitzer, Siege Battery, ${NATION.heavy.arm}`,
       doc: (no) => `6-inch Howitzer · Siege battery No. ${no}`, pick: () => '6-inch howitzer', bore: 'Down the bore of the 6-inch, from behind the open breech',
       reach: 'the 6-in howitzer', hint: 'The siege battery is laid from its centre, its four howitzers parallel. The corps’ heavy artillery was not under the brigade’s orders; here you direct it as the corps would.',
       // (no shrapnel: a 100-lb shrapnel shell for the 6-in existed, 905 bullets, but nothing found shows the 26-cwt firing it in 1916)
@@ -2245,7 +2247,7 @@ async function main() {
       rangeMax: 9600,
     },
     gun60: {
-      t1: 'Ordnance, B.L. 60-pr. Mk I', t2: (no) => `on Carriage, Field, Mk I · No. ${no} Gun, Heavy Battery, Royal Garrison Artillery`,
+      t1: 'Ordnance, B.L. 60-pr. Mk I', t2: (no) => `on Carriage, Field, Mk I · No. ${no} Gun, Heavy Battery, ${NATION.heavy.arm}`,
       doc: (no) => `60-pounder · Heavy battery No. ${no}`, pick: () => '60-pounder', bore: 'Down the bore of the 60-pounder, from behind the open breech',
       reach: 'the 60-pounder', hint: 'The heavy battery is laid from its centre, its four guns parallel. The corps’ heavy artillery was not under the brigade’s orders; here you direct it as the corps would.',
       ammo: [['he', 'Lyddite, 60 lb', 'Common lyddite, 60 lb, 2 c.r.h., percussion fuze (1916)'], ['shrapnel', 'Shrapnel', 'Shrapnel Mk I, 60 lb, about 990 bullets, time and percussion fuze No. 83: set by the range table to burst short of and above the target']],   // (no gas: the 60-pr chemical shell, Mk Vc, 8 c.r.h., came with the 1917 shells; not modelled)
@@ -2281,7 +2283,7 @@ async function main() {
     return null;
   };
   function syncHeavy() {
-    const b = hbat, t = b.target, fmt = (x) => Math.round(x / 25 * 25).toLocaleString('en-GB'), TY = b.TY, U = hui();
+    const b = hbat, t = b.target, fmt = (x) => Math.round(x / 25 * 25).toLocaleString(NATION.locale), TY = b.TY, U = hui();
     const cname = U.charges[b.charge] || String(b.charge + 1);
     $('scope-gun').textContent = `${HV.id} only`; $('scope-bty').textContent = `${TY.prefix} · 4 ${TY.id === 'how6' ? 'hows' : 'guns'}`;
     document.querySelectorAll('[data-pick]').forEach((e) => {
@@ -2290,14 +2292,14 @@ async function main() {
     });
     $('fire-label').textContent = state.scope === 'gun' ? `Fire ${HV.id}` : `Fire the ${TY.unit.toLowerCase()}`;
     $('sel-heavy-target').value = t.id || '';
-    $('sl-hv-range').value = String(Math.round(b.rangeYds / 25) * 25); $('v-hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} yds`;
+    $('sl-hv-range').value = String(Math.round(b.rangeYds / 25) * 25); $('v-hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} ${RANGE.abbr}`;
     $('sl-hv-defl').value = String(b.defl || 0); $('v-hv-defl').textContent = `${Math.abs(b.defl || 0).toFixed(1)}° ${(b.defl || 0) > 0.05 ? 'right' : (b.defl || 0) < -0.05 ? 'left' : ''}`;
     $('hv-lay-for').textContent = `for the ${TY.unit.toLowerCase()}`;
-    $('hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} yds`;
+    $('hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} ${RANGE.abbr}`;
     $('hv-qe').innerHTML = `${b.qe.toFixed(1)}°<small>${TY.id === 'how6' ? 'charge ' + cname : cname.toLowerCase() + ' charge'}</small>`;
     $('hv-tof').textContent = b.fuzeT ? `${b.tof.toFixed(1)} s, fuze` : `${b.tof.toFixed(0)} s`;
-    $('hv-note').textContent = b.rangeYds > b.maxYds ? `Out of range: ${U.reach} reaches about ${fmt(b.maxYds)} yds with its full charge.`
-      : `${t.id ? `Laid on the ${t.name.toLowerCase()}` : 'Laid by range and line'}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} yds inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
+    $('hv-note').textContent = b.rangeYds > b.maxYds ? `Out of range: ${U.reach} reaches about ${fmt(b.maxYds)} ${RANGE.abbr} with its full charge.`
+      : `${t.id ? `Laid on the ${t.name.toLowerCase()}` : 'Laid by range and line'}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} ${RANGE.abbr} inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
     document.querySelectorAll('[data-hinterval]').forEach((e) => e.classList.toggle('on', +e.dataset.hinterval === state.hInterval));
     document.querySelectorAll('[data-hammo]').forEach((e) => e.classList.toggle('on', e.dataset.hammo === (hbat.ammo || 'he')));
     document.querySelectorAll('[data-hcharge]').forEach((e) => e.classList.toggle('on', e.dataset.hcharge === 'auto' ? hbat.chargeFixed == null : +e.dataset.hcharge === hbat.charge && hbat.chargeFixed != null));
@@ -2393,7 +2395,7 @@ async function main() {
   }
   // ---------------- the fire plan (src/fireplan.js): every battery, its own target and rate ----------------
   {
-    const NAT = { qf18: [['shrapnel', 'Shrapnel'], ['he', 'H.E.']], how45: [['shrapnel', 'Shrapnel'], ['he', 'H.E.'], ['gas', 'Gas']] };
+    const NAT = { qf18: [['shrapnel', 'Shrapnel'], ['he', 'H.E.']], fr75: [['shrapnel', 'Shrapnel'], ['he', 'H.E.']], how45: [['shrapnel', 'Shrapnel'], ['he', 'H.E.'], ['gas', 'Gas']] };
     const field = BATTERY_IDS.map((b) => ({
       id: b, short: b, name: BATTERIES[b].name.replace(' (Howitzer)', ''), sub: BATTERIES[b].sub, kind: typeOf(b) === 'how45' ? 'how45' : 'field',
       pieces: brigade.of(b), centre: layout.centres[b], natures: NAT[typeOf(b)],
@@ -2417,7 +2419,7 @@ async function main() {
       fire: (p) => { p.wantFire = true; }, laying: () => false, barrage: () => false, announce: () => {},
       weight: bat.TY.id === 'how6' ? 1.2 : 0.8,
       // (the target kept, the point laid on moved along the line by the correction)
-      correct: (add, line) => { const t = bat.target, c = bat.centre, dx = t.x - c.x, dz = t.z - c.z, L = Math.hypot(dx, dz) || 1, k = (L + add * 0.9144) / L; heavies.lay(bat, { ...t, x: c.x + dx * k, z: c.z + dz * k }); heavies.setDefl(bat, (bat.defl || 0) + line); },
+      correct: (add, line) => { const t = bat.target, c = bat.centre, dx = t.x - c.x, dz = t.z - c.z, L = Math.hypot(dx, dz) || 1, k = (L + add / PER_M) / L; heavies.lay(bat, { ...t, x: c.x + dx * k, z: c.z + dz * k }); heavies.setDefl(bat, (bat.defl || 0) + line); },
     })) : [];
     fplan = buildFirePlan({
       units: [...field, ...heavy], targets: TARGETS, sched, caption,
@@ -2536,7 +2538,7 @@ async function main() {
   // off its place can be drawn exaggerated (plan.exag), or it would not show at this scale.
   const plan = { on: false, exag: 1, note: '' };
   const PS = 3.6, PCX = 150, PCY = 236;   // pixels per metre; where the gun's place is drawn
-  const fmtAng = (rad) => { const m = Math.round(Math.abs(rad) * 180 / Math.PI * 60); return `${Math.floor(m / 60)}° ${String(m % 60).padStart(2, '0')}′`; };
+  const fmtAng = (rad) => fmtAngle(rad * 180 / Math.PI);
   const drawPlan = () => {
     const L = layable(), pp = L.posts; if (!pp) return;
     const svg = $('tut-plan'), o = L.off || { dx: 0, dz: 0 };
@@ -2704,7 +2706,7 @@ async function main() {
       aimGround(yds) {
         live();
         const b = P.battery, o = orders[b], c = layout.centres[b], how = typeOf(b) === 'how45';
-        const yaw = (o.bearing || 0) - THREE.MathUtils.degToRad(o.defl || 0), r = yds / 1.0936;
+        const yaw = (o.bearing || 0) - THREE.MathUtils.degToRad(o.defl || 0), r = yds / PER_M;
         const x = c.x - Math.sin(yaw) * r, z = c.z - Math.cos(yaw) * r;
         const ci = how ? balOf(b).chargeFor(yds, 'shrapnel') : 0;
         applyTo(b, { yds, aos: THREE.MathUtils.clamp(sightAngle(b, false, H(x, z) - c.y, r, yds, ci, 'shrapnel'), -10, 10) });
@@ -2990,7 +2992,7 @@ async function main() {
     if (!list.length) return;
     const { pos, dir } = boreWorld(), h = new THREE.Vector3(dir.x, 0, dir.z).normalize(), dt = 0.02;
     for (const { ci, qe } of list) {
-      const ch = spec.charges[ci], K = ch.k * AIR.rho, v0 = ch.mv * P.mv * AIR.mvF, e = THREE.MathUtils.degToRad(qe);
+      const ch = chargeOf(spec, ci, P.ammo), K = ch.k * AIR.rho, v0 = ch.mv * P.mv * AIR.mvF, e = THREE.MathUtils.degToRad(qe);
       const p = pos.clone(), v = h.clone().multiplyScalar(v0 * Math.cos(e)).setY(v0 * Math.sin(e)), pts = [p.clone()];
       let t = 0, n = 0;
       while (t < 200) {
@@ -3006,7 +3008,7 @@ async function main() {
       const g = new LineGeometry(); g.setPositions(pts.flatMap((q) => [q.x, q.y, q.z]));
       const line = new Line2(g, mt); line.frustumCulled = false; line.renderOrder = 5;
       cArcs.group.add(line); cArcs.items.push(line);
-      const range = Math.hypot(p.x - pos.x, p.z - pos.z) * 1.0936, desc = Math.round(Math.atan2(-v.y, Math.hypot(v.x, v.z)) * 180 / Math.PI);
+      const range = Math.hypot(p.x - pos.x, p.z - pos.z) * PER_M, desc = Math.round(Math.atan2(-v.y, Math.hypot(v.x, v.z)) * 180 / Math.PI);
       const lab = mkLabel('tlabel burst', `Charge ${ch.name} <b>${sameTarget ? `${qe.toFixed(1)}°` : fmtYds(range)}</b><small>${sameTarget ? `comes down at ${desc}° · ${t.toFixed(0)} s` : `${t.toFixed(0)} s · comes down at ${desc}°`}</small>`);
       // (labelled at its highest point when they all end together, else where it lands)
       const top = pts.reduce((a, q) => (q.y > a.y ? q : a), pts[0]);
@@ -3050,7 +3052,7 @@ async function main() {
   const sosLines = () => {
     for (const b of BATTERY_IDS) {
       const o = orders[b], c = layout.centres[b], S = SOS[b].centre, dx = S.x - c.x, dz = S.z - c.z, D = Math.hypot(dx, dz);
-      const yds = Math.round(D * 1.0936 / 25) * 25, how = typeOf(b) === 'how45';
+      const yds = Math.round(D * PER_M / 25) * 25, how = typeOf(b) === 'how45';
       o.target = ''; o.converge = null; o.mapYds = 0; o.defl = 0;
       o.bearing = Math.atan2(-dx, -dz);
       if (how) o.charge = balOf(b).chargeFor(yds, 'shrapnel');
@@ -3104,7 +3106,7 @@ async function main() {
     Object.assign(mission, { on: true, op, look, t, b });
     // the range and line on the map, from the battery's centre
     const c = layout.centres[b], dx = t.x - c.x, dz = t.z - c.z;
-    mission.mapYds = Math.round(Math.hypot(dx, dz) * 1.0936 / 25) * 25;
+    mission.mapYds = Math.round(Math.hypot(dx, dz) * PER_M / 25) * 25;
     mission.switch = THREE.MathUtils.radToDeg(Math.atan2(-dx, -dz));   // from the zero line, left +
     for (const o of OPS) o.series = {};
     return mission;
@@ -3598,7 +3600,7 @@ async function main() {
       camera.lookAt(aimV);
       camera.rotateOnWorldAxis(Y, -state.glass.yaw);
       camera.rotateX(-state.glass.pitch);
-      const note = `${op.name}: ${op.note} · ${eyeWord()} · ${fmtYds(Math.hypot(aimV.x - op.x, aimV.z - op.z) * 1.0936)} to ${opAimName(op)} · drag to look round${state.glass.naked ? '' : ', scroll to zoom'}`;
+      const note = `${op.name}: ${op.note} · ${eyeWord()} · ${fmtYds(Math.hypot(aimV.x - op.x, aimV.z - op.z) * PER_M)} to ${opAimName(op)} · drag to look round${state.glass.naked ? '' : ', scroll to zoom'}`;
       if (note !== state.glassNote) { $('sight-name').textContent = note; state.glassNote = note; }
     } else if (state.camMode === 'downrange') {
       // field glasses on the target (or where the rounds will fall), with the observer's own look round
@@ -3611,7 +3613,7 @@ async function main() {
       camera.rotateX(-state.glass.pitch);
       // what you are looking at, in the eyepiece caption
       const t = TARGETS.find((x) => x.id === orders[P.battery].target);
-      const note = `${eyeWord()[0].toUpperCase() + eyeWord().slice(1)} ${OP ? 'from the observation post on the crest' : 'from a ladder behind your gun'} · ${t ? t.name : 'where your rounds will fall'}, ${fmtYds(Math.hypot(aimV.x - P.x, aimV.z - P.z) * 1.0936)} from the guns · drag to look round${state.glass.naked ? '' : ', scroll to zoom'}`;
+      const note = `${eyeWord()[0].toUpperCase() + eyeWord().slice(1)} ${OP ? 'from the observation post on the crest' : 'from a ladder behind your gun'} · ${t ? t.name : 'where your rounds will fall'}, ${fmtYds(Math.hypot(aimV.x - P.x, aimV.z - P.z) * PER_M)} from the guns · drag to look round${state.glass.naked ? '' : ', scroll to zoom'}`;
       if (note !== state.glassNote) { $('sight-name').textContent = note; state.glassNote = note; }
     } else if (state.camMode === 'balloonglass') {
       // field glasses from the kite balloon's basket: on the hostile battery (finding the enemy's guns was
@@ -3624,7 +3626,7 @@ async function main() {
       camera.rotateOnWorldAxis(Y, -state.glass.yaw);
       camera.rotateX(-state.glass.pitch);
       const st = balloons.status(camera.position);
-      const note = `${eyeWord()[0].toUpperCase() + eyeWord().slice(1)} from the kite balloon, ${fmtHeight(Math.round(st.alt / 3) * 3)} up · ${t.name}, ${fmtYds(Math.hypot(aimV.x - camera.position.x, aimV.z - camera.position.z) * 1.0936)} off · drag to look round, scroll to zoom · G back to the basket`;
+      const note = `${eyeWord()[0].toUpperCase() + eyeWord().slice(1)} from the kite balloon, ${fmtHeight(Math.round(st.alt / 3) * 3)} up · ${t.name}, ${fmtYds(Math.hypot(aimV.x - camera.position.x, aimV.z - camera.position.z) * PER_M)} off · drag to look round, scroll to zoom · G back to the basket`;
       if (note !== state.glassNote) { $('sight-name').textContent = note; state.glassNote = note; }
     } else if (EYES[state.camMode]) {
       const e = EYES[state.camMode];

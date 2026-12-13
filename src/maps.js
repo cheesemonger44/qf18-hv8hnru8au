@@ -54,6 +54,7 @@ const hillsRear = (x) => 1750 + 0.1 * x + 25 * Math.sin(x / 400);
 // reserve battalion under canvas.
 const plain = {
   id: 'plain',
+  nation: 'british',   // whose guns (src/nation.js)
   name: 'Open farmland, summer',
   sub: 'flat, open country astride the front lines on a summer morning',
   summer: true,
@@ -127,6 +128,7 @@ const plain = {
 // stands at the edge of a wood; a company of infantry coming down a fold of the hill from the village.
 const downs = {
   id: 'downs',
+  nation: 'british',   // whose guns (src/nation.js)
   name: 'Chalk downs, spring',
   sub: 'rolling chalk downland: guns behind a crest, the enemy on the ridges beyond',
   summer: false,
@@ -235,6 +237,7 @@ downs.fold = { depth: 24, width: 115, z0: -2880, z1: -1750 };   // along the tra
 // them. Where, and how many: ASSUMED.
 const hills = {
   id: 'hills',
+  nation: 'british',   // whose guns (src/nation.js)
   name: 'Dry hills, Palestine',
   sub: 'guns on a ridge high above a dry plain, southern Palestine, autumn 1917',
   summer: true,

@@ -14,9 +14,9 @@ import { H } from './ground.js';
 import { zGerman, zBritish, COLUMN } from './front.js';
 import { ENEMY } from './maps.js';
 import { buildAssault } from './assault.js';
-import { fmtRange } from './units.js';
+import { fmtRange, PER_M } from './units.js';
 
-const YD = 1 / 1.0936;
+const YD = 1 / PER_M;   // (metres in the unit of range: lifts and lanes are given in it)
 export const LANE_YDS = 25;
 export const ROUNDS_PER_MIN = 4;
 // how far behind the line the guns are laid on the leading wave keeps (the bursts are 50–100 yds short of it)
@@ -25,8 +25,8 @@ const INFANTRY_BACK_YDS = 150;
 // ctx: { scene, brigade, layOn(piece, x, z), lineMat(opts), mkLabel(cls, html), onLift(b), onEnd(b) }
 export function buildBarrage(ctx) {
   const { scene, brigade } = ctx;
-  // the 18-pounders, right to left as they stand, and their lanes right to left
-  const guns = brigade.pieces.filter((p) => p.type === 'qf18').sort((a, b) => b.x - a.x);
+  // the field guns, right to left as they stand, and their lanes right to left
+  const guns = brigade.pieces.filter((p) => p.type !== 'how45').sort((a, b) => b.x - a.x);
   const LANE = LANE_YDS * YD, xc = THREE.MathUtils.clamp(COLUMN.x, -150, 300);
   const laneX = guns.map((_, i) => xc + ((guns.length - 1) / 2 - i) * LANE);
   const x0 = laneX[laneX.length - 1] - LANE / 2, x1 = laneX[0] + LANE / 2;

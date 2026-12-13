@@ -2,6 +2,7 @@
 // Shared by the gun you are drilling and the rest of the brigade.
 import * as THREE from 'three';
 import { calibrateDrag } from './effects.js';
+import { PER_M } from './units.js';
 
 // Shrapnel practice (18-pr, c. 1914–16): the fuze was set so the shell burst at an "angle of height
 // of burst" of about 15 minutes of arc as seen from the gun, roughly 80 yds short of the target at
@@ -17,17 +18,21 @@ export const fuzeText = (secs) => {
 };
 
 const cache = new Map();
+// The charge a shell is fired with: its own H.E. velocity where the charge gives one (gas goes as H.E.)
+export const chargeOf = (spec, ci, nature) => { const c = spec.charges[ci]; return c.he && nature && nature !== 'shrapnel' ? c.he : c; };
+
 export function ballisticsFor(spec) {
   if (cache.has(spec)) return cache.get(spec);
   // drag calibrated per charge so the tabulated maximum range comes out right
-  for (const c of spec.charges) if (c.k === undefined) c.k = calibrateDrag(c.calib[0], c.calib[1], c.mv, spec.calibH);
+  // (a charge may give the H.E. shell its own velocity and range, c.he: the French 75's lighter H.E. left faster)
+  for (const c of spec.charges) for (const x of [c, c.he]) if (x && x.k === undefined) x.k = calibrateDrag(x.calib[0], x.calib[1], x.mv, spec.calibH);
 
   // (spec.law(v): the drag's change with speed, for a piece whose drag is not the plain square law: see
   // heavies.js, the 60-pounder)
   const law = spec.law || null;
-  const trajectory = (elevDeg, ci = 0, dt = 0.005) => {
+  const trajectory = (elevDeg, ci = 0, dt = 0.005, nature) => {
     const e = THREE.MathUtils.degToRad(elevDeg);
-    const { mv, k: K0 } = spec.charges[ci];
+    const { mv, k: K0 } = chargeOf(spec, ci, nature);
     let vy = mv * Math.sin(e), vz = mv * Math.cos(e), y = spec.muzzleH, z = 0, t = 0, burstT = null, burstZ = 0;
     while (y > 0 && t < 120) {
       const v = Math.hypot(vy, vz), K = law ? K0 * law(v) : K0;
@@ -36,7 +41,7 @@ export function ballisticsFor(spec) {
       if (burstT === null && vy < 0 && y <= z * Math.tan(HOB)) { burstT = t; burstZ = z; }
     }
     if (burstT === null) { burstT = Math.max(0.05, t - 0.02); burstZ = z; }
-    const burstYds = burstZ * 1.0936;
+    const burstYds = burstZ * PER_M;
     const targetYds = burstYds + burstShortYds(burstYds + 80);
     return { range: z, tof: t, burstT, burstZ, targetYds };
   };
@@ -51,8 +56,8 @@ export function ballisticsFor(spec) {
     if (tables[nt][ci]) return tables[nt][ci];
     const T = [];
     for (let qe = 0; qe <= spec.elevMax + 1e-4; qe += spec.tableStep) {
-      const tr = trajectory(qe, ci, spec.tableStep > 0.05 ? 0.01 : 0.005);
-      const y = nt === 'he' ? tr.range * 1.0936 : tr.targetYds;
+      const tr = trajectory(qe, ci, spec.tableStep > 0.05 ? 0.01 : 0.005, nt);
+      const y = nt === 'he' ? tr.range * PER_M : tr.targetYds;
       if (T.length && y < T[T.length - 1][1]) break;
       T.push([qe, y]);
     }
@@ -82,8 +87,8 @@ export function ballisticsFor(spec) {
   // the standard (a worn barrel). line: the bearing it is fired on (radians, 0 = straight ahead, −z).
   // rho: the air's density against the standard (src/air.js); mvFactor includes the charge's temperature.
   // Returns where it lands, relative to the gun (metres, x right, z back) and when.
-  const fly = (elevDeg, ci = 0, line = 0, mvFactor = 1, wx = 0, wz = 0, dt = 0.02, rho = 1) => {
-    const e = THREE.MathUtils.degToRad(elevDeg), { mv } = spec.charges[ci], K0 = spec.charges[ci].k * rho, v0 = mv * mvFactor;
+  const fly = (elevDeg, ci = 0, line = 0, mvFactor = 1, wx = 0, wz = 0, dt = 0.02, rho = 1, nature) => {
+    const e = THREE.MathUtils.degToRad(elevDeg), ch = chargeOf(spec, ci, nature), mv = ch.mv, K0 = ch.k * rho, v0 = mv * mvFactor;
     const hx = -Math.sin(line), hz = -Math.cos(line);
     let vx = v0 * Math.cos(e) * hx, vz = v0 * Math.cos(e) * hz, vy = v0 * Math.sin(e);
     let x = 0, y = spec.muzzleH, z = 0, t = 0, px = 0, py = y, pz = 0;

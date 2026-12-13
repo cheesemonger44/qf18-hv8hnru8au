@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './maps.js';
+import { NATION } from './nation.js';
 import { H } from './ground.js';
 
 import { prism } from './landscape.js';
@@ -42,7 +43,7 @@ export function rearSites() {
   if (!Q) return [];
   const R = Q.railhead;
   return [
-    ...(OPEN ? [] : [{ id: 'support', name: 'Support trench', sub: 'part of the British front system, 175 yds behind the front line', x: 560, z: zBritishSupport(560), view: [40, 25, 90] }]),   // (an open front has none)
+    ...(OPEN ? [] : [{ id: 'support', name: 'Support trench', sub: `part of the ${NATION.adj} front system, 175 yds behind the front line`, x: 560, z: zBritishSupport(560), view: [40, 25, 90] }]),   // (an open front has none)
     { id: 'ads', name: 'Advanced dressing station', sub: 'R.A.M.C.: the wounded brought back from the aid posts in the line', x: Q.ads.x, z: Q.ads.z, view: [26, 14, 34] },
     { id: 'dump', name: 'Ammunition dump', sub: Q.light ? 'shells and cartridges for the guns, at the end of the light railway' : 'shells and cartridges for the guns, brought up by camel convoy and wagon', x: Q.dump.x, z: Q.dump.z, view: [40, 18, 46] },
     { id: 'wagons', name: 'Wagon lines', sub: 'the brigade’s horses, limbers and wagons', x: Q.wagons.x, z: Q.wagons.z, view: [90, 32, 120] },

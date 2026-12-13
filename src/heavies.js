@@ -21,6 +21,7 @@ import { H } from './ground.js';
 import { strip, faceWay, merge, mergeAll, sandbagTexture, spoilTexture } from './trenches.js';
 import { bakeObject, bakeGun, Instancer, Rack } from './bake.js';
 import { ballisticsFor } from './ballistics.js';
+import { PER_M, RANGE } from './units.js';
 import { AIR } from './air.js';
 import { buildHow6, buildShell6, H6, recoilLength } from './heavy/how6.js';
 import { Drill6 } from './heavy/drill6.js';
@@ -168,7 +169,7 @@ export function buildHeavies(scene, m, targets) {
     // the line the battery is laid on, and the elevation for it
     const t = targets.find((x) => x.id === bat.lay) || targets[0];
     const cx = bat.x - 1.5 * bat.interval * YD;
-    const dx = t.x - cx, dz = t.z - bat.z, rangeYds = Math.hypot(dx, dz) * 1.0936;
+    const dx = t.x - cx, dz = t.z - bat.z, rangeYds = Math.hypot(dx, dz) * PER_M;
     const yaw = Math.atan2(-dx, -dz);
     const TY = TYPES[bat.type || 'how6'];
     const B = ballisticsFor(TY.spec);
@@ -212,7 +213,7 @@ export function buildHeavies(scene, m, targets) {
     const c = bat.centre, dx = target.x - c.x, dz = target.z - c.z, B = bat.B, TY = bat.TY;
     const nat = bat.ammo === 'shrapnel' ? 'shrapnel' : 'he';   // (shrapnel is laid by its own table: fuzed to burst short of and above the target)
     bat.target = target;
-    bat.rangeYds = Math.hypot(dx, dz) * 1.0936;
+    bat.rangeYds = Math.hypot(dx, dz) * PER_M;
     // the charge: the smallest that reaches with a little in hand, unless one has been ordered
     const fixed = bat.chargeFixed;
     bat.charge = fixed !== undefined && fixed !== null && B.rangeMax(fixed, nat) >= bat.rangeYds ? fixed : B.chargeFor(bat.rangeYds, nat);
@@ -346,8 +347,8 @@ export function buildHeavies(scene, m, targets) {
   };
   // by range and line: a point that far out along the battery's present line (from its centre)
   out.layRange = (bat, yds) => {
-    const c = bat.centre, yaw = bat.line0 ?? bat.pieces[0].gun.root.rotation.y, d = yds / 1.0936;
-    out.lay(bat, { id: '', name: `by range and line, ${Math.round(yds / 25) * 25} yds`, x: c.x - Math.sin(yaw) * d, z: c.z - Math.cos(yaw) * d, look: 70 });
+    const c = bat.centre, yaw = bat.line0 ?? bat.pieces[0].gun.root.rotation.y, d = yds / PER_M;
+    out.lay(bat, { id: '', name: `by range and line, ${Math.round(yds / 25) * 25} ${RANGE.abbr}`, x: c.x - Math.sin(yaw) * d, z: c.z - Math.cos(yaw) * d, look: 70 });
   };
   // deflection: each howitzer's saddle traversed on its trail (4° either way), right +
   out.setDefl = (bat, deg) => {
