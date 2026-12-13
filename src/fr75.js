@@ -187,7 +187,11 @@ export function build75(m) {
   mesh(latheZ([[0.06, 0.3], [0.082, 0.3], [0.084, 0.0], [0.08, -0.75], [0.06, -0.75]], 40), bronzeMat, gunG);
   mesh(latheZ([[0.06, 0.42], [0.092, 0.42], [0.092, 0.3], [0.06, 0.3]], 40), barrelMat, gunG);
   mesh(latheZ([[0.06, BREECH_Z], [0.108, BREECH_Z], [0.11, 0.42], [0.06, 0.42]], 40), barrelMat, gunG);
-  mesh(cylZ(BLOCK_R + 0.012, BREECH_Z - 0.56, 36), barrelMat, gunG, [0, BLOCK_DY, (BREECH_Z + 0.56) / 2]);   // the recess for the block, below
+  // the housing of the block, bulging below the hoop: open at the back, where the block's own face is the
+  // breech face, a ring of the hoop round it
+  mesh(new THREE.CylinderGeometry(BLOCK_R + 0.012, BLOCK_R + 0.012, BREECH_Z - 0.56, 36, 1, true).rotateX(Math.PI / 2), barrelMat, gunG, [0, BLOCK_DY, (BREECH_Z + 0.56) / 2]);
+  mesh(new THREE.CircleGeometry(BLOCK_R + 0.012, 36), barrelMat, gunG, [0, BLOCK_DY, 0.56], [0, Math.PI, 0]);
+  mesh(new THREE.RingGeometry(BLOCK_R + 0.001, BLOCK_R + 0.012, 36), barrelMat, gunG, [0, BLOCK_DY, BREECH_Z + 0.001]);
   mesh(new THREE.BoxGeometry(0.05, 0.07, 0.12), barrelMat, gunG, [0, -0.15, 0.55]);                          // recoil lug for the piston rod
   for (const [z, r] of [[0.2, 0.084], [-0.4, 0.082], [MUZZLE_Z + 0.06, 0.072]]) for (const s of [-1, 1]) mesh(cylX(0.028, 0.03, 16), m.steel, gunG, [s * (r + 0.015), -0.035, z]);   // the rollers
   mesh(new THREE.BoxGeometry(0.012, 0.03, 0.02), m.steel, gunG, [0, 0.09, 0.25]);                            // front sight on the jacket
