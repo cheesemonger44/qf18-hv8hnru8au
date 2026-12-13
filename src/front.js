@@ -15,6 +15,7 @@ export const CAMP = MAP.camp, RAILHEAD = MAP.railhead, RAIL_HALF = 600;
 export const FRONT_X0 = -3000, FRONT_X1 = 3000;
 // the shelled belt either side of no man's land
 export const [SHELLED_Z0, SHELLED_Z1] = MAP.shelled;
+const LIME = MAP.soil === 'limestone';   // the Meuse heights: limestone under a thin, stony soil (docs/verdun-notes.md)
 // a German field battery dug in at the edge of a wood, well behind their lines
 export const HOSTILE = MAP.hostile;
 // a company of German infantry caught in the open on the track up to their lines, behind the support
@@ -188,13 +189,14 @@ export const SHELLED_GLSL = /* glsl */`
     float density = max(mix(0.3, 0.75, nml) * band, 0.2 * outer);
     // churned earth: blotchy, with chalk showing through in places
     float n1 = hash12(floor(p / 3.0)), n2 = hash12(floor(p / 1.3) + 5.0);
-    vec3 mud = ${MAP.dry ? 'mix(vec3(0.12, 0.10, 0.07), vec3(0.17, 0.145, 0.10), n1 * 0.7 + n2 * 0.3)' : 'mix(vec3(0.074, 0.054, 0.034), vec3(0.112, 0.088, 0.058), n1 * 0.7 + n2 * 0.3)'};
+    vec3 mud = ${MAP.dry ? 'mix(vec3(0.12, 0.10, 0.07), vec3(0.17, 0.145, 0.10), n1 * 0.7 + n2 * 0.3)' : LIME ? 'mix(vec3(0.088, 0.078, 0.062), vec3(0.13, 0.118, 0.096), n1 * 0.7 + n2 * 0.3)' : 'mix(vec3(0.074, 0.054, 0.034), vec3(0.112, 0.088, 0.058), n1 * 0.7 + n2 * 0.3)'};
     col = mix(col, mud, band * mix(0.55, 0.92, nml));
     ${MAP.dry ? '' : `// Chalk country: the shelling has thrown up the chalk from under the topsoil, in pale blotches and streaks
     // over the brown, thickest where the ground is worst; and wetter, darker stretches where water lies
     {
-      float ch = smoothstep(0.58, 0.82, 0.65 * vnS(p / 13.0 + 3.7) + 0.35 * vnS(p / 3.1 + 8.2));
-      col = mix(col, vec3(0.31, 0.29, 0.235) * (0.85 + 0.3 * vnS(p / 1.3)), ch * band * mix(0.35, 0.7, nml));
+      // (on the limestone of the Meuse heights, more of it and paler: rubble of white stone in grey clay)
+      float ch = smoothstep(${LIME ? '0.52, 0.78' : '0.58, 0.82'}, 0.65 * vnS(p / 13.0 + 3.7) + 0.35 * vnS(p / 3.1 + 8.2));
+      col = mix(col, ${LIME ? 'vec3(0.36, 0.335, 0.28)' : 'vec3(0.31, 0.29, 0.235)'} * (0.85 + 0.3 * vnS(p / 1.3)), ch * band * mix(0.4, 0.78, nml));
       float damp = smoothstep(0.55, 0.8, vnS(p / 40.0 + 1.9));
       col *= 1.0 - damp * band * 0.25;
     }`}
@@ -245,7 +247,7 @@ export const SHELLED_GLSL = /* glsl */`
         col = mix(col, ${MAP.dry ? 'vec3(0.03, 0.028, 0.022)' : 'vec3(0.075, 0.074, 0.066)'}, pool * vis);
         gWater = max(gWater, pool * vis);
         // spoil round the lip: in chalk country chalk among the turned earth; an old crater's grown over
-        col = mix(col, mix(${MAP.dry ? 'vec3(0.15, 0.14, 0.115), vec3(0.11, 0.095, 0.07)' : 'vec3(0.26, 0.25, 0.22), vec3(0.085, 0.066, 0.045)'}, vnS(p / 0.6 + h * 5.0)) * (0.8 + 0.4 * hash12(c + 5.3)), spoil * ${MAP.dry ? '0.38' : '0.5'} * vis);
+        col = mix(col, mix(${MAP.dry ? 'vec3(0.15, 0.14, 0.115), vec3(0.11, 0.095, 0.07)' : LIME ? 'vec3(0.36, 0.35, 0.31), vec3(0.12, 0.108, 0.088)' : 'vec3(0.26, 0.25, 0.22), vec3(0.085, 0.066, 0.045)'}, vnS(p / 0.6 + h * 5.0)) * (0.8 + 0.4 * hash12(c + 5.3)), spoil * ${MAP.dry ? '0.38' : '0.5'} * vis);
         ${MAP.dry ? '' : 'col = mix(col, vec3(0.062, 0.066, 0.03), smoothstep(0.0, 1.0, d) * (1.0 - smoothstep(1.0, 1.4, d)) * age * age * 0.5 * vis);'}
         // (a hollow and its lip, a level pool in it; the lip broken up, not a smooth swell)
         float lump = 0.6 + 0.8 * vnS(p / 0.8 + h * 13.0);

@@ -44,6 +44,26 @@ function pchip(points) {
   };
 }
 
+// ravines cut into the ground (MAP.ravines): each a line [[x, z, floor, w], …] along its bottom, the floor's
+// height (and its half-width w, or the ravine's own w) running from the head to the mouth; within w of the
+// line the ground falls to the floor, its sides steepest half-way down, a flat bottom along the line
+const RAVINES = (MAP.ravines || []).map((R) => {
+  const pts = R.pts.map(([x, z, f, w]) => [x, z, f, w ?? R.w]), xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), W = Math.max(...pts.map((p) => p[3]));
+  return { pts, box: [Math.min(...xs) - W, Math.max(...xs) + W, Math.min(...zs) - W, Math.max(...zs) + W] };
+});
+function carve(R, x, z, h) {
+  if (x < R.box[0] || x > R.box[1] || z < R.box[2] || z > R.box[3]) return h;
+  let best = Infinity, f = 0, w = 1;
+  for (let i = 0; i + 1 < R.pts.length; i++) {
+    const [ax, az, af, aw] = R.pts[i], [bx, bz, bf, bw] = R.pts[i + 1], ex = bx - ax, ez = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+    const d = Math.hypot(x - ax - ex * t, z - az - ez * t), wt = aw + (bw - aw) * t;
+    if (d / wt < best) { best = d / wt; f = af + (bf - af) * t; w = wt; }
+  }
+  if (best >= 1 || h <= f) return h;
+  return f + (h - f) * sstep(0.12, 1, best);
+}
+
 let raw = () => 0;
 if (!MAP.flat) {
   const prof = pchip(MAP.profile);
@@ -56,6 +76,7 @@ if (!MAP.flat) {
     const sk = MAP.dry ? sstep(250, 1100, Math.abs(z - 30)) : 1;
     let h = prof(z + shift(x) * sk) * amp(x);
     for (const b of MAP.bumps) { const dx = (x - b.x) / b.r, dz = (z - b.z) / b.r; h += b.h * Math.exp(-(dx * dx + dz * dz)); }
+    for (const R of RAVINES) h = carve(R, x, z, h);
     if (F) {
       const w = sstep(F.z0, F.z0 + 250, z) * (1 - sstep(F.z1 - 250, F.z1, z));
       if (w > 0) { const dx = (x - MAP.trackX(z)) / F.width; h -= F.depth * Math.exp(-dx * dx) * w; }

@@ -11,7 +11,7 @@ import { SHELLED_Z0, SHELLED_Z1, worksMask } from './front.js';
 import { sstep } from './util.js';
 
 const BASE = MAP.dry ? 0 : MAP.summer ? 0.25 : 0.5;
-const TOPSOIL = MAP.dry ? Infinity : MAP.id === 'downs' ? 0.35 : 1.0;   // metres
+const TOPSOIL = MAP.dry ? Infinity : MAP.id === 'downs' ? 0.35 : MAP.soil === 'limestone' ? 0.3 : 1.0;   // metres (on the Meuse heights, limestone: ASSUMED)
 export const soil = { rain: () => 0 };   // (set by main.js: the weather's wet, 0 to 1)
 
 // (x, z) → { wet, mud: 0 to 1, chalk: the depth of topsoil over it, m }

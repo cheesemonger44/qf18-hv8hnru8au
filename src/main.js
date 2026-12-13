@@ -201,7 +201,7 @@ class LabelLayer {
   document.querySelector('.loader-sub').textContent = `${NATION.tagline} · ${MAP.name}`;
   // a French map: the start's words for its guns, and no ammunition tour until the 75's own is written
   if (NATION.id === 'french') {
-    document.querySelector('.start-lede').textContent = 'A French groupe of 75s at Verdun in 1916, with a battery of the next groupe beside it: sixteen guns in four batteries, laid, fired and observed. The French drill, crews and words of command are still to come.';
+    document.querySelector('.start-lede').textContent = 'A French groupe of 75s at Verdun in 1916, with a battery of the next groupe beside it: sixteen guns in four batteries, laid, fired and observed, and served by their French detachments.';
     document.querySelector('[data-start="ammo"]').hidden = true;
     document.querySelector('[data-start="barrage"] small').textContent = 'Three batteries of 75s lay a curtain of shrapnel and lift it forward ahead of the infantry.';
   }
@@ -307,6 +307,7 @@ async function main() {
   emp.seedCraters(craters);   // the enemy's counter-battery fire, from before you arrived
   for (const c of village.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (the village's gardens and yards)
   for (const c of roads.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (round the shelled crossroads)
+  for (const c of targetWorks.lineHoles) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.5 }, { old: true, age: c.age });   // (the front held from shell holes: src/targets.js)
   for (const c of verdun.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age, water: c.age > 0.5 && c.r > 3 });   // (the forts, src/verdun.js)
   // The old craters of the shelled ground, months of it: thickest in no man's land, many over both
   // sides' trench lines, of every size from the field guns' to the heavies' (with water standing in

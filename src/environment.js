@@ -274,7 +274,7 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
         // a cut bank (the sunken road's, src/roads.js, built in this material): bare in its face, the chalk
         // on the downs, earth elsewhere, streaked down the face by the rain
         float cliff = smoothstep(0.3, 0.55, 1.0 - normalize(vWNrm).y);
-        vec3 bare = ${MAP.dry ? 'vec3(0.2, 0.165, 0.12)' : MAP.summer ? 'vec3(0.13, 0.1, 0.07)' : 'vec3(0.35, 0.33, 0.275)'} * (0.78 + 0.3 * mac2) * (0.72 + 0.5 * vnoiseG(vec2(dot(vWPos.xz, vec2(0.7, 0.7)) * 1.3, vWPos.y * 0.25))) * (0.9 + 0.18 * vnoiseG(vWPos.xz * 0.5 + vWPos.y * 2.3));
+        vec3 bare = ${MAP.dry ? 'vec3(0.2, 0.165, 0.12)' : MAP.soil === 'limestone' ? 'vec3(0.3, 0.285, 0.25)' : MAP.summer ? 'vec3(0.13, 0.1, 0.07)' : 'vec3(0.35, 0.33, 0.275)'} * (0.78 + 0.3 * mac2) * (0.72 + 0.5 * vnoiseG(vec2(dot(vWPos.xz, vec2(0.7, 0.7)) * 1.3, vWPos.y * 0.25))) * (0.9 + 0.18 * vnoiseG(vWPos.xz * 0.5 + vWPos.y * 2.3));
         vec3 turf = mix(mix(gcol, fcol, smoothstep(60.0, 150.0, gdist)), bare, cliff);
         #ifdef BANK_TURF
         // (an old bank, src/oldline.js: rough grass on it whatever the field round it, and near the line as wrecked

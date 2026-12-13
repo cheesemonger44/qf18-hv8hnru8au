@@ -11,6 +11,7 @@
 // JavaScript (placing things) and in the ground shader (painting the roads and the shelled belt).
 //   wave(c, [[a, b, p], …]) is  c + Σ a·sin(v / b + p)
 
+import { sstep, mulberry } from './util.js';
 const wave = (c, terms = []) => {
   const f = (v) => { let s = c; for (const [a, b, p] of terms) s += a * Math.sin(v / b + p); return s; };
   // GLSL expression in the variable v
@@ -162,7 +163,13 @@ const downs = {
     lane: downsLane, laneX: [-1050, 467],
     rearRoad: downsRear, rearX: [-3350, 3350],
     // the sunken road: an old lane worn down between chalk banks along the back of the crest (MASEFIELD)
-    roads: [{ id: 'sunken', name: 'The sunken road', kind: 'sunken', pts: [[326, -420], [120, -385], [-150, -340], [-420, -305], [-650, -250]] }],
+    roads: [
+      { id: 'sunken', name: 'The sunken road', kind: 'sunken', pts: [[326, -420], [120, -385], [-150, -340], [-420, -305], [-650, -250]] },
+      // each fort had its road from the town (MICHELIN-1919): the held fort's runs to its gorge; the lost fort's,
+      // from the village up to its gorge, is cut by the lines and lost in the shell holes
+      { id: 'fortroad', name: 'The road to the fort', kind: 'lane', pts: [[640, 80], [900, 60], [1180, -40], [1420, -170], [1590, -290]] },
+      { id: 'oldfort', name: 'The old road to the lost fort', kind: 'old', pts: [[350, -2700], [330, -2860], [300, -3020], [275, -3170]] },
+    ],
   },
   heads: [[-1150, -520], [-640, -256], [-262, -330], [200, -403], [900, -470], [1700, -560]],   // (three open into the sunken road)
   rear: {
@@ -337,8 +344,8 @@ const hills = {
 
 // ---------------- the heights above the Meuse, summer 1916: the French at Verdun ----------------
 // Typical of the right bank at Verdun in the summer of 1916, without being any particular place: a groupe of
-// 75s in a ravine behind the crest of a wooded ridge; in front, another ravine where the lines run, the
-// ground there churned into shell holes; beyond it the next ridge, and on its crest a fort taken by the
+// 75s in a fold behind the crest of a low ridge; in front, a wooded ravine, then a spur where the lines run,
+// the ground there churned into shell holes, then a second ravine; beyond it the next ridge, and on its crest a fort taken by the
 // enemy, like Douaumont in February; a ruined village on its near slope. On the left the ridge falls a
 // hundred metres to the valley of the Meuse, with the river, the canal and the railway along its floor; on
 // the right, on the near ridge, a fort still held. The town lies some miles behind, down the valley,
@@ -346,6 +353,42 @@ const hills = {
 // carried forward from it at night. None of it is a real place: the shape of the ground, the forts, the
 // village and the distances are the demonstration's (ASSUMED), after the Verdun ground described in
 // docs/verdun-notes.md.
+// a ravine's bottom, winding: [x, z, floor, half-width] every 60 m from x0 to x1 (MAP.ravines, src/ground.js)
+const winding = (x0, x1, zf, ff, wf) => {
+  const pts = [], n = Math.ceil(Math.abs(x1 - x0) / 60);
+  for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; pts.push([x, zf(x), ff(x), wf(x)]); }
+  return pts;
+};
+// the Verdun ravines: the two main ones (winding: every 60 m), then the side gullies off them
+function verdunRavines() {
+  const lerp = (x, pts) => { for (let i = 0; i + 1 < pts.length; i++) { const [xa, a] = pts[i], [xb, b] = pts[i + 1]; if (x >= Math.min(xa, xb) && x <= Math.max(xa, xb)) return a + (b - a) * sstep(0, 1, (x - xa) / (xb - xa)); } return x > pts[0][0] ? pts[0][1] : pts[pts.length - 1][1]; };
+  // the further ravine, from its head on the right to the Meuse; the nearer, from its head to where it joins it
+  const B = winding(3000, -2650, (x) => lerp(x, [[3000, -2260], [0, -2120], [-1000, -2000], [-2200, -1430], [-2650, -1440]]) + 48 * Math.sin(x / 520 - 0.9) * sstep(-2400, -1800, x) + 22 * Math.sin(x / 190 + 0.4),
+    (x) => lerp(x, [[3000, -3], [1800, -30], [0, -56], [-2200, -88], [-2650, -104]]), (x) => lerp(x, [[3000, 60], [1800, 180], [0, 240], [-2200, 300], [-2650, 340]]) * (1 + 0.22 * Math.sin(x / 310 + 1.1) + 0.1 * Math.sin(x / 113)));
+  const A = winding(2850, -2200, (x) => lerp(x, [[2850, -880], [0, -1030], [-900, -1080], [-2200, -1430]]) + 55 * Math.sin(x / 430 + 0.6) * sstep(-2100, -1500, x) + 26 * Math.sin(x / 170 + 2.3),
+    (x) => lerp(x, [[2850, -2], [1500, -30], [0, -48], [-2200, -88]]), (x) => lerp(x, [[2850, 55], [1500, 190], [0, 220], [-2200, 290]]) * (1 + 0.22 * Math.sin(x / 280 + 2.6) + 0.1 * Math.sin(x / 127 + 1)));
+  // side gullies: every 400–700 m along each, on one side or the other, slanting back towards the head (they
+  // join downstream), curving, ending in a rounded head, as ravines on limestone do; none where the batteries,
+  // the forts, the village or the observation posts stand
+  const rand = mulberry(1916), out = [{ pts: B }, { pts: A }];
+  const clear = (x, z) => !(Math.abs(x + 40) < 640 && z > -720) && Math.hypot(x - 250, z + 3350) > 330 && Math.hypot(x - 1650, z + 420) > 300
+    && !(Math.abs(x - 350) < 380 && Math.abs(z + 2700) < 200) && Math.hypot(x + 1500, z + 300) > 260 && x < 3100 && x > -2350;
+  for (const main of [A, B]) {
+    for (let k = 3 + Math.floor(rand() * 4); k < main.length - 4; k += 7 + Math.floor(rand() * 5)) {
+      const [xj, zj, fj, wj] = main[k], side = rand() < 0.5 ? -1 : 1, L = 300 + rand() * 450, a = (50 + rand() * 30) * Math.PI / 180;
+      const curl = (rand() < 0.5 ? -1 : 1) * (0.25 + rand() * 0.35);   // (how far it swings off a straight line, and which way)
+      const pts = [];
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6, along = L * t, off = Math.sin(t * Math.PI) * curl * L * 0.35 + (rand() - 0.5) * 18 * t;
+        const x = xj + Math.cos(a) * along * 0.75 + off * side * Math.sin(a), z = zj + side * Math.sin(a) * along - off * Math.cos(a) * 0.5;
+        pts.push([x, z, fj + 3 + (2 - fj) * Math.pow(t, 1.6), wj * (0.6 - 0.15 * t) * (0.85 + 0.3 * rand())]);
+      }
+      if (pts.some(([x, z], i) => i > 1 && !clear(x, z))) continue;
+      out.push({ pts });
+    }
+  }
+  return out;
+}
 const verdunLane = (x) => 520 - 0.12 * x + 10 * Math.sin(x / 230);
 const verdunRear = (x) => 1900 - 0.15 * x + 30 * Math.sin(x / 380 + 1);
 const verdun = {
@@ -355,7 +398,9 @@ const verdun = {
   sub: 'French 75s in a ravine above the Meuse, a fort lost on the ridge in front: Verdun, 1916',
   summer: true,
   flat: false,
-  woods: 0.22,   // (the côtes were wooded: the share of the blocks that are woods, shattered near the front)
+  soil: 'limestone',   // (MICHELIN-1919: "the hard limestone plateau"; the spoil of shell holes pale)
+  holedFront: true,   // (the front lines held from shell holes joined by scraps of trench: src/targets.js)
+  woods: 0.06,   // (a few woods at random; the rest stand on the ravines' sides: woodZones, below)
   zBritish: wave(-1430, [[30, 210, 0.9], [12, 61, 0.2]]),   // (the French front line)
   zGerman: wave(-1690, [[34, 240, 2.2], [12, 70, 0.6]]),
   zSupport: wave(-1900, [[26, 210, 0.4]]),
@@ -373,7 +418,13 @@ const verdun = {
     main: [[600, 3700], [420, 3000], [200, 2300], [60, 1700], [20, 1150], [120, 750], [520, 430], [640, 80], [560, -230], [326, -420]],
     lane: verdunLane, laneX: [-1050, 467],
     rearRoad: verdunRear, rearX: [-2050, 3350],
-    roads: [{ id: 'sunken', name: 'The sunken road', kind: 'sunken', pts: [[326, -420], [120, -385], [-150, -340], [-420, -305], [-650, -250]] }],
+    roads: [
+      { id: 'sunken', name: 'The sunken road', kind: 'sunken', pts: [[326, -420], [120, -385], [-150, -340], [-420, -305], [-650, -250]] },
+      // each fort had its road from the town (MICHELIN-1919): the held fort's runs to its gorge; the lost fort's,
+      // from the village up to its gorge, is cut by the lines and lost in the shell holes
+      { id: 'fortroad', name: 'The road to the fort', kind: 'lane', pts: [[640, 80], [900, 60], [1180, -40], [1420, -170], [1590, -290]] },
+      { id: 'oldfort', name: 'The old road to the lost fort', kind: 'old', pts: [[350, -2700], [330, -2860], [300, -3020], [275, -3170]] },
+    ],
   },
   heads: [[-1150, -520], [-640, -256], [-262, -330], [200, -403], [900, -470], [1700, -560]],
   rear: {
@@ -417,21 +468,34 @@ const verdun = {
     { id: 'hill', kind: 'summit', name: 'Hill OP', x: -1500, z: -300, r: 150, eye: 1.7, serves: ['D'], note: 'on the shoulder of the ridge above the Meuse, looking across the ravine' },
     { id: 'foo', kind: 'trench', name: 'Forward observer', x: 160, eye: 1.15, serves: 'all', note: 'an artillery observer in the French front line, by periscope' },
   ],
-  // the ground along the line of fire: the near ridge, its crest 400 m in front of the guns; the ravine where
-  // the lines run; the far ridge, with the fort on its crest; the plateau beyond
-  profile: [[5000, 45], [3000, 42], [1500, 30], [800, 16], [300, 4], [0, 0], [-200, 9], [-380, 22], [-520, 21],
-    [-700, 8], [-900, -14], [-1100, -32], [-1300, -42], [-1450, -44], [-1560, -48], [-1700, -42], [-1900, -28],
-    [-2200, -6], [-2600, 18], [-2950, 40], [-3300, 58], [-3600, 52], [-4000, 34], [-4400, 40], [-4800, 52],
-    [-5600, 60], [-8000, 55], [-14000, 45]],
+  // the ground along the line of fire (MICHELIN-1919: a limestone plateau cut by deep ravines, narrow ridges
+  // between them): the near ridge, its crest 600 m in front of the guns and only 7 m above them, low enough for
+  // the 75's flat trajectory to clear it at 1,450 m (crest clearance: higher, and the nearer targets could not
+  // be reached); a ravine; a flat-topped spur, the
+  // lines across it; a second ravine; the far ridge, the fort on its crest; the plateau beyond
+  // (the ravines themselves are carved along their own winding courses: ravines, below)
+  profile: [[5000, 45], [3000, 42], [1500, 30], [800, 18], [300, 6], [0, 0], [-200, 1], [-400, 4], [-560, 7], [-680, 7], [-800, 3],
+    [-1000, -1], [-1200, -3], [-1320, -3], [-1450, -1], [-1600, -1], [-1720, -3], [-1900, -5], [-2100, -4], [-2300, -1],
+    [-2450, 3], [-2600, 10], [-2800, 28], [-3000, 44],
+    [-3300, 60], [-3600, 55], [-4000, 38], [-4400, 40], [-4800, 52], [-5600, 60], [-8000, 55], [-14000, 45]],
   bumps: [
     { x: -1500, z: -300, h: 30, r: 430 },     // the shoulder of the ridge above the valley
     { x: 1650, z: -420, h: 42, r: 520 },      // the rise the fort on the right stands on
     { x: 2500, z: -2600, h: 50, r: 700 },
-    { x: -900, z: -2200, h: 26, r: 320 },     // a spur running down from the far ridge
     { x: 1500, z: 900, h: 30, r: 500 },
-    { x: 1300, z: -3300, h: -40, r: 420 },    // a ravine cutting into the far ridge
-    { x: -300, z: -1200, h: -14, r: 260 },    // ravines running down to the valley
-    { x: -1300, z: -1500, h: -22, r: 420 },
+  ],
+  // the ravines' bottoms [x, z, floor, half-width] (ASSUMED): two across the line of fire, winding, narrow at
+  // their heads on the right and widening and deepening to the left, where the nearer runs into the further
+  // before it opens into the Meuse valley, as the Dame ravine runs into the Bras ravine; side gullies
+  // branch off both, joining them at a slant downstream, cutting the ridges into spurs
+  ravines: verdunRavines(),
+  // the woods on the ravines' sides and the valley's (MICHELIN-1919): standing behind the guns; in the shelled
+  // belt, broken trunks and stumps (src/landscape.js). [x, z, r]
+  woodZones: [
+    [-950, 250, 380], [950, 320, 400], [-300, 1300, 350], [900, 1600, 420], [-1750, 900, 450], [-2000, 2600, 450], [-2250, -350, 330],
+    [-480, -880, 300], [450, -900, 320], [1350, -950, 320], [-1500, -950, 360], [2300, -900, 350], [-2250, -1500, 340],
+    [-1200, -2150, 360], [-300, -2200, 330], [800, -2170, 330], [1850, -2200, 380], [1380, -2800, 300], [-930, -2700, 280],
+    [-1450, -3150, 450], [1550, -3550, 420],
   ],
 };
 verdun.fold = { depth: 18, width: 110, z0: -2880, z1: -1750 };

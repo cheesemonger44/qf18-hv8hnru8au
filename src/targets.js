@@ -161,6 +161,29 @@ export function buildTargets(scene) {
   for (const c of oldRoadCrossings()) addGap(c.id === 'support' ? 'zBritishSupport' : 'zBritishReserve', { x: c.x, kind: 'bridge' });
   // (each fire line gets its junctions and bridges)
   for (const f of fireLines) f.gaps = gapsOf.get(f.id) || [];
+  // Verdun, summer 1916 (MAP.holedFront): the front lines were no longer continuous trenches but shell holes
+  // joined by scraps of trench and sandbags (docs/verdun-notes.md). Each front line in pieces 15–50 m long,
+  // kept whole where a communication trench joins, at the machine-gun post and at the observer's post; the
+  // gaps between held from shell holes, overlapping along the line (lineHoles: made by src/craters.js)
+  const lineHoles = [];
+  if (MAP.holedFront) {
+    const r2 = mulberry(1607), out = [], posts = (MAP.ops || []).filter((o) => o.kind === 'trench').map((o) => o.x);
+    for (const f of fireLines) {
+      if (f.id !== 'zBritish' && f.id !== 'zGerman') { out.push(f); continue; }
+      const must = [...f.gaps.map((g) => g.x), ...(f.id === 'zGerman' ? [MAP.mgX] : posts)].sort((p, q) => p - q);
+      for (let x = f.x0; x < f.x1;) {
+        let b = Math.min(f.x1, x + 15 + r2() * 35);
+        for (const m of must) if (m >= x - 12 && m <= b + 12) b = Math.min(f.x1, Math.max(b, m + 16));
+        out.push({ ...f, x0: x, x1: b, gaps: f.gaps.filter((g) => g.x > x && g.x < b) });
+        const next = must.find((m) => m > b);
+        let gap = 18 + r2() * 55;
+        if (next !== undefined && b + gap > next - 16) gap = Math.max(0, next - 16 - b);
+        for (let hx = b + 4; hx < b + gap - 3; hx += 7 + r2() * 6) lineHoles.push({ x: hx, z: f.zf(hx) + (r2() - 0.5) * 6, r: 2.2 + r2() * 1.6, age: 0.1 + r2() * 0.3 });
+        x = b + gap;
+      }
+    }
+    fireLines.length = 0; fireLines.push(...out);
+  }
 
   // Machine-gun post: a concrete emplacement in the German front line; in Palestine a stone sangar (src/trenches.js)
   (MAP.dry ? buildSangar : buildPillbox)(scene, TARGETS.find((q) => q.id === 'mg'), 1);
@@ -300,5 +323,5 @@ export function buildTargets(scene) {
   }
   const wire = buildWire(scene, specs);
 
-  return { targets: TARGETS, works, wire, trenches: trenchWorks, trenchLines: trenchWorks.userData.lines };
+  return { targets: TARGETS, works, wire, trenches: trenchWorks, trenchLines: trenchWorks.userData.lines, lineHoles };
 }

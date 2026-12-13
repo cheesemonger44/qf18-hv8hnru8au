@@ -46,7 +46,7 @@ const blockC = (i, j) => [(i + 0.15 + 0.7 * hh(i, j, 1)) * BS, (j + 0.15 + 0.7 *
 // the zones laid over the strips, last first: the guns' grass, the village and its closes, the woods
 // behind the hostile battery and the camps. kind 0: every strip whose middle is within r; kind 1: a
 // rectangle; kind 2: a rectangle with a hedge round it (a close).
-const ZMAX = 64;
+const ZMAX = 96;
 
 // ---------- field layout, shared by the ground shader (as a texture of zones) and the placing of things ----------
 // sites: other battery positions [{x, z, r}] to be kept as open pasture
@@ -55,6 +55,11 @@ export function buildFields(sites = []) {
   const circle = (x, z, r, t) => zones.push({ kind: 0, x, z, hx: r + 70, hz: r + 70, r, t });
   const rect = (x, z, hx, hz, t, hedged) => zones.push({ kind: hedged ? 2 : 1, x, z, hx, hz, r: 0, t });
   const rand = mulberry(MAP.seed + 5);
+  // woods placed by the map, where the ground puts them (MAP.woodZones: on Verdun, the ravines' sides); first,
+  // so that everything after is laid over them
+  for (const [x, z, r] of MAP.woodZones || []) circle(x, z, r, FIELD.WOOD);
+  // the forts stand in the open, their glacis cleared of trees for their guns' field of fire
+  for (const f of MAP.forts || []) circle(f.x, f.z, f.r * 1.9, FIELD.PASTURE);
   // the hostile battery stands in a meadow at the edge of a wood, which runs on behind it; so do the reserve hutments
   circle(HOSTILE.x, HOSTILE.z - 260, 300, FIELD.WOOD); circle(HOSTILE.x, HOSTILE.z, 110, FIELD.MEADOW);
   circle(CAMP.x, CAMP.z - 250, 280, FIELD.WOOD); circle(CAMP.x, CAMP.z, 120, FIELD.MEADOW);
@@ -663,7 +668,13 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     const step = MAP.dry ? 18 : 15;
     for (let gx = X0; gx < X1; gx += step) for (let gz = Z0; gz < Z1; gz += step) {
       const x = gx + (rand() - 0.5) * step * 0.7, z = gz + (rand() - 0.5) * step * 0.7;
-      if (fields.typeAt(x, z) !== FIELD.WOOD || blocked(x, z) || rand() < 0.12) continue;
+      if (fields.typeAt(x, z) !== FIELD.WOOD || rand() < 0.12) continue;
+      // (a wood in the shelled belt, where the map has them: nothing left but broken, branchless trunks and stumps)
+      if (MAP.woodZones && inWorks(x, z) && !nearTrench(x, z, 8) && !onRoad(x, z) && !nearVillage(x, z) && !nearFarm(x, z)) {
+        if (rand() < 0.4) snags.push({ x, z, s: 0.7 + rand() * 0.5, stump: rand() < 0.5 });
+        continue;
+      }
+      if (blocked(x, z)) continue;
       if (MAP.dry) {   // (in dry country an olive grove, in rows)
         for (const [ox, oz] of [[0, 0], [9, 0], [0, 9], [9, 9]]) if (!inVillageSight(gx + ox, gz + oz) && fields.typeAt(gx + ox, gz + oz) === FIELD.WOOD) plant({ x: gx + ox, z: gz + oz, s: 0.42 + rand() * 0.18, kind: 0 });
         continue;
