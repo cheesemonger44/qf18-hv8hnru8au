@@ -22,6 +22,7 @@ import { buildTrenchLife } from './trenchlife.js';
 import { buildCorn } from './corn.js';
 import { buildHeavies, heavySites } from './heavies.js';
 import { buildVerdun } from './verdun.js';
+import { harassSpots } from './harass.js';
 import { buildHeavyCrews } from './heavy/crew6.js';
 import { heavySteps6 } from './heavy/tutorial6.js';
 import { heavySteps60 } from './heavy/tutorial60.js';
@@ -307,6 +308,7 @@ async function main() {
   emp.seedCraters(craters);   // the enemy's counter-battery fire, from before you arrived
   for (const c of village.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (the village's gardens and yards)
   for (const c of roads.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age });   // (round the shelled crossroads)
+  for (const c of harassSpots(700)) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.4 }, { old: true, age: c.age });   // (the map shelled all over: src/harass.js)
   for (const c of targetWorks.lineHoles) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.5 }, { old: true, age: c.age });   // (the front held from shell holes: src/targets.js)
   for (const c of verdun.craterSpots) craters.add(new THREE.Vector3(c.x, H(c.x, c.z), c.z), { r: c.r, d: c.r * 0.45 }, { old: true, age: c.age, water: c.age > 0.5 && c.r > 3 });   // (the forts, src/verdun.js)
   // The old craters of the shelled ground, months of it: thickest in no man's land, many over both

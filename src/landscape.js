@@ -146,7 +146,7 @@ export function buildFields(sites = []) {
     const r1 = hh(bi * 131 + k2, bj, 10), r2 = hh(bi * 131 + k2, bj, 11);
     const nf = 1 - THREE.MathUtils.smoothstep(Math.abs(cz - FRONTZ), 1200, 3500);
     const wood = MAP.dry ? r2 > 0.95 : hh(bi, bj, 6) < WOODP && !(Math.abs(cx) < 420 && cz < -200 && cz > -5400);
-    let t = wood ? FIELD.WOOD : r2 < 0.1 + 0.55 * nf ? FIELD.FALLOW : r1 < 0.07 ? FIELD.PASTURE : r1 < 0.3 ? FIELD.MEADOW : r1 < 0.66 ? FIELD.STUBBLE : FIELD.PLOUGHED;
+    let t = wood ? FIELD.WOOD : MAP.abandoned || r2 < 0.1 + 0.55 * nf ? FIELD.FALLOW : r1 < 0.07 ? FIELD.PASTURE : r1 < 0.3 ? FIELD.MEADOW : r1 < 0.66 ? FIELD.STUBBLE : FIELD.PLOUGHED;
     // the strip's own hashes (its crop and how ripe: see fieldColour), how far to its edge and the block's
     let g = hh(bi * 131 + k2, bj, 12), g2 = hh(bi * 131 + k2, bj, 16), g3 = hh(bi * 131 + k2, bj, 17);
     const across = v - vlo;
@@ -207,7 +207,7 @@ export const FIELD_GLSL = SHELLED_GLSL + /* glsl */`
     float r1 = hh(cb.x * 131 + k2, cb.y, 10u), r2 = hh(cb.x * 131 + k2, cb.y, 11u);
     float nf = 1.0 - smoothstep(1200.0, 3500.0, abs(cc.y - ${FRONTZ.toFixed(1)}));
     bool wood = ${MAP.dry ? 'r2 > 0.95' : `hh(cb.x, cb.y, 6u) < ${WOODP.toFixed(3)} && !(abs(cc.x) < 420.0 && cc.y < -200.0 && cc.y > -5400.0)`};
-    F.t = wood ? 5 : r2 < 0.1 + 0.55 * nf ? 4 : r1 < 0.07 ? 0 : r1 < 0.3 ? 1 : r1 < 0.66 ? 2 : 3;
+    F.t = wood ? 5 : ${MAP.abandoned ? 'true' : 'false'} || r2 < 0.1 + 0.55 * nf ? 4 : r1 < 0.07 ? 0 : r1 < 0.3 ? 1 : r1 < 0.66 ? 2 : 3;
     F.g = hh(cb.x * 131 + k2, cb.y, 12u);
     F.g2 = hh(cb.x * 131 + k2, cb.y, 16u); F.g3 = hh(cb.x * 131 + k2, cb.y, 17u);
     float across = v - vlo;

@@ -150,6 +150,26 @@ ground (`__qf.H`), with the guns at 0 m.
   - In the summer the fighting was for Fleury, which lay on the line itself. But a village on the line would
     sit in the trenches, and the barrage tour lifts on to the village behind the line.
 
+### Third pass: the ground beyond the belt
+
+Outside the shelled belt the map was still farmland, with crops in strips. It would not have looked like
+that in the summer of 1916. The people were sent away early in the battle; Fleury and the other villages
+were emptied and then destroyed. Both sides' guns searched the ground behind the lines.
+- **Abandoned fields** (`MAP.abandoned`): every field has gone to weeds, with no ploughland, stubble, corn
+  or hay. The old strips show only as changes of colour, with poppies in them.
+- **Light shelling everywhere** (`MAP.harassed`, `src/harass.js`): a map of how heavily each place was
+  shelled. It falls off from the belt over a few kilometres and is heavier round what the guns aimed at: the
+  batteries, the hostile battery, the roads, the heads of the communication trenches, the observation posts,
+  the dumps, the camps and the ravine floors (the weights ASSUMED). The ground shader paints rank grass,
+  turned earth and shell holes by it, in patches. 700 shell holes are also dug where it is heaviest, kept
+  off the roads, the guns, the trenches, the rear's buildings, the village and the river.
+- **The belt's edges** are ragged, up to ±90 m. The same offset is used by the shader and by the code that
+  places trees and stumps (`EDGE` in `src/front.js`), so the two agree.
+- **The path along the ravine**: a path worn along the floor of the nearer ravine, the way the reliefs and
+  carrying parties came up out of sight.
+- Fixed: the fort roads from the first pass had been added to the chalk downs map as well; they are now on
+  Verdun only.
+
 ### Sources for this review
 
 - MICHELIN-1919: *The Battle of Verdun (1914–1918)*, Michelin Illustrated Guides to the Battlefields, 1919:

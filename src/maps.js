@@ -163,13 +163,7 @@ const downs = {
     lane: downsLane, laneX: [-1050, 467],
     rearRoad: downsRear, rearX: [-3350, 3350],
     // the sunken road: an old lane worn down between chalk banks along the back of the crest (MASEFIELD)
-    roads: [
-      { id: 'sunken', name: 'The sunken road', kind: 'sunken', pts: [[326, -420], [120, -385], [-150, -340], [-420, -305], [-650, -250]] },
-      // each fort had its road from the town (MICHELIN-1919): the held fort's runs to its gorge; the lost fort's,
-      // from the village up to its gorge, is cut by the lines and lost in the shell holes
-      { id: 'fortroad', name: 'The road to the fort', kind: 'lane', pts: [[640, 80], [900, 60], [1180, -40], [1420, -170], [1590, -290]] },
-      { id: 'oldfort', name: 'The old road to the lost fort', kind: 'old', pts: [[350, -2700], [330, -2860], [300, -3020], [275, -3170]] },
-    ],
+    roads: [{ id: 'sunken', name: 'The sunken road', kind: 'sunken', pts: [[326, -420], [120, -385], [-150, -340], [-420, -305], [-650, -250]] }],
   },
   heads: [[-1150, -520], [-640, -256], [-262, -330], [200, -403], [900, -470], [1700, -560]],   // (three open into the sunken road)
   rear: {
@@ -389,6 +383,7 @@ function verdunRavines() {
   }
   return out;
 }
+const VR = verdunRavines();
 const verdunLane = (x) => 520 - 0.12 * x + 10 * Math.sin(x / 230);
 const verdunRear = (x) => 1900 - 0.15 * x + 30 * Math.sin(x / 380 + 1);
 const verdun = {
@@ -400,6 +395,8 @@ const verdun = {
   flat: false,
   soil: 'limestone',   // (MICHELIN-1919: "the hard limestone plateau"; the spoil of shell holes pale)
   holedFront: true,   // (the front lines held from shell holes joined by scraps of trench: src/targets.js)
+  harassed: true,   // (the whole map shelled, lightly, more round what the guns aimed at; the belt's edges ragged: src/harass.js)
+  abandoned: true,   // (no one has farmed here since the people were sent away in 1916: every field gone to weeds)
   woods: 0.06,   // (a few woods at random; the rest stand on the ravines' sides: woodZones, below)
   zBritish: wave(-1430, [[30, 210, 0.9], [12, 61, 0.2]]),   // (the French front line)
   zGerman: wave(-1690, [[34, 240, 2.2], [12, 70, 0.6]]),
@@ -424,6 +421,9 @@ const verdun = {
       // from the village up to its gorge, is cut by the lines and lost in the shell holes
       { id: 'fortroad', name: 'The road to the fort', kind: 'lane', pts: [[640, 80], [900, 60], [1180, -40], [1420, -170], [1590, -290]] },
       { id: 'oldfort', name: 'The old road to the lost fort', kind: 'old', pts: [[350, -2700], [330, -2860], [300, -3020], [275, -3170]] },
+      // the path worn along the floor of the nearer ravine, the way the reliefs and the carrying parties came
+      // up, out of sight of the enemy (ASSUMED)
+      { id: 'ravinepath', name: 'The path along the ravine', kind: 'path', pts: VR[1].pts.filter(([x]) => x < 700 && x > -1900).map(([x, z]) => [x, z]) },
     ],
   },
   heads: [[-1150, -520], [-640, -256], [-262, -330], [200, -403], [900, -470], [1700, -560]],
@@ -488,7 +488,7 @@ const verdun = {
   // their heads on the right and widening and deepening to the left, where the nearer runs into the further
   // before it opens into the Meuse valley, as the Dame ravine runs into the Bras ravine; side gullies
   // branch off both, joining them at a slant downstream, cutting the ridges into spurs
-  ravines: verdunRavines(),
+  ravines: VR,
   // the woods on the ravines' sides and the valley's (MICHELIN-1919): standing behind the guns; in the shelled
   // belt, broken trunks and stumps (src/landscape.js). [x, z, r]
   woodZones: [

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildFields, buildLandscape, FIELD_GLSL, FIELD } from './landscape.js';
+import { harassMap } from './harass.js';
 import { windUniforms } from './wind.js';
 import { MAP } from './maps.js';
 import { H, buildTerrain } from './ground.js';
@@ -233,6 +234,7 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     Object.assign(shader.uniforms, uFar);
     shader.uniforms.macroMap = { value: tex.macro };
     shader.uniforms.fieldMap = { value: fields.tex };
+    if (MAP.harassed) shader.uniforms.harassMap = { value: harassMap() };   // (the map shelled all over: src/harass.js)
     shader.uniforms.uGrassC = uGrassC;
     shader.uniforms.uWet = uWet; shader.uniforms.uSnow = uSnow;
     Object.assign(shader.uniforms, WATER_UNIFORMS);   // (the water's surface: src/water.js)
@@ -242,7 +244,7 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;\nvWNrm = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;\nuniform sampler2D macroMap;\nuniform sampler2D fieldMap;\nuniform vec2 uGrassC;\nuniform float uWet;\nuniform float uSnow;\nuniform vec3 uSites[10];\nuniform vec2 uWindDir;\nuniform float uWindStr;\nuniform float uGustPhase;\n' + FIELD_GLSL + WATER_GLSL + `
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;\nuniform sampler2D macroMap;\nuniform sampler2D fieldMap;\n' + (MAP.harassed ? 'uniform sampler2D harassMap;\n' : '') + 'uniform vec2 uGrassC;\nuniform float uWet;\nuniform float uSnow;\nuniform vec3 uSites[10];\nuniform vec2 uWindDir;\nuniform float uWindStr;\nuniform float uGustPhase;\n' + FIELD_GLSL + WATER_GLSL + `
         vec4 noTile(sampler2D samp, vec2 x) {
           float l = vnoiseG(x * 0.37) * 7.0, f = fract(l), ia = floor(l), ib = ia + 1.0;
           vec2 offa = sin(vec2(3.0, 7.0) * ia), offb = sin(vec2(3.0, 7.0) * ib);

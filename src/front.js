@@ -123,7 +123,18 @@ export function shelledBehind(x, z) {
   return (OPEN ? 0.35 : 1) * Math.pow(k, 1.3);
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Where the map is shelled all over (MAP.harassed), the belt's edges are not straight but ragged, reaching
+// further back here and less there: its z moved by EDGE(x, z), up to ±90 m (the same sum as the ground shader's)
+const fr = (v) => v - Math.floor(v);
+const h12 = (x, y) => { let a = fr(x * 0.1031), b = fr(y * 0.1031), c = fr(x * 0.1031); const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fr((a + b) * c); };
+const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+  const a = h12(i, j) + (h12(i + 1, j) - h12(i, j)) * u, b = h12(i, j + 1) + (h12(i + 1, j + 1) - h12(i, j + 1)) * u; return a + (b - a) * v; };
+// the area the map of light shelling covers (src/harass.js): x0, x1, z0, z1
+export const HARASS_BOX = [-3400, 3400, -7000, 3700];
+export const EDGE = MAP.harassed ? (x, z) => (vn(x / 300 + 7, z / 300 + 7) - 0.5) * 140 + (vn(x / 90, z / 90) - 0.5) * 40 : () => 0;
+const EDGE_GLSL = MAP.harassed ? '(vnS(p / 300.0 + 7.0) - 0.5) * 140.0 + (vnS(p / 90.0) - 0.5) * 40.0' : '0.0';
 export function ruinAt(x, z) {
+  z += EDGE(x, z);
   const along = smooth(SHELLED_Z0 - RUIN_BACK, SHELLED_Z0 - 40, z) * (1 - smooth(SHELLED_Z1 + 40, SHELLED_Z1 + RUIN_NEAR, z));
   return along * smooth(FRONT_X0 - 60, FRONT_X0, x) * (1 - smooth(FRONT_X1, FRONT_X1 + 60, x)) * worksMask(x, z);
 }
@@ -133,7 +144,8 @@ export const nearTrench = (x, z, m = 7) => [zBritish(x), zBritish(x) + 160, zGer
 // no hedges or trees: the shelled belt, the hostile battery's position and round the infantry column
 export function inWorks(x, z) {
   if (inRear(x, z)) return true;
-  if (z > SHELLED_Z0 - 15 && z < SHELLED_Z1 + 15 && x > FRONT_X0 - 50 && x < FRONT_X1 + 50 && worksMask(x, z) > 0.15) return true;
+  const ze = z + EDGE(x, z);
+  if (ze > SHELLED_Z0 - 15 && ze < SHELLED_Z1 + 15 && x > FRONT_X0 - 50 && x < FRONT_X1 + 50 && worksMask(x, z) > 0.15) return true;
   if (OPEN && OUTPOSTS.some((ox) => Math.abs(x - ox) < 45 && Math.abs(z - zBritish(ox)) < 30)) return true;
   if (Math.hypot(x - HOSTILE.x, (z - HOSTILE.z) * 1.4) < 60) return true;
   if (Math.hypot(x - COLUMN.x, (z - COLUMN.z) / 1.8) < 60) return true;
@@ -158,14 +170,17 @@ export const SHELLED_GLSL = /* glsl */`
     return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y); }
   ${WORKS_MASK_GLSL}
   vec3 shelling(vec2 p, vec3 col) {
+    float py = p.y + ${EDGE_GLSL};   // (the belt's ragged edges: EDGE)
     float xin = smoothstep(${(FRONT_X0 - 60).toFixed(1)}, ${FRONT_X0.toFixed(1)}, p.x) * (1.0 - smoothstep(${FRONT_X1.toFixed(1)}, ${(FRONT_X1 + 60).toFixed(1)}, p.x));
     xin *= worksMask(p);   // (on an open front, only round the works)
     // the wrecked ground behind the belt on both sides (ruinAt in front.js): crops gone to rank grass,
     // weeds and thistles, the old field pattern all but lost, and old shell holes scattered over it
-    float outer = smoothstep(${(SHELLED_Z0 - RUIN_BACK).toFixed(1)}, ${(SHELLED_Z0 - 40).toFixed(1)}, p.y) * (1.0 - smoothstep(${(SHELLED_Z1 + 40).toFixed(1)}, ${(SHELLED_Z1 + RUIN_NEAR).toFixed(1)}, p.y)) * xin;
+    float outer = smoothstep(${(SHELLED_Z0 - RUIN_BACK).toFixed(1)}, ${(SHELLED_Z0 - 40).toFixed(1)}, py) * (1.0 - smoothstep(${(SHELLED_Z1 + 40).toFixed(1)}, ${(SHELLED_Z1 + RUIN_NEAR).toFixed(1)}, py)) * xin;
     // the forts (MAP.forts): the lost one churned all over like the belt, the held one less
     float fortK = ${(MAP.forts || []).length ? (MAP.forts || []).map((f) => `${f.held === 'german' ? '1.0' : '0.55'} * (1.0 - smoothstep(${(f.r * 1.15).toFixed(1)}, ${(f.r * 1.75).toFixed(1)}, length(p - vec2(${f.x.toFixed(1)}, ${f.z.toFixed(1)}))))`).reduce((a, b) => `max(${a}, ${b})`) : '0.0'};
     outer = max(outer, fortK);
+    ${MAP.harassed ? `// the rest of the map shelled too, lightly, more round what the guns aimed at (src/harass.js), in patches
+    outer = max(outer, texture(harassMap, (p - vec2(${HARASS_BOX[0].toFixed(1)}, ${HARASS_BOX[2].toFixed(1)})) / vec2(${(HARASS_BOX[1] - HARASS_BOX[0]).toFixed(1)}, ${(HARASS_BOX[3] - HARASS_BOX[2]).toFixed(1)})).r * (0.5 + vnS(p / 170.0 + 2.7)));` : ''}
     if (outer <= 0.0) return col;
     float w1 = hash12(floor(p / 5.0)), w2 = hash12(floor(p / 1.7) + 9.0);
     vec3 rank = ${MAP.dry ? 'mix(vec3(0.10, 0.085, 0.05), vec3(0.15, 0.125, 0.075), w1 * 0.7 + w2 * 0.3)' : 'mix(vec3(0.060, 0.064, 0.028), vec3(0.098, 0.084, 0.046), w1 * 0.7 + w2 * 0.3)'};
@@ -176,7 +191,7 @@ export const SHELLED_GLSL = /* glsl */`
       vec3 turned = ${MAP.dry ? 'vec3(0.15, 0.125, 0.085)' : 'vec3(0.085, 0.066, 0.044)'} * (0.85 + 0.3 * vnS(p / 0.8));
       col = mix(col, turned, tp * outer * outer * 0.8);
     }
-    float band = smoothstep(${(SHELLED_Z0 - 40).toFixed(1)}, ${SHELLED_Z0.toFixed(1)}, p.y) * (1.0 - smoothstep(${SHELLED_Z1.toFixed(1)}, ${(SHELLED_Z1 + 40).toFixed(1)}, p.y));
+    float band = smoothstep(${(SHELLED_Z0 - 40).toFixed(1)}, ${SHELLED_Z0.toFixed(1)}, py) * (1.0 - smoothstep(${SHELLED_Z1.toFixed(1)}, ${(SHELLED_Z1 + 40).toFixed(1)}, py));
     band = max(band, fortK);
     band *= xin;
     gChurn = max(band, outer * 0.6);
