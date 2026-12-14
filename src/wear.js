@@ -206,7 +206,7 @@ export function buildWear(scene, { brigade, heavies, craters }) {
   // ---- the blast marks, a fan to each gun ----
   // L: how far the mark reaches from the muzzle; half: its half-angle (ASSUMED: the 60-pounder's long
   // reach is its heavy charge low over the ground; the howitzers', fired high, the shortest)
-  const SIZE = { qf18: [15, 0.5], how45: [10, 0.6], how6: [14, 0.6], gun60: [24, 0.42] };
+  const SIZE = { qf18: [15, 0.5], how45: [10, 0.6], how6: [14, 0.6], gun60: [24, 0.42], bange155: [27, 0.42], rim155: [15.5, 0.55] };
   const fanTex = fanTexture();
   const fanGeo = (L, half) => {
     const NA = 10, NR = 8, v = [], uvs = [], idx = [];

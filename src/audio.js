@@ -317,7 +317,7 @@ export class Audio {
     // the full charge (lb of cordite) and muzzle velocity of each: the 6-in's 4 lb 11¾ oz (1919 handbook) and
     // the 60-pr's 9 lb 7 oz (1909 handbook); the 18-pr's and the 4.5-in's are not in the notes (ASSUMED about
     // 1¾ and 2 lb). A lower charge is taken as smaller in proportion to the square of its velocity.
-    const G = { qf18: { lb: 1.7, mv: 492 }, how45: { lb: 2.0, mv: 305 }, how6: { lb: 4.73, mv: 378 }, gun60: { lb: 9.44, mv: 634 }, bange155: { lb: 10.1, mv: 561 } }[type] || { lb: 1.7, mv: 492 };
+    const G = { qf18: { lb: 1.7, mv: 492 }, how45: { lb: 2.0, mv: 305 }, how6: { lb: 4.73, mv: 378 }, gun60: { lb: 9.44, mv: 634 }, bange155: { lb: 10.1, mv: 561 }, rim155: { lb: 2.4, mv: 291 } }[type] || { lb: 1.7, mv: 492 };
     const mv = o.mv || G.mv, full = o.full || G.mv;
     const m = G.lb / 1.7 * Math.min(1, (mv / full) ** 2), S = Math.cbrt(m), mach = mv / 343;
     const heavy = S > 1.25;
@@ -383,7 +383,7 @@ export class Audio {
       this.#nz(out, s(stop + 0.05), { buf: this.brown, dur: run, type: 'bandpass', f0: 420, f1: 260, q: 1.6, peak: 0.08 });   // the springs
       this.#clank(out, s(0.25), { freqs: [60, 130, 260], q: 3, peak: 0.3, ring: 0.05, thud: 0.8, thudF: 110 });          // the carriage settling on its wheels and spade
       this.#clank(out, s(home), { freqs: [130, 280, 560], q: 5, peak: 0.3, ring: 0.05, thud: 0.5, thudF: 170 });         // run out
-    } else if (type === 'how6') {
+    } else if (type === 'how6' || type === 'rim155') {
       this.#nz(out, s(0.02), { dur: stop, type: 'bandpass', f0: 800, f1: 450, q: 1.1, peak: 0.18 });
       this.#clank(out, s(stop), { freqs: [80, 170, 350], q: 4, peak: 0.3, ring: 0.08, thud: 0.6, thudF: 120 });
       this.#clank(out, s(0.22), { freqs: [70, 150, 300], q: 3, peak: 0.3, ring: 0.05, thud: 0.85, thudF: 100 });          // the spade driven into the ground

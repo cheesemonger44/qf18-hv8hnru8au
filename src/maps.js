@@ -444,9 +444,12 @@ const verdun = {
   mgX: -380,
   // the army's heavy artillery behind the groupe: a battery of four 155 L de Bange, 25 yds apart, about 1,500 m
   // behind the 75s, on the far side of the road up from the town (ASSUMED: where such a battery stood is not
-  // recorded). The Rimailho is still to come.
+  // recorded). A battery of four Rimailhos by the held fort, on its reverse slope: in 1916 the Rimailhos of
+  // the 106e RAL fought by Fort Souville (docs/rim155-notes.md); here about 2.7 km from the German support
+  // line, inside the 4,000 m they kept to (the place itself ASSUMED).
   heavies: {
     bange: { id: 'bange', type: 'bange155', name: 'Batterie de 155 L', sub: '4 × 155 L de Bange mle 1877 · artillerie lourde', x: 1000, z: 1500, interval: 25, lay: 'battery' },
+    rim: { id: 'rim', type: 'rim155', name: 'Batterie de 155 C', sub: '4 × 155 C Rimailho mle 1904 TR · artillerie lourde', x: 1350, z: 250, interval: 22, lay: 'support' },
   },
   // what the rear is called here (src/roadplan.js, src/rear.js): everything came up the one road from Bar-le-Duc,
   // the Voie Sacrée, by lorry, and beside it by the metre-gauge Meusien railway, to the town; forward of it

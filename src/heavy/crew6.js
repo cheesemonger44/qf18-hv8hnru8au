@@ -386,8 +386,9 @@ export function buildHeavyCrews(scene, heavies, opts = {}) {
   let seed = 3100;
   // (the 60-pounder and the de Bange are served alike: src/heavy/crew60.js, src/heavy/crewbange.js)
   const dets = heavies.pieces.map((p) => {
-    const men = ROLES6.map((r) => new Man(geos[r], mats, seed++));
-    const det = p.type === 'gun60' || p.type === 'bange155' ? new Det60(p, men, p.drill) : new Det6(p, men, p.drill);
+    const roles = p.TY.names ? Object.keys(p.TY.names) : ROLES6;
+    const men = roles.map((r) => new Man(geos[r], mats, seed++));
+    const det = p.TY.Det ? new p.TY.Det(p, men, p.drill) : p.type === 'gun60' || p.type === 'bange155' ? new Det60(p, men, p.drill) : new Det6(p, men, p.drill);
     group.add(det.group);
     return det;
   });
@@ -395,7 +396,7 @@ export function buildHeavyCrews(scene, heavies, opts = {}) {
     group, dets, visible: true,
     setVisible(on) { crew.visible = on; group.visible = on; },
     // every man, with what he is called (for the labels in main.js)
-    men: dets.flatMap((d) => ROLES6.map((r) => { const N = d.p.type === 'gun60' ? NAMES60 : d.p.type === 'bange155' ? NAMES155 : NAMES6; return [d.R[r], [`${N[r][0]}`, `${d.p.bat.short} No. ${d.p.no} · ${N[r][1]}`]]; })),
+    men: dets.flatMap((d) => Object.keys(d.R).map((r) => { const N = d.p.TY.names || (d.p.type === 'gun60' ? NAMES60 : d.p.type === 'bange155' ? NAMES155 : NAMES6); return [d.R[r], [`${N[r][0]}`, `${d.p.bat.short} No. ${d.p.no} · ${N[r][1]}`]]; })),
     update(dt, t, camera) {
       if (!crew.visible) return;
       crew.frame = (crew.frame || 0) + 1;

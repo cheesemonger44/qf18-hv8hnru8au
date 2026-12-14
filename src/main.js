@@ -221,7 +221,7 @@ async function main() {
   const layout = brigadeLayout();
   const q = new URLSearchParams(location.search).get('gun') || '';
   const startId = /^[A-D][1-4]$/i.test(q) ? q.toUpperCase() : q === 'how45' ? 'D1' : 'A1';
-  const startHeavy = /^[SHL][1-4]$/i.test(q) ? q.toUpperCase() : null;
+  const startHeavy = /^[SHLR][1-4]$/i.test(q) ? q.toUpperCase() : null;
   // ---------------- renderer ----------------
   const app = $('app');
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -2148,7 +2148,7 @@ async function main() {
           if (s.nature === 'he' && trenchDamage(bp, s.unit === 'S' ? 2.0 : 1.6, craters.last)) craters.changed = true; },   // (the 6-in's burst and the 60-pr's: src/heavies.js)
         onFire: (pos, p) => {
           // a heavy gun shakes you harder, and further off: the 60-pr most (its 9½ lb of cordite), then the 6-in
-          const S = { gun60: 1.77, bange155: 1.8 }[p.type] || 1.41, dd = camDist(pos);
+          const S = { gun60: 1.77, bange155: 1.8, rim155: 1.5 }[p.type] || 1.41, dd = camDist(pos);
           // (felt further off than a field gun: the ground carries a heavy gun's shock a long way)
           state.blast = { pos: pos.clone(), time: clockT }; shake(Math.min(3.0, 10 * S * S / (dd + 3)), Math.min(3.0, 22 * (S - 1) * S / (dd + 8))); feel(S, dd);
           state.hRounds = (state.hRounds || 0) + 1; $('hv-rounds').textContent = state.hRounds;
@@ -2161,6 +2161,7 @@ async function main() {
     const has = (id) => heavies.batteries.some((b) => b.TY.id === id);
     if (has('how6')) document.querySelectorAll('[data-siege]').forEach((e) => { e.hidden = false; });
     if (has('bange155')) document.querySelectorAll('[data-bange]').forEach((e) => { e.hidden = false; });
+    if (has('rim155')) document.querySelectorAll('[data-rim]').forEach((e) => { e.hidden = false; });
     document.querySelector('.gunmap').classList.add('with-siege');
     if (heavies.batteries.some((b) => b.TY.id === 'gun60')) { document.querySelectorAll('[data-heavy60]').forEach((e) => { e.hidden = false; }); document.querySelector('.gunmap').classList.add('with-heavy60'); }
     const sel = $('sel-heavy-target');
@@ -2227,6 +2228,23 @@ async function main() {
       ['cingoli', 'Wheel belts', 'Bonagente plates round the tyres, from 1914: no platform to build'],
       ['wheel', 'Wheel', 'behind it, the ramps it runs back up'],
     ];
+    // the Rimailho's (docs/rim155-notes.md)
+    const PARTS_RIM = [
+      ['barrel', 'Obusier de 155 C mle 1904 TR', 'the de Bange 155 C barrel of 1881 · 2.4 m, 15.5 calibres · with its brake and sleeve 1,175 kg, all recoiling'],
+      ['screw', 'Breech screw', 'two threaded and two plain sectors · opened by the recoil itself, the spent case still hooked on its face'],
+      ['volet', 'Volet', 'the screw\u2019s carrier, on two rods: held back by the catch as the barrel runs out'],
+      ['rods', 'Rods', 'the tiges: a rack on the right one closes the breech · fragile: the breakdowns of 1914–16'],
+      ['tray', 'Loading tray', 'the planchette: rises into line with the bore as the barrel runs out'],
+      ['closeWheel', 'Closing handwheel', 'the tireur: drives the rods forward, the case pushing the shell home, the screw turned shut'],
+      ['brake', 'Recoil brake', 'hydropneumatic · 1.40 m level, 0.90 m at 41°, changing with the elevation by itself'],
+      ['cradle', 'Cradle', 'the barrel and brake slide back in it'],
+      ['arc', 'Elevating arc', 'toothed, on the right · 0° to +41°'],
+      ['elevWheel', 'Elevating handwheel', 'the tireur, with the range drum beside it'],
+      ['equil', 'Equilibrator', 'compressed air: carries the weight of the barrel as it elevates'],
+      ['sight', 'Independent sight', 'on the left, the pointeur seated at it; corrects for drift'],
+      ['trail', 'Trail', 'traversed by sliding the carriage along its axle: 100 millièmes in all'],
+      ['wheel', 'Wheel', 'wood · about 1.5 m · no shield'],
+    ];
     // the 60-pounder's (docs/research-60pdr.md)
     const PARTS60 = [
       ['barrel', 'Gun', '5-in, wire-wound · 168 in long, 32 calibres of bore'],
@@ -2247,7 +2265,7 @@ async function main() {
       ['brake', 'Brake', 'a swinging arm on each wheel'],
     ];
     for (const hp of heavies.pieces) {
-      for (const [k, title, sub] of ({ gun60: PARTS60, bange155: PARTS155 }[hp.type] || PARTS)) {
+      for (const [k, title, sub] of ({ gun60: PARTS60, bange155: PARTS155, rim155: PARTS_RIM }[hp.type] || PARTS)) {
         const o = mkLabel('plabel', `${title}<small>${sub}</small>`);
         hp.gun.anchors[k].add(o);
         o.userData.heavyPiece = hp; o.userData.key = k;
@@ -2292,8 +2310,20 @@ async function main() {
     rearhigh: [[0.6, 8.0, 13], [0, 0, -9]],
     posts: [[1.6, 2.9, 6.0], [-8, 0.8, -28]],
   };
+  // and round a Rimailho (the breech face 0.93 m behind the axle, 1.66 m up level)
+  const HVIEWS_RIM = {
+    overview: [[-5.8, 2.8, 5.6], [0, 1.3, 0.3]],
+    breech: [[1.7, 2.3, 3.4], [0, 1.45, 1.2]],
+    breechHigh: [[1.5, 3.2, 3.4], [0, 1.25, 1.2]],
+    side: [[-9.0, 1.7, 0.6], [0, 1.15, 0.6]],
+    front: [[2.6, 1.8, -6.0], [0, 1.5, -1.0]],
+    sights: [[-1.6, 2.2, 2.4], [-0.42, 1.5, 0.8]],
+    crew: [[-7.5, 4.2, 9.5], [0, 0.7, 2.0]],
+    rearhigh: [[0.6, 7.5, 13], [0, 0, -9]],
+    posts: [[1.6, 2.7, 6.0], [-8, 0.8, -28]],
+  };
   // (whichever the piece you are with)
-  const HVIEWS = new Proxy({}, { get: (_, k) => (HV && { gun60: HVIEWS60, bange155: HVIEWS155 }[HV.type] || HVIEWS6)[k] });
+  const HVIEWS = new Proxy({}, { get: (_, k) => (HV && { gun60: HVIEWS60, bange155: HVIEWS155, rim155: HVIEWS_RIM }[HV.type] || HVIEWS6)[k] });
   // what the page says of each kind of heavy piece
   const HUI = {
     how6: {
@@ -2320,6 +2350,14 @@ async function main() {
       ammo: [['he', 'Obus allongé', 'Obus allongé mle 1890, 43 kg, 10.3 kg of melinite, percussion fuze mle 1899/15']],
       charges: ['Normale', 'Renforcée'], chargeTip: 'Normal charge, 3.2 kg of Poudre B (470 m/s, 9,000 m); the stronger charge of 1915 (561 m/s, 11,900 m). Laid on a target, the battery takes the normal charge if it reaches, unless you choose one.',
       rangeMax: 11900,
+    },
+    rim155: {
+      t1: 'Obusier de 155 C mle 1904 TR (Rimailho)', t2: (no) => `quick-firing, on its wheels · No. ${no} howitzer, Batterie de 155 C, ${NATION.heavy.arm}`,
+      doc: (no) => `155 C Rimailho · No. ${no}`, pick: () => '155 C Rimailho', bore: 'Down the bore of the Rimailho, from behind the open screw',
+      reach: 'the Rimailho', hint: 'The first quick-firing heavy howitzer: a recoil brake, a breech that opens itself as the barrel runs out, five or six rounds a minute. Meant for trenches and shelters, at short range. Laid from the battery\u2019s centre, its four howitzers parallel.',
+      ammo: [['he', 'Obus allongé', 'Obus allongé mle 1890, 43 kg, 10.3 kg of melinite, percussion fuze']],
+      charges: ['Réduite', 'Normale'], chargeTip: 'The charge in its brass case: 0.9 kg of Poudre B (263 m/s, assumed), or 1.1 kg (291 m/s, 6,280 m). The full charge broke breeches and rods, and was avoided: in practice the range was about 4,000 m. Laid on a target, the battery takes the reduced charge if it reaches, unless you choose one.',
+      rangeMax: 6280,
     },
   };
   const hui = () => HUI[HV ? HV.type : 'how6'];
@@ -2353,7 +2391,7 @@ async function main() {
     const b = hbat, t = b.target, fmt = (x) => Math.round(x / 25 * 25).toLocaleString(NATION.locale), TY = b.TY, U = hui();
     const cname = U.charges[b.charge] || String(b.charge + 1);
     $('scope-gun').textContent = `${HV.id} only`; $('scope-bty').textContent = `${TY.prefix} · 4 ${TY.id === 'how6' ? 'hows' : 'guns'}`;
-    const chW = (c) => TY.id === 'how6' ? 'charge ' + c : TY.id === 'bange155' ? 'charge ' + c.toLowerCase() : c.toLowerCase() + ' charge';
+    const chW = (c) => TY.id === 'how6' ? 'charge ' + c : TY.id === 'bange155' || TY.id === 'rim155' ? 'charge ' + c.toLowerCase() : c.toLowerCase() + ' charge';
     document.querySelectorAll('[data-pick]').forEach((e) => {
       e.classList.toggle('on', e.dataset.pick === HV.id);
       e.classList.toggle('fires', state.scope === 'gun' ? e.dataset.pick === HV.id : e.dataset.pick[0] === HV.id[0]);
@@ -2446,7 +2484,7 @@ async function main() {
   }
   // any gun by its id: A1–D4, or S1–S4 (the siege battery)
   function selectAny(id, opts) {
-    if (heavies && /^[SHL][1-4]$/.test(id) && heavies.byId(id)) return selectHeavy(heavies.byId(id), opts);
+    if (heavies && /^[SHLR][1-4]$/.test(id) && heavies.byId(id)) return selectHeavy(heavies.byId(id), opts);
     return selectPiece(id, opts);
   }
   // fire the siege battery, or your howitzer: each fires when it is loaded and laid; resolves when every
@@ -3203,13 +3241,13 @@ async function main() {
   }
   function openTutorial(kind = 'lay') {
     if (P.busy) return;
-    if (HV && HV.type === 'bange155') selectAny(P.id, { fly: false });   // (the de Bange has no tour yet: the field gun's)
+    if (HV && (HV.type === 'bange155' || HV.type === 'rim155')) selectAny(P.id, { fly: false });   // (the French heavies have no tour yet: the field gun's)
     showPanel(null);
     if (kind === 'mission') { startMission(); STEPS = fireMissionSteps({ BATTERIES, how: P.type === 'how45' }); }
     else if (kind === 'ammo') STEPS = ammunitionSteps(P.type);
     else if (kind === 'night') STEPS = nightSteps();
     else if (kind === 'supply') STEPS = supplySteps(supplyRoute, roads);
-    else STEPS = HV && HV.type !== 'bange155' ? (HV.type === 'gun60' ? heavySteps60 : heavySteps6)({ fireWithCam: fireWithCamHeavy }) : LAY_STEPS;
+    else STEPS = HV && HV.type !== 'bange155' && HV.type !== 'rim155' ? (HV.type === 'gun60' ? heavySteps60 : heavySteps6)({ fireWithCam: fireWithCamHeavy }) : LAY_STEPS;
     tut.open = true;
     document.body.classList.add('touring');
     $('tutorial').hidden = false;

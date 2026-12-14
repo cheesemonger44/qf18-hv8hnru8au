@@ -47,10 +47,11 @@ be checked before any figure from them goes into the map:
 - A fourth battery of 75s where the British maps have their howitzers, until the French howitzers are built.
 - The rear (dump, wagon lines, camp, yard) is laid out as on the chalk downs map.
 
+The French heavies: the de Bange battery behind the 75s ([bange155-notes.md](bange155-notes.md)); the Rimailho battery by the held fort, on its reverse slope ([rim155-notes.md](rim155-notes.md)).
+
 ## Not yet
 
 - French infantry, and French words at the observation and command posts: British figures and words stand in.
-- The Rimailho. (The de Bange battery stands behind the 75s: [bange155-notes.md](bange155-notes.md).)
 - Lorries on the road; the Meusien itself (off the map, behind the town).
 - The Fleury–Vaux narrow-gauge railway along a ravine.
 

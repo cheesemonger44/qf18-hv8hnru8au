@@ -12,6 +12,7 @@
 //   src/guns/qf18.js, src/guns/how45.js, src/effects.js, src/heavies.js   range table figures, velocities, charges
 //   docs/french-artillery-sources.md  the French 75 mm mle 1897 (its keys: FS-75, HOA-1920, KELLY-1920 and others)
 //                                     and the 155 L de Bange mle 1877 (FS-155L, W-155L, BASART, GASCOUIN-1920)
+//                                     and the 155 C Rimailho mle 1904 TR (FS-RIM, W-RIM, P1418, GUD-HFH)
 // A figure that is not in those is null and shows as a dash. Nothing is filled in by guesswork.
 //
 // ADDING A GUN: append an entry to GUNS below. It needs
@@ -36,6 +37,7 @@ import { buildHow6 } from './heavy/how6.js';
 import { buildGun60 } from './heavy/gun60.js';
 import { build75 } from './fr75.js';
 import { buildBange155 } from './heavy/bange155.js';
+import { buildRim155 } from './heavy/rim155.js';
 import { bakeGun } from './bake.js';
 
 const $ = (id) => document.getElementById(id);
@@ -314,6 +316,46 @@ const GUNS = [
       somme: f('140 on 18 km', FR('GASCOUIN-1920 pp. 169–170'), 'the French sector of the Somme; the OCR reads 440'),
     },
   },
+  {
+    id: 'rim155', name: '155 C Rimailho mle 1904 TR', short: '155 C', sub: 'Heavy howitzer · French artillery', colour: '#c97f94',
+    build: (m) => { const g = buildRim155(m); bakeGun(g, g.keep); return g; },
+    pose: (g, deg) => {
+      Object.assign(g, { travDeg: 0, recoilPos: 0, breechT: 0 });
+      g.setElev(deg);
+    },
+    elevMax: 41,
+    mapYdsBehind: null,   // on the Verdun map, not the summer farmland
+    // 6,280 m with the full charge; about 4,000 m in practice, the full charge avoided (GUD-HFH)
+    ranges: { max: 6868, charges: [{ n: 'full', yds: 6868 }], alt: 'about 4,374 yds (4,000 m) in practice: the full charge broke breeches and rods (GUD-HFH)' },
+    stats: {
+      designation: 'Obusier de 155 C mle 1904 TR (Rimailho)',
+      kind: 'Heavy field howitzer, quick-firing',
+      arm: f('French heavy artillery: 104 in 26 batteries of four in 1914; 23 left in November 1918', FR('P1418')),
+      calibre: f('155 mm (6.1 in)', FR('FS-RIM')),
+      barrel: f('2.4 m (7 ft 10 in), 15.5 calibres: the de Bange 155 C barrel of 1881. With its brake and sleeve 1,175 kg', FR('FS-RIM')),
+      breech: f('Interrupted screw, two threaded and two plain sectors, on a carrier on two rods: opened by the recoil itself, closed by a handwheel that drove the case and shell home', FR('FS-RIM')),
+      weight: f('3,100–3,200 kg (about 3 tons 1 cwt)', FR('FS-RIM; W-RIM')),
+      length: f('4.75 m (15 ft 7 in)', FR('FS-RIM')),
+      boreH: f('Trunnions 1.5 m (4 ft 11 in)', FR('FS-RIM')),
+      wheels: f(null, null, 'not found; about 1.5 m is drawn'),
+      track: f('1.47 m (4 ft 10 in)', FR('FS-RIM')),
+      shield: f('None', null, 'the photographs show none'),
+      shell: f('Obus allongé mle 1890, 43 kg (95 lb), 10.3 kg of melinite', FR('FS-RIM')),
+      natures: f('H.E.; shrapnel', FR('W-RIM')),
+      loading: f('Semi-fixed: the shell laid on the tray, the charge of Poudre B, 0.9 or 1.1 kg, in a brass case hooked on the screw', FR('FS-RIM')),
+      mv: f('291 m/s (955 ft/s) with the full charge', FR('FS-RIM')),
+      range: f('6,280 m (6,868 yds); in practice about 4,000 m', FR('FS-RIM; GUD-HFH')),
+      elev: f('0° to +41°', FR('W-RIM'), 'fr.wikipedia gives +43°'),
+      trav: f('100 millièmes (about 5.6°), the carriage sliding on its axle', FR('FS-RIM')),
+      recoil: f('Hydropneumatic brake: 1.40 m level, 0.90 m at the greatest elevation; compressed-air equilibrator', FR('FS-RIM')),
+      detachment: f('Nine: chef de pièce, pointeur, tireur, chargeur, two pourvoyeurs, artificier, two auxiliaires', FR('P1418'), 'the 1922 drill for the 155 C Schneider; the 1913 drill for this piece not read'),
+      laying: f('An independent sight on the left, the pointeur seated; drift corrected on it', FR('FS-RIM')),
+      rofNormal: f('5 rounds a minute', FR('FS-RIM')),
+      rofMax: f('6 a minute', FR('W-RIM; P1418'), 'in 1914 batteries broke down firing too long at that rate'),
+      tasks: f('Trenches and shelters at short range; at Verdun in 1916 by Fort Souville, breaking down more and more often', FR('W-RIM; P1418')),
+      somme: f(null, null, 'not found'),
+    },
+  },
 ];
 
 // The table's rows: [key, heading]; a key of null starts a section.
@@ -382,6 +424,7 @@ function buildSources() {
     '<b>18-pounder:</b> the Mk I carriage drawings, Wikipedia and a militaria article, as listed in the README’s <i>How accurate is the 18-pounder?</i>; <i>Handbook for the 18-pr Q.F. Gun</i>, 1913 (recoil); the range table (6,525 yds at 16°).',
     '<b>4.5-inch howitzer:</b> the 4.5-in. How. Mk II range table (charges, velocities, ranges); <i>Handbook for the 4.5-inch Q.F. Howitzer</i>, 1915 (dimensions, the breech mechanism, the cradle and its recoil gear); museum photographs (the shield and the breech).',
     '<b>155 L de Bange:</b> the French sources gathered in docs/french-artillery-sources.md (FS-155L, W-155L after Vauvillier, BASART, Gascouin 1920); the photographs in the album <i>Matériel de l’artillerie</i>. Its drill of 1916 has not been found.',
+    '<b>155 C Rimailho:</b> the French sources gathered in docs/rim155-notes.md: a period <i>cours d’artillerie</i> quoted by Fort’Séré (FS-RIM), Wikipedia (W-RIM), the forum Pages 14-18 (P1418) and Gudmundsson’s <i>Tactical Notebook</i> (GUD-HFH); the museum photographs in Brussels. Its drill of 1913 has not been read.',
     '<b>Numbers on the Somme:</b> the Official History (Edmonds, <i>Military Operations, France and Belgium, 1916</i>, vol. 1), as tabulated by The Long, Long Trail.',
     '<b>Distances on the map:</b> the demonstration’s summer farmland, which is typical ground, not a particular place.',
     'All as gathered in the project’s README.md, docs/heavy-artillery-notes.md and docs/research-6in-ranges-ammo.md, which give pages and plates.',

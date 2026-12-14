@@ -358,3 +358,40 @@ export function frenchPaint(m) {
   m.wheel75 = new THREE.MeshStandardMaterial({ ...paintedWood(FR, [140, 104, 64], 512, 43), color: 0xffffff, metalness: 0, roughness: 1, envMapIntensity: 0.6 });
   return m;
 }
+// French artillery camouflage of 1916: irregular patches of ochre, green and brown, each edged with a dark line
+// (a Rimailho so painted at Belleville-sur-Meuse, June 1916: a photograph posted by Guy François; and a gun
+// beside the Rimailho in the Brussels museum still carries it). The colours and the patches' size ASSUMED from
+// those photographs. Over it the same wear as the grey: mottling, dirt, chips to bare metal.
+function camo(seed, size = 512, wood = false) {
+  const C = [[150, 122, 70], [78, 88, 56], [104, 76, 50], [124, 116, 82]];
+  const pick = (u, v) => {
+    const a = fbm(u * 3, v * 3, 3, 3, seed), b = fbm(u * 3 + 7.1, v * 3 + 2.3, 3, 3, seed + 5);
+    return (a > 0.5 ? 1 : 0) + (b > 0.52 ? 2 : 0);
+  };
+  const e = 1.6 / size;
+  const color = paint(size, (u, v) => {
+    const k0 = pick(u, v);
+    const edge = pick(u + e, v) !== k0 || pick(u, v + e) !== k0 || pick(u - e, v) !== k0 || pick(u, v - e) !== k0;
+    const n = fbm(u * 8, v * 8, 8, 5, seed + 2), m = fbm(u * 32, v * 32, 32, 3, seed + 11);
+    const k = 0.86 + (n - 0.5) * 0.26 + (m - 0.5) * 0.1;
+    let [r, g, b] = edge ? [34, 32, 28] : C[k0];
+    r *= k; g *= k; b *= k;
+    const chip = fbm(u * 24, v * 24, 24, 4, seed + 31);
+    if (chip > 0.76) { const t = Math.min(1, (chip - 0.76) * 9), bare = wood ? [120, 92, 60] : [58, 56, 52]; r = r * (1 - t) + bare[0] * t; g = g * (1 - t) + bare[1] * t; b = b * (1 - t) + bare[2] * t; }
+    const dirt = fbm(u * 4, v * 4, 4, 4, seed + 50);
+    if (dirt > 0.55) { const t = (dirt - 0.55) * 0.9; r -= 30 * t; g -= 28 * t; b -= 30 * t; }
+    return [clamp255(r), clamp255(g), clamp255(b)];
+  });
+  const rough = paint(size, (u, v) => { const n = fbm(u * 16, v * 16, 16, 4, seed + 4); const r = (wood ? 175 : 150) + (n - 0.5) * 80; return [clamp255(r), clamp255(r), clamp255(r)]; });
+  return { map: toTex(color), roughnessMap: toTex(rough, { srgb: false }) };
+}
+export function camoPaint(m) {
+  if (m.camo) return m;
+  frenchPaint(m);
+  m.camo = sheen(new THREE.MeshStandardMaterial({ ...camo(61), color: 0xffffff, metalness: 0.12, roughness: 0.84, envMapIntensity: 0.7 }));
+  m.camoB = sheen(new THREE.MeshStandardMaterial({ ...camo(67), color: 0xffffff, metalness: 0.14, roughness: 0.82, envMapIntensity: 0.7 }));
+  m.camoB.map.repeat.set(0.6, 0.6); m.camoB.map.wrapS = m.camoB.map.wrapT = THREE.RepeatWrapping;
+  m.camoWood = new THREE.MeshStandardMaterial({ ...camo(71, 512, true), color: 0xffffff, metalness: 0, roughness: 1, envMapIntensity: 0.6 });
+  m.bronze = m.bronze || new THREE.MeshStandardMaterial({ color: 0x8a6a3a, metalness: 0.75, roughness: 0.42 });
+  return m;
+}

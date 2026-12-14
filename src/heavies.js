@@ -30,6 +30,9 @@ import { Drill60 } from './heavy/drill60.js';
 import { STACK60, BOX60 } from './heavy/crew60.js';
 import { CREW155 } from './heavy/crewbange.js';
 import { buildBange155, buildShell155, buildCharge155, B155, CHARGE155_L } from './heavy/bange155.js';
+import { buildRim155, R155, recoilLengthRim } from './heavy/rim155.js';
+import { DrillRim } from './heavy/drillrim.js';
+import { DetRim, NAMESRIM, STACKRIM, BOXRIM } from './heavy/crewrim.js';
 import { mulberry, freeRecoil, recoilCycle, rollWheels } from './util.js';
 
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
@@ -148,6 +151,17 @@ const DRILL155 = {
   rammer: 2.4, shell: buildShell155, cart: buildCharge155, cartAt: [-1.2, 0.2, 2.2], rammerAt: [-0.9, 0.04, 2.0], words: CREW155.words,
 };
 
+// The Rimailho's two charges of Poudre B in their case, 0.9 and 1.1 kg (FS-RIM); the greater gives 291 m/s
+// and 6,280 m (FS-RIM). The lesser's velocity ASSUMED as the square root of the charge (263 m/s); the same
+// shell, so the same drag constant for both, fitted to the 6,280 m at the greatest elevation. The tables of
+// 1916 kept to the lesser: the full charge broke breeches and rods, and the range in practice was 4,000 m
+// (Gudmundsson, after Linnenkohl; the breakdowns at Verdun: docs/rim155-notes.md).
+const KRIM = fitK(291, 6280 * 1.0936, 41, law60, R155.trunY);
+export const RIM_SPEC = {
+  charges: [{ name: 'Charge réduite', mv: 263, k: KRIM }, { name: 'Charge normale', mv: 291, k: KRIM }],
+  law: law60, muzzleH: R155.trunY, calibH: R155.trunY, elevMax: R155.elevMax, tableStep: 0.05,
+};
+
 // The kinds of heavy piece: what differs between them, for the battery, the firing and the position.
 export const TYPES = {
   how6: {
@@ -203,6 +217,20 @@ export const TYPES = {
     // (the aiming point: a picket 20 to 40 m off to the left front, ASSUMED as the 60-pr's)
     posts: { ang: 20, d: [20, 40] },
     elevMax: B155.elevMax, depMax: B155.depMax,
+  },
+  rim155: {
+    id: 'rim155', prefix: 'R', unit: 'Batterie de 155 C', unitLc: 'batterie de 155 C', short: '155 C', piece: 'howitzer', pieces: 'howitzers',
+    build: buildRim155, shell: buildShell155, spec: RIM_SPEC, full: 1, Drill: DrillRim, Det: DetRim, names: NAMESRIM, words: CREW155.words, natures: ['he'],
+    // the recoil, 1.40 m level to 0.90 m at 41°, the brake changing it with the elevation (FS-RIM: taken as
+    // straight in between). What recoils: the barrel with its brake and sleeve, 1,175 kg (FS-RIM); the 43-kg
+    // shell; the 1.1-kg charge
+    recoil: (deg) => recoilLengthRim(deg), shortFirst: [1, 1], lift: 0.4, mass: { kg: 1175, shell: 43, cord: 1.1 },
+    scatter: { elev: 0.06, line: 0.045 },   // (ASSUMED, as the de Bange's: no French zones found)
+    burst: 2.5, crater: { r: 2.65, d: 1.65 }, report: 'rim155', bang: 'he6', blast: 1.3, balls: 0, fill: 'lyddite',
+    label: () => 'Obus allongé, 43 kg',
+    spade: { y: 0, z: R155.trailZ }, wheelX: [-R155.track / 2, R155.track / 2],
+    posts: { ang: 20, d: [20, 40] },
+    elevMax: R155.elevMax, depMax: R155.depMax,
   },
 };
 
@@ -522,12 +550,13 @@ function buildPosition(scene, m, pieces, rand, TY) {
   for (const p of pieces) {
     const { x, z, yaw } = p, gy = H(x, z);
     const six = TY.id === 'how6';
-    const SP = six ? { u: 2.0, w: 2.18 } : TY.runBack ? { u: -2.3, w: 2.5 } : { u: STACK60.x, w: STACK60.z };
+    const SP = six ? { u: 2.0, w: 2.18 } : TY.runBack ? { u: -2.3, w: 2.5 } : TY.id === 'rim155' ? { u: STACKRIM.x, w: STACKRIM.z } : { u: STACK60.x, w: STACK60.z };
     p.stackPoint = () => { const c0 = Math.cos(yaw), s0 = Math.sin(yaw); return new THREE.Vector3(x + c0 * SP.u + s0 * SP.w, gy, z - s0 * SP.u + c0 * SP.w); };
     const c = Math.cos(yaw), s = Math.sin(yaw);
     // local (u right, w back) → world
     const W = (u, w) => [x + c * u + s * w, z - s * u + c * w];
     if (TY.runBack) { positionBange(p, W, gy, yaw); continue; }
+    if (TY.id === 'rim155') { positionRim(p, W, gy, yaw); continue; }
     if (!six) { position60(p, W, gy, yaw); continue; }
     // the sandbag wall: round the front from the right flank to the left, about 2½ ft high, lower at
     // the ends, open behind for the trail, the ammunition and the detachment
@@ -708,6 +737,53 @@ function buildPosition(scene, m, pieces, rand, TY) {
     for (let k = 0; k < 4; k++) {
       const [px, pz] = W(1.6 + (k % 2) * 0.55, 2.4 + Math.floor(k / 2) * 0.45);
       boxAt(0.5, 0.3, 0.4, px, gy + 0.15, pz, CRATE.clone().multiplyScalar(0.85 + rand() * 0.25), -yaw + (rand() - 0.5) * 0.2);
+    }
+  }
+  // The Rimailho in its emplacement, as the photographs of 1915–16 show it (Ribécourt; "Un Rimailho en
+  // action"): a wall of sandbags round the front, a roof of thatch and branches on poles overhead, clear of the
+  // muzzle at 41° (about 2.7 m up); the shell stood on its base at the right rear, the cases in their boxes at
+  // the left (ASSUMED); planks under the wheels and a baulk under the spade
+  function positionRim(p, W, gy, yaw) {
+    const STAKE = col(0.12, 0.09, 0.06), THATCH = col(0.3, 0.25, 0.14), LEAF = col(0.11, 0.15, 0.06);
+    for (let i = 0; i < 6; i++) for (const ux of TY.wheelX) {
+      const [px, pz] = W(ux + (rand() - 0.5) * 0.04, -0.7 + i * 0.27);
+      boxAt(0.42, 0.06, 0.24, px, gy + 0.03, pz, PLANK.clone().multiplyScalar(0.8 + rand() * 0.35), -yaw + Math.PI / 2 + (rand() - 0.5) * 0.04);
+    }
+    { const [px, pz] = W(0, TY.spade.z - 0.1); boxAt(0.9, 0.14, 0.24, px, gy + 0.05, pz, BAULK, -yaw); }
+    for (let k = 0; k < 15; k++) for (let row = 0; row < 3; row++) {
+      const a = -1.25 + (k + row * 0.5) * 0.175, [px, pz] = W(Math.sin(a) * 3.3, -Math.cos(a) * 3.3 + 0.5);
+      boxAt(0.6, 0.17, 0.32, px, gy + 0.085 + row * 0.17, pz, col(0.085, 0.07, 0.045).multiplyScalar(0.8 + rand() * 0.35), -yaw + a + (rand() - 0.5) * 0.15);
+    }
+    const top = 3.3, U0 = -2.9, U1 = 2.9, F = -2.4, Bk = 2.0;
+    for (const [u, w] of [[U0, F], [U1, F], [U0, Bk], [U1, Bk]]) { const [px, pz] = W(u, w); boxAt(0.12, top, 0.12, px, gy + top / 2, pz, STAKE); }
+    for (const [u0, w0, u1, w1] of [[U0, F, U1, F], [U0, Bk, U1, Bk], [U0, F, U0, Bk], [U1, F, U1, Bk]]) {
+      const [x0, z0] = W(u0, w0), [x1, z1] = W(u1, w1);
+      boxAt(0.1, 0.1, Math.hypot(x1 - x0, z1 - z0), (x0 + x1) / 2, gy + top, (z0 + z1) / 2, STAKE, Math.atan2(x1 - x0, z1 - z0));
+    }
+    for (let k = 0; k < 7; k++) { const u = U0 + (U1 - U0) * (k + 0.5) / 7, [x0, z0] = W(u, F), [x1, z1] = W(u, Bk); boxAt(0.06, 0.06, Math.hypot(x1 - x0, z1 - z0), (x0 + x1) / 2, gy + top + 0.07, (z0 + z1) / 2, STAKE, Math.atan2(x1 - x0, z1 - z0)); }
+    for (let k = 0; k < 40; k++) {
+      const [px, pz] = W(U0 + rand() * (U1 - U0), F + rand() * (Bk - F));
+      boxAt(1.0 + rand() * 0.9, 0.1, 0.5 + rand() * 0.4, px, gy + top + 0.14 + rand() * 0.06, pz, (k % 3 ? THATCH : LEAF).clone().multiplyScalar(0.7 + rand() * 0.5), rand() * 6.28);
+    }
+    for (let i = 0; i < 16; i++) {
+      const row = Math.floor(i / 8), k = i % 8;
+      const [px, pz] = W(STACKRIM.x - 0.3 + k * 0.17 + (row % 2) * 0.08, STACKRIM.z + row * 0.18);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28).multiply(up);
+      M.compose(new THREE.Vector3(px, gy + 0.005, pz), q, new THREE.Vector3(1, 1, 1));
+      const slot = nShell++;
+      shells.set(slot, M);
+      (p.stack = p.stack || []).push({ slot, m: M.clone(), pos: new THREE.Vector3(px, gy, pz) });
+    }
+    p.stackLeft = p.stack.length;
+    p.takeShell = () => {
+      if (p.stackLeft <= 4) { for (const st of p.stack) shells.set(st.slot, st.m); p.stackLeft = p.stack.length; }
+      const st = p.stack[--p.stackLeft];
+      shells.set(st.slot, null); shells.dirty = true;
+      return st.pos.clone();
+    };
+    for (let k = 0; k < 4; k++) {
+      const [px, pz] = W(BOXRIM.x - 0.25 + (k % 2) * 0.5, BOXRIM.z + 0.25 + Math.floor(k / 2) * 0.42);
+      boxAt(0.46, 0.3, 0.38, px, gy + 0.15, pz, CRATE.clone().multiplyScalar(0.85 + rand() * 0.25), -yaw + (rand() - 0.5) * 0.2);
     }
   }
   function dugout(x, z, w, d, hgt, ry) {
