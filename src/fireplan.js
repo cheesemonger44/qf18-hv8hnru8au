@@ -6,7 +6,7 @@
 //
 // The board only gives orders. Each battery is driven through a small adapter that main.js builds round
 // its own machinery (src/brigade.js for the field batteries, src/heavies.js for the heavies):
-//   { id, short, name, sub, kind ('field' | 'how45' | 'heavy'), pieces, centre: {x, z}, natures: [[key, label]],
+//   { id, short, chip (its mark on the board), name, sub, kind ('field' | 'how45' | 'heavy'), pieces, centre: {x, z}, natures: [[key, label]],
 //     target(), setTarget(id), ammo(), setAmmo(key), inRange(), reachYds(), yds(), busy(piece), fire(piece),
 //     laying(), barrage(), announce(text), weight, correct(addYds, lineDeg) }
 //
@@ -25,7 +25,7 @@ import { OPS, CABLE } from './ops.js';
 import { OLD_LINES, OLD_X0, OLD_X1 } from './oldline.js';
 import { MINES } from './mines.js';
 
-export const COLOURS = { A: '#c8861e', B: '#3f8f4f', C: '#7f5cc0', D: '#c45a2c', S: '#3f77a8', H: '#9a8420', L: '#5a7f9a' };
+export const COLOURS = { A: '#c8861e', B: '#3f8f4f', C: '#7f5cc0', D: '#c45a2c', S: '#3f77a8', H: '#9a8420', L: '#5a7f9a', R: '#a0506e' };
 
 // the rates: [key, button, the order as given, interval in seconds]
 const RATES = {
@@ -41,7 +41,7 @@ export const PLANS = [
     orders: { A: ['wire', 'shrapnel', 'bf'], B: ['wire', 'shrapnel', 'bf'], C: ['wire', 'shrapnel', 'slow'], D: ['front', 'he', 'bf'], S: ['mg', 'he', 'bf'], H: ['battery', 'he', 'bf'] },
   },
   {
-    id: 'zero', name: 'Zero hour', barrage: true, note: 'The attack: A, B and C Batteries fire the creeping barrage in front of the infantry; the 4.5s shell the support trench beyond it, the 6-in the second line, and the 60-pounders the hostile battery, so that it cannot fire on the attack.',
+    id: 'zero', name: 'The attack', barrage: true, note: 'The attack: A, B and C Batteries fire the creeping barrage in front of the infantry; the 4.5s shell the support trench beyond it, the 6-in the second line, and the 60-pounders the hostile battery, so that it cannot fire on the attack.',
     orders: { D: ['support', 'he', 'bf'], S: ['second', 'he', 'bf'], H: ['battery', 'he', 'gun'] },
   },
   {
@@ -53,6 +53,20 @@ export const PLANS = [
     orders: { A: ['infantry', 'shrapnel', 'slow'], B: [null, null, 'stand'], C: [null, null, 'stand'], D: ['village', 'he', 'slow'], S: ['camp', 'he', 'slow'], H: ['railhead', 'he', 'slow'] },
   },
 ];
+// On a French map: the same tasks, given to the groupe's 75s and the two batteries of 155s behind it
+// (L: the de Bange long guns, R: the Rimailho howitzers). The division of tasks is the demonstration's
+// choice, on the British pattern (ASSUMED).
+const FR = {
+  wire: ['The days before an attack: the 75s cut the wire with shrapnel and break in the front trench with H.E., the Rimailhos the machine-gun post, and the 155 L keep the hostile battery quiet.',
+    { D: ['front', 'he', 'bf'], R: ['mg', 'he', 'bf'], L: ['battery', 'he', 'bf'] }],
+  zero: ['The attack: the 1re, 2e and 3e batteries fire the creeping barrage in front of the infantry; the 4e shells the support trench beyond it, the Rimailhos the lost fort, and the 155 L the hostile battery, so that it cannot fire on the attack.',
+    { D: ['support', 'he', 'bf'], R: ['fort', 'he', 'bf'], L: ['battery', 'he', 'gun'] }],
+  cb: ['The 155 L turn on the enemy’s guns, with the 4e batterie helping. The hostile battery is beyond the Rimailhos’ working range of about 4 km, so they stand by with the other 75s.',
+    { D: ['battery', 'he', 'slow'], R: [null, null, 'stand'], L: ['battery', 'he', 'bf'] }],
+  night: ['By night, slow fire on the places the enemy must use: shrapnel on the track his reliefs and rations come up, H.E. on the village and the lost fort, and the 155 L on the railhead.',
+    { R: ['fort', 'he', 'slow'], L: ['railhead', 'he', 'slow'] }],
+};
+if (NATION.id === 'french') for (const p of PLANS) { const [note, o] = FR[p.id]; p.note = note; delete p.orders.S; delete p.orders.H; Object.assign(p.orders, o); }
 
 // What the fire has done to each target, roughly. None of these thresholds is from a source (ASSUMED,
 // docs/fire-plan.md): chosen so that the effect builds over a few dozen rounds.
@@ -64,7 +78,7 @@ const mins = (d) => fmtAngle(d, 5, '');
 // you(): where you are and which way you look, { x, z, dx, dz, fov (the view's width, radians) }, drawn on the
 // map as it changes. onPick(targetId, unit): asked before a target chosen in a battery's box is given it
 // (false: not given). A target with mine: true (src/targets.js) is shown only once marked.
-export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, onWatch, startBarrage, isBarrage, extra = {}, fieldType = null, houses = [], hq = null, you = null, onPick = null }) {
+export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, onWatch, onSelect = null, startBarrage, isBarrage, extra = {}, fieldType = null, houses = [], hq = null, you = null, onPick = null }) {
   const U = Object.fromEntries(units.map((u) => [u.id, u]));
   for (const u of units) Object.assign(u, { rate: 'stand', tok: 0, rounds: 0, running: false, colour: COLOURS[u.id] || '#666', fall: [] });
   let selected = units[0].id;
@@ -209,11 +223,13 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
   }
   el.querySelector('.fp-cease').addEventListener('click', cease);
   const items = {};
+  // choosing a battery here is the same choice as in the fire bar (main.js keeps the one selection)
+  const choose = (id) => { if (onSelect) onSelect(id); else { selected = id; sync(); draw(); } };
   for (const u of units) {
     const li = document.createElement('li');
     li.className = 'fp-item'; li.style.setProperty('--c', u.colour); li.setAttribute('role', 'option'); li.tabIndex = 0;
-    li.innerHTML = `<i>${u.id}</i><span class="n">${u.name}<small>${u.sub}</small></span><span class="t"></span><span class="s"></span>`;
-    li.addEventListener('click', () => { selected = u.id; sync(); draw(); });
+    li.innerHTML = `<i>${u.chip || u.id}</i><span class="n">${u.name}<small>${u.sub}</small></span><span class="t"></span><span class="s"></span>`;
+    li.addEventListener('click', () => choose(u.id));
     li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.click(); } });
     $list.appendChild(li);
     items[u.id] = { li, t: li.querySelector('.t'), s: li.querySelector('.s') };
@@ -241,7 +257,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       : `<select data-target aria-label="${u.name}: target">${opts}</optgroup></select>${t ? `<small>${fmt(u.yds())} ${RANGE.abbr}${u.inRange() ? '' : ` · <em>out of range: it reaches ${fmt(u.reachYds())}</em>`}</small>` : ''}`;
     $card.style.setProperty('--c', u.colour);
     $card.innerHTML = `
-      <div class="fp-card-head"><i>${u.id}</i><b>${u.name}</b><small>${u.sub}</small></div>
+      <div class="fp-card-head"><i>${u.chip || u.id}</i><b>${u.name}</b><small>${u.sub}</small></div>
       <div class="fp-row2"><span class="k">Target</span><span class="v tg">${tgt}</span></div>
       <div class="fp-row2"><span class="k">Shell</span><span class="v seg">${shells}</span></div>
       <div class="fp-row2"><span class="k">Fire</span><span class="v seg rates">${rates}</span></div>
@@ -543,7 +559,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
       if (sel || hot) { ctx.strokeStyle = u.colour; ctx.lineWidth = 2; ctx.globalAlpha = 0.5 + 0.3 * Math.sin(anim * 4); ctx.beginPath(); ctx.arc(X, Z, 17, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
       ctx.fillStyle = u.colour; ctx.strokeStyle = sel ? '#1b160a' : 'rgba(255,255,255,0.95)'; ctx.lineWidth = sel ? 2 : 1.5;
       ctx.beginPath(); ctx.roundRect(X - 11, Z - 10, 22, 20, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = '700 12px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(u.id, X, Z + 4.5); ctx.textAlign = 'left';
+      ctx.fillStyle = '#fff'; ctx.font = '700 12px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(u.chip || u.id, X, Z + 4.5); ctx.textAlign = 'left';
       if (u.running) { ctx.fillStyle = '#ffcf33'; ctx.strokeStyle = '#1b160a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X + 11, Z - 10, 3.5 + Math.sin(anim * 8), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       taken.push([X - 13, Z - 12, 26, 24]);
     }
@@ -561,7 +577,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
         ctx.fillStyle = 'rgba(250,244,230,0.94)'; ctx.strokeStyle = 'rgba(143,29,20,0.55)'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.roundRect(lx - 3, ly - 12, w + chips + 8, 17, 3); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#5a140e'; ctx.fillText(label, lx + 1, ly);
-        on.forEach((u, i) => { const cx = lx + w + 5 + i * 15; ctx.fillStyle = u.colour; ctx.beginPath(); ctx.roundRect(cx, ly - 10, 13, 13, 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 9px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(u.id, cx + 6.5, ly); ctx.textAlign = 'left'; ctx.font = serif(12, false); });
+        on.forEach((u, i) => { const cx = lx + w + 5 + i * 15; ctx.fillStyle = u.colour; ctx.beginPath(); ctx.roundRect(cx, ly - 10, 13, 13, 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 9px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(u.chip || u.id, cx + 6.5, ly); ctx.textAlign = 'left'; ctx.font = serif(12, false); });
       }
     }
     // the fall of shot, in each battery's colour, fading over a minute
@@ -644,7 +660,7 @@ export function buildFirePlan({ units, targets, sched, caption, onChange, onGo, 
     if (!d || d.moved) return;
     const h = pick(e);
     if (!h) return;
-    if (h.pieces) { selected = h.id; sync(); draw(); return; }
+    if (h.pieces) { choose(h.id); return; }
     const u = U[selected];
     setTarget(selected, h.id);
     if (!u.barrage()) caption(`${u.name}: target, ${h.name.toLowerCase()}${u.rate === 'stand' ? '. Now choose how fast it fires' : ''}`, 2.8);

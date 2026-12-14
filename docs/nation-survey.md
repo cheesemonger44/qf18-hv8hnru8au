@@ -126,5 +126,5 @@ old and new range and angle formatters were compared over 200,000 random values 
 3. Millièmes: implement `fmtAngle`'s second system and route the laying panel's degrees through it. This waits on
    a sourced definition in docs/.
 4. Rename the `yds` fields to `range` once the French map is about to use metres.
-5. The static HTML (start page, battery picker, units toggle) filled from `NATION` at startup.
+5. ~~The static HTML (start page, battery picker, units toggle) filled from `NATION` at startup.~~ Done: main.js fills them, with names from `NATION.piece`, `BATTERIES[b].mark` and the heavy types' `mark`.
 6. Fix the map board's "German" place names to use `ENEMY` (a pre-existing slip on the hills map).

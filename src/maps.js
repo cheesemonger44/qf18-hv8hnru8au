@@ -112,7 +112,6 @@ const plain = {
   date: { month: 7, day: 1, lat: 50.0, lon: 2.65, label: 'Midsummer' },
   startClock: 6.25,   // (a low morning sun, about 12° up, for long shadows: as low as 07:30 is on the spring downs)
   // zero hour, when the infantry go over: a summer morning after early mist
-  zero: { clock: 7.5, weather: 'clear', note: 'Zero hour: 7.30 a.m., a fine, clear summer morning after early mist' },
   // observation posts (src/ops.js). On flat country an observer needs height: a farmhouse loft, a tree.
   ops: [
     { id: 'farm', kind: 'loft', name: 'Farm OP', x: -411.5, z: -1285.2, eye: 9.5, serves: ['A', 'B'], note: 'in the loft of the farm barn, looking out through the gable end' },
@@ -187,7 +186,6 @@ const downs = {
   seed: 1917,
   // the sun: early spring in northern France
   date: { month: 4, day: 9, lat: 50.29, lon: 2.78, label: 'Early spring' },
-  zero: { clock: 5.5, weather: 'snow', note: 'Zero hour: 5.30 a.m., before sunrise, in sleet and snow showers' },
   ops: [
     { id: 'crest', kind: 'crest', name: 'Crest OP', x: 40, eye: 1.9, serves: ['A', 'B'], note: 'dug into the crest in front of the guns' },
     { id: 'knoll', kind: 'summit', name: 'Knoll OP', x: 1250, z: -800, r: 120, eye: 1.7, serves: ['C'], note: 'on the knoll to the right, looking obliquely across the valley' },
@@ -305,7 +303,6 @@ const hills = {
   date: { month: 10, day: 30, lat: 31.45, lon: 34.6, utc: 2, label: 'Late October 1917' },   // (the army in Palestine kept Egyptian time)
   startClock: 7.25,
   weather: 'clear',   // (clear: the usual weather there before the winter rains)
-  zero: { clock: 5.25, weather: 'clear', note: 'Zero hour: 5.15 a.m., first light, the plain still cool below the guns' },
   ops: [
     // (not on the brow itself: the slope below it bulges, and hides the foot of the ridge and the near plain; the post is
     // forward, on the 'military crest', where the whole slope down to the plain can be seen)
@@ -474,7 +471,6 @@ const verdun = {
   seed: 1916,
   date: { month: 8, day: 1, lat: 49.19, lon: 5.42, label: 'High summer 1916' },
   startClock: 6.5,
-  zero: { clock: 6.0, weather: 'clear', note: 'Zero hour: 6 a.m., a hot August morning: the infantry go forward to retake the village' },
   ops: [
     { id: 'crest', kind: 'crest', name: 'Crest OP', x: 40, eye: 1.9, serves: ['A', 'B'], note: 'dug into the crest in front of the guns' },
     { id: 'knoll', kind: 'summit', name: 'Fort OP', x: 1650, z: -420, r: 120, eye: 2.4, serves: ['C'], note: 'in an armoured observation post on the fort, looking obliquely across the ravine' },

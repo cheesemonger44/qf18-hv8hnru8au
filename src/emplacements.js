@@ -12,8 +12,6 @@
 //     craters of the enemy's counter-battery fire about the position
 //   · aiming posts: two posts for each gun, one beyond the other, red and white, which the layer used to
 //     lay for line and to relay on after each round, the gun shifting as it fired
-//   · camouflage nets on poles over each emplacement, garnished with strips of scrim (a setting, off at
-//     first: they hide the guns from the air, and so from you)
 // The earthworks are fixed to the ground; the gun turns inside them.
 import * as THREE from 'three';
 import { BATTERIES, GUN_INTERVAL, GUNS_PER_BATTERY } from './positions.js';
@@ -75,23 +73,6 @@ function wornTexture(summer) {
     // wheel and boot marks
     g.strokeStyle = summer ? 'rgba(80,66,46,0.35)' : 'rgba(24,18,12,0.45)'; g.lineWidth = 3;
     for (let i = 0; i < 30; i++) { g.beginPath(); const x = 60 + rand() * 136, y = 60 + rand() * 136; g.moveTo(x, y); g.quadraticCurveTo(x + (rand() - 0.5) * 60, y + 30, x + (rand() - 0.5) * 40, y + 60); g.stroke(); }
-  });
-}
-// the camouflage net: a square mesh of cord, with strips of scrim (green, brown, khaki) knotted into it
-function netTexture() {
-  const rand = mulberry(71);
-  return canvasTex(512, 512, (g, W, Hh) => {
-    g.clearRect(0, 0, W, Hh);
-    const cols = ['74,82,48', '92,78,52', '60,66,40', '110,100,70', '52,46,34'];
-    // (garnished thickly: three-quarters and more of the net covered)
-    for (let i = 0; i < 1500; i++) {
-      g.fillStyle = `rgba(${cols[Math.floor(rand() * cols.length)]},${0.8 + rand() * 0.2})`;
-      g.save(); g.translate(rand() * W, rand() * Hh); g.rotate(rand() * Math.PI);
-      g.fillRect(-14 - rand() * 18, -4, 28 + rand() * 36, 6 + rand() * 6); g.restore();
-    }
-    g.strokeStyle = 'rgba(58,52,40,0.9)'; g.lineWidth = 2;
-    for (let x = 0; x <= W; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, Hh); g.stroke(); }
-    for (let y = 0; y <= Hh; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
   });
 }
 
@@ -223,33 +204,6 @@ export function buildEmplacements(scene) {
 
   scene.add(group);
 
-  // ---------------- camouflage nets ----------------
-  const nets = new THREE.Group();
-  {
-    const tex = netTexture(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    // (blended, not cut out: a cut-out net would wink on and off at a distance)
-    const netMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 1 });
-    const ng = [], poles = [];
-    for (const s of GUN_SPOTS) {
-      const gy = H(s.x, s.z), top = 2.9, cz = s.z - 0.4;
-      // a flat top over the gun, and its sides slanting down to pegs in the ground, so it throws no
-      // hard-edged shadow for an air observer to see
-      const tx = 3.6, tz = 3.2, bx = 7.2, bz = 6.6;
-      const P = (x, z, y) => [s.x + x, gy + y, cz + z];
-      const quad = (a, b, c, d) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); const uv = [a, b, c, a, c, d].flatMap((v) => [v[0] / 4, v[2] / 4 + v[1] / 6]); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(18).fill(1), 3)); return g; };
-      const T = [P(-tx, -tz, top), P(tx, -tz, top), P(tx, tz, top), P(-tx, tz, top)];
-      const Bt = [P(-bx, -bz, 0.1), P(bx, -bz, 0.1), P(bx, bz, 0.1), P(-bx, bz, 0.1)];
-      ng.push(quad(T[0], T[1], T[2], T[3]));
-      for (let i = 0; i < 4; i++) ng.push(quad(Bt[i], Bt[(i + 1) % 4], T[(i + 1) % 4], T[i]));
-      for (const c of T) poles.push(new THREE.CylinderGeometry(0.04, 0.05, top, 5).toNonIndexed().translate(c[0], gy + top / 2, c[2]));
-    }
-    nets.add(new THREE.Mesh(mergeAll(ng), netMat));
-    const pm = new THREE.Mesh(mergeAll(poles.map((g) => { g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; })), new THREE.MeshStandardMaterial({ color: 0x2a2016, roughness: 1 }));
-    pm.castShadow = true;
-    nets.add(pm);
-    nets.visible = false;
-    scene.add(nets);
-  }
 
   // the aiming posts: two for each gun, red and white in 1 ft bands, about 6 ft high, planted in line with
   // its dial sight (as the gun stands laid on its zero line), so that from the sight the near post hides
@@ -278,9 +232,8 @@ export function buildEmplacements(scene) {
   };
 
   return {
-    group, nets, placePosts,
+    group, placePosts,
     postsFor: (id) => posts.get(id),
-    setNets(on) { nets.visible = on; },
     // the craters of the enemy's counter-battery fire about the positions: mostly short and over, a few
     // close (a field gun's and a 5.9-in howitzer's)
     seedCraters(craters) {

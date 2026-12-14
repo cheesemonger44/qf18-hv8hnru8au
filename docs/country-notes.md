@@ -19,9 +19,10 @@ docs/wire-and-ruin-notes.md (how the wire was built, and the ground behind our l
 
 ## The name
 
-**Gun Line** (index.html, README): the row of batteries in action, the guns in their pits a mile or two
-behind the infantry. The demonstration grew from two guns on a table into a brigade's gun line and what
-served it, and the name says so. A period term: "the gun line", as against the wagon lines behind it.
+**The Field Battery** (index.html, README; until December 2026 *Gun Line*): what the demonstration is
+about, how a field battery worked, now for more than one army. A period term in both: the British *field
+battery* (as against the heavy and siege batteries), the French *batterie de campagne*. The old name, "the
+gun line", is the row of batteries in action, as against the wagon lines behind it.
 
 ## Would the wire be so rusty? (src/wire.js, src/targets.js)
 

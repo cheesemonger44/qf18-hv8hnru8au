@@ -77,7 +77,7 @@ export default {
   },
   ammoLabel: ['Fixed ammunition', '7.24 kg shrapnel · 5.3 kg H.E. · brass case', [1.85, 0.3, 1.9]],
 
-  viewNames: { drum: 'Range drum' },
+  viewNames: { drum: 'Range drum', sight: 'Collimator' },
   views: {
     overview: () => [V(-3.4, 2.4, -2.4), V(0.1, 0.8, 0.4)],
     breech: () => [V(1.0, 1.6, 2.05), V(0.0, 1.0, 0.7)],

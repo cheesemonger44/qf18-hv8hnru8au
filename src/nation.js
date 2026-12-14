@@ -14,7 +14,14 @@
 //             headquarters as labelled in the scene and on the map board, and as the telephonist says it
 //   heavy     the heavy artillery's arm
 //   tagline   the loading screen's line, before the map's name
+//   piece     what a gun is called in its battery ("No. 2 gun", "2e pièce"); badge: the short mark on the panel
+//   fire      the fire button's words for a battery ("Fire A Battery", "Fire the 1re batterie")
+//   qe        the elevation readout's name and its explanation
+//   corr      what the corrections of the moment were made from
 import { MAP } from './maps.js';
+
+const ord = (n) => (n === 1 ? '1re' : `${n}e`);   // (French ordinals: 1re, 2e, 3e)
+export { ord };
 
 const british = {
   id: 'british',
@@ -25,6 +32,12 @@ const british = {
   field: { arm: 'Royal Field Artillery', group: 'brigade', hq: 'Brigade H.Q.', hqShort: 'Bde H.Q.', from: 'From Brigade' },
   heavy: { arm: 'Royal Garrison Artillery' },
   tagline: 'British artillery at work, 1916–17',
+  piece: (no, how) => `No. ${no} ${how ? 'howitzer' : 'gun'}`,
+  badge: (bty, no) => `${bty}${no}`,
+  fire: (name) => `Fire ${name}`,
+  qe: ['Q.E.', 'Quadrant elevation: the elevation for the range, as your gun is laid (with the wind allowance), not counting the angle of sight'],
+  corr: 'from the weather reports, as batteries did from about 1917',
+  imperialTip: 'Yards, feet, feet per second and miles an hour, as the Royal Artillery used',
 };
 
 // The French (docs/french-artillery-sources.md): ranges in metres; angles still in degrees until the
@@ -39,6 +52,12 @@ const french = {
   field: { arm: 'French field artillery', group: 'groupe', hq: 'Groupe H.Q.', hqShort: 'Gpe H.Q.', from: 'From the groupe' },
   heavy: { arm: 'French heavy artillery' },
   tagline: 'French artillery at work, 1916',
+  piece: (no) => `${ord(no)} pièce`,
+  badge: (bty, no) => ord(no),
+  fire: (name) => `Fire the ${name}`,
+  qe: ['Elev.', 'The elevation for the range, as your gun is laid (with the wind allowance), not counting the angle of sight (site)'],
+  corr: 'from the weather reports',
+  imperialTip: 'Yards, feet, feet per second and miles an hour, as the British used',
 };
 
 export const NATIONS = { british, french };

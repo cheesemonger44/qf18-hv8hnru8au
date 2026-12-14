@@ -1,15 +1,14 @@
-/* compare.html: the guns side by side. The main demo's colours and type (src/style.css), copied rather
+/* compare.html: the guns side by side. The main demo's colours and type (src/style.css: gunmetal), copied rather
    than linked, since style.css lays out the battlefield page's own panels. */
 :root {
-  --ink: #efe6cf;
-  --ink-dim: #b9b09a;
-  --panel: rgba(24, 26, 20, 0.9);
-  --panel-solid: #181a14;
-  --panel-edge: rgba(201, 162, 90, 0.28);
-  --rule: rgba(239, 230, 207, 0.12);
-  --brass: #c9a25a;
-  --brass-hi: #e8c77e;
-  --khaki: #6f6a4a;
+  --ink: #e8e9e8;
+  --ink-dim: #9ea4a7;
+  --panel: rgba(27, 30, 33, 0.84);
+  --panel-solid: #1c1f22;
+  --panel-edge: rgba(255, 255, 255, 0.09);
+  --rule: rgba(255, 255, 255, 0.1);
+  --accent: #e8e9e8;
+  --accent-ink: #f4f4f2;
   /* Old Standard TT: a revival of the Modern roman of the early 1900s, the face of the period's books and
      handbooks (README, "The type"); the controls in the system's own sans-serif */
   --display: "Old Standard TT", Georgia, serif;
@@ -19,7 +18,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #0d0f0b; color: var(--ink); font-family: var(--ui); font-size: 13px; }
-a { color: var(--brass-hi); }
+a { color: var(--accent-ink); }
 
 #layout { display: grid; grid-template-columns: minmax(0, 1fr) min(520px, 42vw); height: 100vh; }
 #stage { position: relative; min-width: 0; overflow: hidden; }
@@ -29,7 +28,7 @@ a { color: var(--brass-hi); }
 /* the labels over the guns and on the dimension lines (CSS2DRenderer) */
 .lab-name {
   font-family: var(--display); font-size: 16px; color: var(--ink);
-  background: rgba(20, 22, 17, 0.78); border: 1px solid var(--panel-edge); border-left: 3px solid var(--c, var(--brass));
+  background: rgba(24, 27, 30, 0.82); border: 1px solid var(--panel-edge); border-left: 3px solid var(--c, var(--accent));
   padding: 2px 9px 3px; border-radius: 4px; white-space: nowrap; pointer-events: none; text-align: center; line-height: 1.12;
 }
 .lab-name small { display: block; font-family: var(--ui); font-size: 10.5px; line-height: 1.2; color: var(--ink-dim); letter-spacing: 0; }
@@ -51,7 +50,7 @@ a { color: var(--brass-hi); }
   pointer-events: auto; display: inline-block; font-size: 12px; text-decoration: none; text-shadow: none;
   color: var(--ink); background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 4px; padding: 4px 9px;
 }
-#head .back:hover { color: var(--brass-hi); }
+#head .back:hover { color: var(--accent-ink); }
 
 #bar {
   position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3;
@@ -64,12 +63,12 @@ button {
   font-family: var(--ui); font-size: 12px; color: var(--ink); background: transparent; border: 0; border-radius: 4px;
   padding: 5px 9px; cursor: pointer;
 }
-button:hover { background: rgba(255, 255, 255, 0.07); }
-button.on { background: var(--brass); color: #17160f; font-weight: 600; }
+button:hover { background: rgba(255, 255, 255, 0.1); }
+button.on { background: var(--accent); color: #1a1d20; font-weight: 600; }
 .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; background: var(--panel); border: 1px solid var(--panel-edge);
   border-radius: 6px; padding: 6px 10px; cursor: pointer; }
 .grp .chk { background: none; border: 0; padding: 4px 8px; }
-.chk input { accent-color: var(--brass); margin: 0; }
+.chk input { accent-color: var(--accent); margin: 0; }
 
 #loading { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-style: italic;
   font-size: 18px; color: #34352b; pointer-events: none; transition: opacity 0.4s; }
@@ -77,7 +76,7 @@ button.on { background: var(--brass); color: #17160f; font-weight: 600; }
 
 /* the panel of particulars */
 #panel { background: var(--panel-solid); border-left: 1px solid var(--panel-edge); overflow-y: auto; padding: 18px 18px 28px; }
-#panel h2 { font-family: var(--display); font-weight: normal; font-size: 19px; color: var(--brass-hi);
+#panel h2 { font-family: var(--display); font-weight: normal; font-size: 19px; color: var(--accent-ink);
   margin: 6px 0 4px; }
 #panel h2 + .lede { margin-top: 0; }
 .lede { font-family: var(--serif); font-size: 14px; line-height: 1.4; color: var(--ink-dim); margin: 0 0 12px; }
@@ -86,11 +85,11 @@ button.on { background: var(--brass); color: #17160f; font-weight: 600; }
 #stats { border-collapse: collapse; width: 100%; min-width: 440px; font-size: 12px; line-height: 1.38; }
 #stats th, #stats td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
 #stats thead th { position: sticky; top: -18px; background: var(--panel-solid); font-family: var(--display); font-weight: normal;
-  font-size: 15px; color: var(--ink); border-bottom: 2px solid var(--c, var(--brass)); }
+  font-size: 15px; color: var(--ink); border-bottom: 2px solid var(--c, var(--accent)); }
 #stats tbody th { color: var(--ink-dim); font-weight: 500; width: 7.5em; font-size: 11.5px; }
-#stats tr.sec th { padding-top: 14px; color: var(--brass); font-family: var(--display); font-size: 14px;
+#stats tr.sec th { padding-top: 14px; color: var(--ink-dim); font-family: var(--display); font-size: 14px;
   font-weight: normal; border-bottom: 1px solid var(--panel-edge); }
-#stats td.none { color: rgba(239, 230, 207, 0.35); }
+#stats td.none { color: rgba(255, 255, 255, 0.3); }
 #stats td[title] { cursor: help; }
 #stats td .note { display: block; color: var(--ink-dim); font-size: 11px; }
 #stats td.model { font-variant-numeric: tabular-nums; }

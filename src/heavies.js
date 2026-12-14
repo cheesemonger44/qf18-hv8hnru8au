@@ -165,7 +165,7 @@ export const RIM_SPEC = {
 // The kinds of heavy piece: what differs between them, for the battery, the firing and the position.
 export const TYPES = {
   how6: {
-    id: 'how6', prefix: 'S', unit: 'Siege battery', unitLc: 'siege battery', short: 'Siege battery', piece: 'howitzer', pieces: 'howitzers',
+    id: 'how6', prefix: 'S', unit: 'Siege battery', unitLc: 'siege battery', short: 'Siege battery', mark: 'S', tag: '6-in how', piece: 'howitzer', pieces: 'howitzers',
     build: buildHow6, shell: buildShell6, spec: HOW6_SPEC, full: FULL, Drill: Drill6, natures: ['he', 'gas'],
     recoil: (deg) => recoilLength(deg), shortFirst: [0.85, 0.93], lift: 0.35,
     // what recoils (docs/recoil-notes.md): the howitzer, 2,856 lb, with the buffer and recuperator body (ASSUMED
@@ -181,7 +181,7 @@ export const TYPES = {
     elevMax: 45, depMax: 0,
   },
   gun60: {
-    id: 'gun60', prefix: 'H', unit: 'Heavy battery', unitLc: 'heavy battery', short: 'Heavy battery', piece: 'gun', pieces: 'guns',
+    id: 'gun60', prefix: 'H', unit: 'Heavy battery', unitLc: 'heavy battery', short: 'Heavy battery', mark: 'H', tag: '60-pr', piece: 'gun', pieces: 'guns',
     build: buildGun60, shell: buildShell60, spec: GUN60_SPEC, full: 1, Drill: Drill60, natures: ['he', 'shrapnel'],
     // the recoil is constant at every elevation (about 55 in). What recoils (docs/recoil-notes.md): the gun,
     // 39 cwt, with the buffer's moving parts (ASSUMED 100 kg); the 60-lb shell; 9 lb 7 oz of cordite
@@ -201,7 +201,7 @@ export const TYPES = {
     elevMax: H60.elevMax, depMax: H60.depMax,
   },
   bange155: {
-    id: 'bange155', prefix: 'L', unit: 'Batterie de 155 L', unitLc: 'batterie de 155 L', short: '155 L', piece: 'gun', pieces: 'guns',
+    id: 'bange155', prefix: 'L', unit: 'Batterie de 155 L', unitLc: 'batterie de 155 L', short: '155 L', mark: 'L', tag: '155 L', piece: 'gun', pieces: 'guns',
     build: buildBange155, shell: buildShell155, spec: BANGE_SPEC, full: 1, Drill: Drill60, drillCfg: DRILL155, crewCfg: CREW155, natures: ['he'],
     // what runs back: the whole piece on its wheel belts, 6,500 kg (W-155L); the 43-kg shell; the stronger
     // charge's Poudre B (3.2 kg for 470 m/s, FS-155L, so about 4.6 kg for 561: ASSUMED in proportion to the
@@ -219,7 +219,7 @@ export const TYPES = {
     elevMax: B155.elevMax, depMax: B155.depMax,
   },
   rim155: {
-    id: 'rim155', prefix: 'R', unit: 'Batterie de 155 C', unitLc: 'batterie de 155 C', short: '155 C', piece: 'howitzer', pieces: 'howitzers',
+    id: 'rim155', prefix: 'R', unit: 'Batterie de 155 C', unitLc: 'batterie de 155 C', short: '155 C', mark: 'R', tag: '155 C', piece: 'howitzer', pieces: 'howitzers',
     build: buildRim155, shell: buildShell155, spec: RIM_SPEC, full: 1, Drill: DrillRim, Det: DetRim, names: NAMESRIM, words: CREW155.words, natures: ['he'],
     // the recoil, 1.40 m level to 0.90 m at 41°, the brake changing it with the elevation (FS-RIM: taken as
     // straight in between). What recoils: the barrel with its brake and sleeve, 1,175 kg (FS-RIM); the 43-kg

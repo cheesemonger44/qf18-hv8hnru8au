@@ -20,7 +20,7 @@ import { buildRoads } from './roads.js';
 import { buildForward } from './forward.js';
 import { buildTrenchLife } from './trenchlife.js';
 import { buildCorn } from './corn.js';
-import { buildHeavies, heavySites } from './heavies.js';
+import { buildHeavies, heavySites, TYPES as HTYPES } from './heavies.js';
 import { buildVerdun } from './verdun.js';
 import { harassSpots } from './harass.js';
 import { buildHeavyCrews } from './heavy/crew6.js';
@@ -40,6 +40,10 @@ import { MAP, MAPS, MAP_IDS, ENEMY } from './maps.js';
 import { H, crest } from './ground.js';
 import { units, fmtRange, fmtDist, fmtHeight, fmtSpeed, fmtWind, localize, fmtAngle, PER_M, RANGE } from './units.js';
 import { NATION } from './nation.js';
+// a battery's name, without the note in brackets ('4e batterie (next groupe)'), and a piece in it as its army named it
+const btyName = (b) => BATTERIES[b].name.replace(/ \(.*\)$/, '');
+const isHowBty = (b) => /how/.test(BATTERIES[b].type);
+const pieceIn = (b, no) => `${NATION.piece(no, isHowBty(b))}, ${btyName(b)}`;
 import { sunAt, clockText, compass, WEATHER, WEATHER_IDS } from './sky.js';
 import { OPS, buildOPs, sightLine, BRIGADE_HQ } from './ops.js';
 import { buildBarrage, LANE_YDS, ROUNDS_PER_MIN } from './barrage.js';
@@ -67,13 +71,14 @@ const GUNS = { qf18: () => import('./guns/qf18.js'), how45: () => import('./guns
 
 // Fit the page's text and controls to the gun you are drilling.
 function setupPage(spec, p) {
-  document.title = `Gun Line · ${spec.docTitle} · ${p.battery} Bty No. ${p.no}`;
+  document.title = `The Field Battery · ${spec.docTitle} · ${NATION.id === 'british' ? `${p.battery} Bty No. ${p.no}` : pieceIn(p.battery, p.no)}`;
   document.querySelector('#title .t1').textContent = spec.title[0];
-  const sub = 'ABCD'[p.no - 1];
-  document.querySelector('#title .t2').textContent = `${spec.title[1].split(' · ')[0]} · “${sub}” Sub-section, ${BATTERIES[p.battery].name}, ${NATION.field.arm}`;
+  const sub = NATION.id === 'british' ? `“${'ABCD'[p.no - 1]}” Sub-section, ${BATTERIES[p.battery].name}` : pieceIn(p.battery, p.no);
+  document.querySelector('#title .t2').textContent = `${spec.title[1].split(' · ')[0]} · ${sub}, ${NATION.field.arm}`;
   document.querySelectorAll('[data-view]').forEach((b) => {
     if (!b.dataset.name) b.dataset.name = b.innerHTML;
-    b.hidden = (spec.hideEyes || []).includes(b.dataset.view);
+    // (a sight the gun does not have is not offered)
+    b.hidden = (spec.hideEyes || []).includes(b.dataset.view) || (['sight', 'scope', 'open'].includes(b.dataset.view) && !spec.eyes[b.dataset.view]);
     b.innerHTML = (spec.viewNames || {})[b.dataset.view] || b.dataset.name;
   });
   $('hint-range').textContent = `(${spec.rangeHint})`;
@@ -201,12 +206,28 @@ class LabelLayer {
   sel.value = MAP.id;
   $('map-sub').textContent = MAP.sub;
   document.querySelector('.loader-sub').textContent = `${NATION.tagline} · ${MAP.name}`;
-  // a French map: the start's words for its guns, and no ammunition tour until the 75's own is written
-  if (NATION.id === 'french') {
-    document.querySelector('.start-lede').textContent = 'A French groupe of 75s at Verdun in 1916, with a battery of the next groupe beside it: sixteen guns in four batteries, laid, fired and observed, and served by their French detachments.';
-    document.querySelector('[data-start="ammo"]').hidden = true;
-    document.querySelector('[data-start="barrage"] small').textContent = 'Three batteries of 75s lay a curtain of shrapnel and lift it forward ahead of the infantry.';
+  // the page's words for the army on this map: the start, the battery picker, the barrage, the readouts
+  const fr = NATION.id === 'french', q$ = (s) => document.querySelector(s);
+  if (fr) {
+    q$('[data-start="ammo"]').hidden = true;   // (no ammunition tour until the 75's own is written)
+    q$('[data-start="lay"] b').textContent = 'The 75 and how it is laid';
+    q$('[data-start="lay"] small').textContent = 'At one 75: its long recoil, the spades, the sights and the range drum, the breech and the fuze setter, step by step.';
+    q$('[data-start="barrage"] small').textContent = 'Three batteries of 75s lay a curtain of shrapnel and lift it forward, a hundred metres at a time, ahead of the infantry.';
   }
+  for (const b of ['A', 'B', 'C', 'D']) {
+    const B = BATTERIES[b], e = q$(`[data-pickbty="${b}"]`);
+    e.innerHTML = `<b>${B.mark}</b><small>${B.short}</small>`;
+    e.title = `${btyName(b)}, ${NATION.field.arm}: ${B.sub}`;
+    document.querySelectorAll(`[data-pick^="${b}"]`).forEach((g) => { g.title = pieceIn(b, +g.dataset.pick[1]); });
+  }
+  for (const T of Object.values(HTYPES)) {
+    document.querySelectorAll(`[data-pick^="${T.prefix}"]`).forEach((g) => { g.title = `${NATION.piece(+g.dataset.pick[1], T.piece === 'howitzer')}, the ${T.unitLc}`; });
+  }
+  q$('#barrage-sec h3 small').textContent = ['A', 'B', 'C'].map((b) => BATTERIES[b].mark).join(', ').replace(/, (\S+)$/, ' and $1') + (fr ? ' batteries' : ' Batteries');
+  q$('#barrage-sec .scope-note').innerHTML = `At zero the ${fr ? '75s' : '18-pounders'}' shrapnel comes down on the enemy's front trench, then lifts and creeps forward to a timetable. The infantry follow close behind it, and are into each trench before the defenders are up out of their dug-outs. Each gun fires on its own lane. (Or choose <b>The attack</b> above: the barrage, with the howitzers and heavies on their own tasks.)`;
+  document.querySelectorAll('[data-lift]').forEach((b) => { b.textContent = `${b.dataset.lift} ${RANGE.abbr}`; });
+  $('k-qe').textContent = NATION.qe[0]; $('k-qe-tip').title = NATION.qe[1];
+  $('units-imperial').title = NATION.imperialTip;
   sel.addEventListener('change', () => {
     const url = new URL(location.href);
     if (sel.value === 'plain') url.searchParams.delete('map'); else url.searchParams.set('map', sel.value);
@@ -453,13 +474,13 @@ async function main() {
   // slight desaturation, vignette, grain), in one full-screen pass rather than two.
   const _v2 = new THREE.Vector2();
   const output = new OutputPass();
-  output.uniforms.uTime = { value: 0 }; output.uniforms.uAspect = { value: 1 }; output.uniforms.uFilm = { value: 0 };
+  output.uniforms.uTime = { value: 0 }; output.uniforms.uAspect = { value: 1 };
   output.uniforms.tDepth = { value: depthTex }; output.uniforms.uHaze = { value: 0 }; output.uniforms.uZoom = { value: 1 };
   output.uniforms.uNear = { value: 0.05 }; output.uniforms.uFar = { value: 40000 };
   output.uniforms.uProj = { value: new THREE.Vector2(1, 1) }; output.uniforms.uAO = { value: 1 }; output.uniforms.uTexel = { value: new THREE.Vector2(1 / 1024, 1 / 1024) };
   {
     let fs = output.material.fragmentShader;
-    fs = fs.replace(/void\s+main\s*\(\s*\)\s*\{/, `uniform float uTime; uniform float uAspect; uniform float uFilm;
+    fs = fs.replace(/void\s+main\s*\(\s*\)\s*\{/, `uniform float uTime; uniform float uAspect;
       uniform sampler2D tDepth; uniform float uHaze; uniform float uZoom; uniform float uNear; uniform float uFar;
       uniform vec2 uProj; uniform float uAO; uniform vec2 uTexel;
       // the point seen at uv, in the camera's frame (metres), from the depth
@@ -528,19 +549,6 @@ async function main() {
       vec2 d = vUv - 0.5; d.x *= uAspect;
       col *= 1.0 - 0.26 * smoothstep(0.42, 1.0, length(d));
       col += (rnd(vUv * 731.0 + fract(uTime * 7.31) * 113.0) - 0.5) * 0.022;
-      // the period-film grade (Settings): much less colour, warm highlights and cool shadows, faded
-      // blacks, a little more contrast in the middle, a heavier vignette and coarser grain
-      if (uFilm > 0.0) {
-        vec3 c = clamp(col, 0.0, 1.0);
-        float lf = dot(c, vec3(0.299, 0.587, 0.114));
-        vec3 f = mix(vec3(lf), c, 0.5);
-        f *= mix(vec3(0.9, 0.97, 1.05), vec3(1.08, 1.0, 0.84), smoothstep(0.08, 0.8, lf));
-        f = mix(f, f * f * (3.0 - 2.0 * f), 0.2);
-        f = f * 0.93 + vec3(0.04, 0.035, 0.03);
-        f *= 1.0 - 0.24 * smoothstep(0.3, 0.95, length(d));
-        f += (rnd(floor(vUv * vec2(640.0 * uAspect, 640.0)) + fract(uTime * 3.7) * 57.0) - 0.5) * 0.05;
-        col = mix(col, f, uFilm);
-      }
       gl_FragColor = vec4(col, 1.0);
     ` + fs.slice(k);
     output.material.fragmentShader = fs;
@@ -562,7 +570,6 @@ async function main() {
     mapLabels: (() => { try { return localStorage.getItem('qf.mapLabels') !== 'off'; } catch (e) { return true; } })(),
     war: (() => { try { return localStorage.getItem('qf.war') !== 'off'; } catch (e) { return true; } })(),   // the war along the rest of the front
     flares: (() => { try { return localStorage.getItem('qf.flares') === 'on'; } catch (e) { return false; } })(),   // flares over the lines at night (off unless chosen)
-    film: (() => { try { return localStorage.getItem('qf.film') === 'on'; } catch (e) { return false; } })(),
     // who's who: the labels over the men (gun detachments, command posts, observation posts, brigade H.Q.)
     people: (() => { try { return localStorage.getItem('qf.people') === 'on'; } catch (e) { return false; } })(),
     slow: false, ff: 1,                       // slow motion; fast forward (the barrage's timetable)
@@ -916,9 +923,11 @@ async function main() {
     // who fires, and what that means
     const bats = unitBats(), nGuns = state.scope === 'gun' ? 1 : bats.length * 4;
     document.querySelectorAll('[data-scope]').forEach((b) => { const on = b.dataset.scope === state.scope; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
-    $('scope-gun').textContent = `${P.id} only`;
-    $('scope-bty').textContent = `${P.battery} · 4 guns`;
-    $('lay-for').textContent = state.scope === 'brigade' && bats.length > 1 ? `for ${bats.length === 4 ? 'the brigade' : bats.join(', ') + ' Batteries'}` : `for ${BATTERIES[bats[0]].name}`;
+    $('scope-gun').textContent = NATION.id === 'british' ? `${P.id} only` : `${NATION.piece(P.no)} only`;
+    $('scope-bty').textContent = `${BATTERIES[P.battery].mark} · 4 ${isHowBty(P.battery) ? 'hows' : 'guns'}`;
+    $('scope-all-k').textContent = NATION.field.group[0].toUpperCase() + NATION.field.group.slice(1);
+    $('scope-all').textContent = `${BATTERY_IDS.length} batteries`;
+    $('lay-for').textContent = state.scope === 'brigade' && bats.length > 1 ? `for ${bats.length === 4 ? 'the ' + NATION.field.group : bats.map(btyName).join(', ')}` : `for ${btyName(bats[0])}`;
     document.querySelectorAll('[data-pick]').forEach((b) => b.classList.toggle('fires',
       state.scope === 'gun' ? b.dataset.pick === P.id : bats.includes(b.dataset.pick[0])));
     // the target box speaks for every battery being ordered: if they are on different targets it says so,
@@ -928,8 +937,8 @@ async function main() {
     mixedOpt.hidden = tset.size < 2;
     $('sel-target').value = tset.size > 1 ? 'mixed' : [...tset][0];
     $('inf-row').hidden = !unitBats().some((b) => orders[b].target === 'infantry');
-    $('fire-label').textContent = state.scope === 'gun' ? `Fire ${P.id}` : state.scope === 'battery' ? `Fire ${P.battery} Battery`
-      : bats.length === 4 ? 'Fire the brigade' : `Fire ${bats.join(', ')}`;
+    $('fire-label').textContent = state.scope === 'gun' ? (NATION.id === 'british' ? `Fire ${P.id}` : `Fire the ${NATION.piece(P.no)}`) : state.scope === 'battery' ? NATION.fire(btyName(P.battery))
+      : bats.length === 4 ? `Fire the ${NATION.field.group}` : `Fire ${bats.map((b) => BATTERIES[b].mark).join(', ')}`;
     refreshBigLabels();
     if (HV) syncHeavy();
     syncArm();
@@ -1224,7 +1233,7 @@ async function main() {
   const syncBarrage = () => {
     const B = barrage;
     refreshStatus();
-    $('btn-barrage').textContent = B.on ? 'Stop the barrage' : B.started ? 'Start again from zero' : 'Zero: open the barrage';
+    $('btn-barrage').textContent = B.on ? 'Stop the barrage' : B.started ? 'Start it again' : 'Open the barrage';
     $('btn-barrage').classList.toggle('primary', !B.on);
     document.querySelectorAll('[data-lift]').forEach((b) => { b.classList.toggle('on', +b.dataset.lift === B.lift); b.disabled = B.on; });
     document.querySelectorAll('[data-every]').forEach((b) => { b.classList.toggle('on', +b.dataset.every === B.every); b.disabled = B.on; });
@@ -1689,7 +1698,7 @@ async function main() {
     const np = brigade.byId(id);
     if (!np) return;
     if (np === P) {   // (back from the siege battery to the gun you were with)
-      if (HV) { leaveHeavy(); syncPanel(); placeGrass(); if (fly) flyTo(...VIEWS.overview(), 1.8); caption(`You are now with No. ${P.no} gun, ${BATTERIES[P.battery].name}`, 2.4); const url = new URL(location.href); url.searchParams.set('gun', P.id); history.replaceState(null, '', url); }
+      if (HV) { leaveHeavy(); syncPanel(); placeGrass(); if (fly) flyTo(...VIEWS.overview(), 1.8); caption(`You are now with ${NATION.id === 'british' ? '' : 'the '}${pieceIn(P.battery, P.no)}`, 2.4); const url = new URL(location.href); url.searchParams.set('gun', P.id); history.replaceState(null, '', url); }
       return;
     }
     const fromHeavy = !!HV;
@@ -1711,6 +1720,7 @@ async function main() {
     refreshLabels();
     buildEyes();
     LAY_STEPS = spec.steps({ setDefl, setAOS, setRange, setCharge, rangeMax, waitLaid, sched, tut, closeTutorial: () => closeTutorial(), fireWithCam });
+    document.querySelector('[data-start="lay"] span').textContent = `${LAY_STEPS.length} steps`;
     STEPS = LAY_STEPS;
     placeGrass();
     syncPanel();
@@ -1719,7 +1729,7 @@ async function main() {
     arc.key = '';
     if (rel) flyTo(P.site.localToWorld(rel.pos), P.site.localToWorld(rel.tgt), 1.6);
     else if (fly && !first) flyTo(...VIEWS.overview(), 1.8);
-    if (!first) caption(`You are now with No. ${P.no} gun, ${BATTERIES[P.battery].name}`, 2.4);
+    if (!first) caption(`You are now with ${NATION.id === 'british' ? '' : 'the '}${pieceIn(P.battery, P.no)}`, 2.4);
     const url = new URL(location.href); url.searchParams.set('gun', P.id); history.replaceState(null, '', url);
   }
 
@@ -1765,7 +1775,19 @@ async function main() {
       seg.appendChild(b);
     });
   }
-  document.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => { state.scope = b.dataset.scope; syncPanel(); }));
+  // the fire bar folds down to its Fire button (remembered)
+  const foldFire = (on) => {
+    $('firebar').classList.toggle('folded', on);
+    const b = $('fb-fold'); b.textContent = on ? '▴' : '▾'; b.setAttribute('aria-expanded', String(!on));
+    b.title = on ? 'Open the fire controls: battery, gun, who fires' : 'Fold the fire controls down to the Fire button';
+    try { localStorage.setItem('qf.firebar', on ? 'folded' : 'open'); } catch (e) { /* storage unavailable */ }
+  };
+  $('fb-fold').addEventListener('click', () => foldFire(!$('firebar').classList.contains('folded')));
+  try { if (localStorage.getItem('qf.firebar') === 'folded') foldFire(true); } catch (e) { /* storage unavailable */ }
+  document.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.scope === 'brigade' && HV) selectPiece(P.id, { fly: false });   // (the brigade is the field batteries)
+    state.scope = b.dataset.scope; syncPanel();
+  }));
   // the interval for battery fire
   const syncInterval = () => document.querySelectorAll('[data-interval]').forEach((b) => { const on = +b.dataset.interval === state.interval; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   document.querySelectorAll('[data-interval]').forEach((b) => b.addEventListener('click', () => { state.interval = +b.dataset.interval; syncInterval(); syncPanel(); }));
@@ -1775,7 +1797,9 @@ async function main() {
     if (!BATTERY_IDS.some((x) => state.bde[x])) state.bde[b.dataset.bde] = true;   // at least one
     syncPanel();
   }));
-  document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => selectAny(b.dataset.pick)));
+  // the one place a gun, a battery or the whole brigade is chosen: the fire bar. Choosing there (or a battery
+  // on the fire plan) carries the camera along only while you are at the gun.
+  document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => selectAny(b.dataset.pick, { fly: where === 'gun' })));
 
   const updateBreechButton = () => { $('btn-breech').innerHTML = ((HV ? HV.gun.breechT > 0.5 : gun.breechT > 0.5) ? 'Close breech' : 'Open breech') + ' <kbd>B</kbd>'; };
   // the breech of your gun, or of your siege howitzer (between rounds: while it is loading, No. 2 works it)
@@ -1799,7 +1823,6 @@ async function main() {
     brigade.setOwnMeshes(P, on); gun.setCutaway(on); P.touched = true; refreshLabels();
   });
   tog('btn-labels', (on) => { state.labels = on; refreshLabels(); });
-  tog('btn-nets', (on) => { emp.setNets(on); caption(on ? 'Camouflage nets up: as the guns would look to an observer in the air' : 'Camouflage nets down', 2.5); });
   tog('btn-slow', (on) => { state.slow = on; setTimeScale(); });
   tog('btn-cinema', (on) => { controls.autoRotate = on; if (on) setCamMode('orbit'); });
   // Sound is on unless turned off (remembered in this browser). A browser lets a page make sound only
@@ -1870,9 +1893,6 @@ async function main() {
       b.addEventListener('click', () => { state.weather = id; applySky(); syncSky(); });
       wp.appendChild(b);
     }
-    $('btn-zero').innerHTML = `Zero hour · ${MAP.date.label}, ${clockText(MAP.zero.clock)}`;
-    $('btn-zero').title = MAP.zero.note;
-    $('btn-zero').addEventListener('click', () => { state.tod = MAP.zero.clock; state.weather = MAP.zero.weather; applySky(); syncSky(); caption(MAP.zero.note, 5); });
     applySky(); syncSky();
   }
   // ---------------- the air and the wind ----------------
@@ -1935,7 +1955,6 @@ async function main() {
     caption(cond.correct ? 'Corrections of the moment: the guns allow for the wind and the air' : 'Corrections off: the guns are laid by the range table alone', 2.6);
   });
   document.querySelectorAll('[data-weather]').forEach((b) => b.addEventListener('click', () => airFromWeather(true)));
-  $('btn-zero').addEventListener('click', () => airFromWeather(true));
   units.onChange(syncAirUI);
   airFromWeather(true);
   airHook = () => airFromWeather();
@@ -2035,15 +2054,6 @@ async function main() {
   };
   $('btn-flares').addEventListener('click', () => setFlares(!state.flares));
   setFlares(state.flares);
-  // the period-film colour grade: a filter over the finished picture (see the output pass)
-  const setFilm = (on) => {
-    state.film = on;
-    output.uniforms.uFilm.value = on ? 1 : 0;
-    $('btn-film').classList.toggle('on', on);
-    try { localStorage.setItem('qf.film', on ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
-  };
-  $('btn-film').addEventListener('click', () => setFilm(!state.film));
-  setFilm(state.film);
   const setPeople = (on, init = false) => {
     state.people = on;
     if (!init) refreshLabels();
@@ -2072,9 +2082,11 @@ async function main() {
     });
   });
   // ---------------- the controls ----------------
-  // The scene has the screen. A dock at the foot opens one panel at a time (or keys 1–5), the fire bar
-  // stays at hand, and everything frequent has a key (? lists them). H hides all of it.
-  const PANELS = { plan: 'Fire plan', gun: 'Your gun', view: 'Views', sky: 'Time and weather', settings: 'Settings' };
+  // The scene has the screen. The dock at the foot says where you are looking from (at your gun, observing
+  // from away, or the free camera) and opens one panel at a time (keys 1–5); the fire bar stays at hand; the
+  // Menu, top right, holds what is seldom wanted and a finder for any control. H hides all of it.
+  const PANELS = { gun: 'Your gun', observe: 'Observe', plan: 'Fire plan', sky: 'Time and weather' };
+  const DOCK_KEYS = ['gun', 'observe', 'free', 'plan', 'sky'];
   let openPane = null;
   const showPanel = (t) => {
     openPane = t && t !== openPane ? t : null;
@@ -2088,6 +2100,90 @@ async function main() {
   };
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => showPanel(b.dataset.tab)));
   $('pop-close').addEventListener('click', () => showPanel(null));
+  // where you are looking from, marked on the dock: at the gun (close to it, or through its sights), observing
+  // (the battery, the line, the target, a post, the balloon), or the free camera. A panel for the one you
+  // left gives way to the one for where you are.
+  let where = '';
+  const syncWhere = () => {
+    const m = state.camMode, root = HV ? HV.gun.root.position : P && P.site.position;
+    const w = m === 'free' ? 'free' : m === 'op' || m === 'downrange' ? 'observe' : EYES[m] || m === 'bore' ? 'gun'
+      : m === 'shell' ? where : root && controls.target.distanceTo(root) < 45 && camera.position.distanceTo(root) < 60 ? 'gun' : 'observe';
+    if (w === where) return;
+    where = w;
+    document.querySelectorAll('[data-where]').forEach((b) => b.classList.toggle('here', b.dataset.where === w));
+    if ((openPane === 'gun' && w === 'observe') || (openPane === 'observe' && w === 'gun')) showPanel(w);
+  };
+  setInterval(syncWhere, 250);
+  // the Menu: the guided tours, Compare, keys, the map, units and sound, and a finder for every control
+  const menu = $('menu');
+  const showMenu = (on) => {
+    menu.hidden = !on; $('btn-menu').setAttribute('aria-expanded', String(on)); $('btn-menu').classList.toggle('on', on);
+    if (on) { $('find').value = ''; findControls(''); setTimeout(() => $('find').focus(), 0); }
+  };
+  $('btn-menu').addEventListener('click', () => showMenu(menu.hidden));
+  menu.addEventListener('click', (e) => { if (e.target.closest('.menu-item')) showMenu(false); });
+  document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.closest('#menu-wrap')) showMenu(false); });
+  // Find a control: every button and choice in the panels, the fire bar and the menu, by its name or its
+  // tooltip; choosing one opens its panel and points to it (it is not pressed for you)
+  const placeOf = (el) => {
+    if (el.classList.contains('tour')) return { where: 'Menu · Guided tours' };
+    const pane = el.closest('[data-pane]');
+    return pane ? { pane: pane.dataset.pane, where: PANELS[pane.dataset.pane] } : el.closest('#firebar') ? { where: 'Fire bar (bottom right)' } : el.closest('#dock') ? { where: 'Dock' } : { where: 'Menu' };
+  };
+  const nameOf = (el) => {
+    if (el.tagName === 'SELECT' || el.type === 'range') { const lab = el.closest('.yg-row, .slider, section'); const k = lab && lab.querySelector('.k, .slabel span, h3'); return (k ? k.textContent : el.getAttribute('aria-label') || '').trim(); }
+    if (el.type === 'checkbox') return el.closest('label').textContent.trim();
+    const c = el.cloneNode(true); c.querySelectorAll(el.classList.contains('tour') ? 'kbd, small, span' : 'kbd, small').forEach((x) => x.remove());
+    return c.textContent.replace(/\s+/g, ' ').trim();
+  };
+  const usable = (el) => {
+    if (el.closest('.hidden-chk, #menu .menu-body ~ *')) return false;
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      if (n.dataset && n.dataset.pane) break;
+      if (n.hidden || n.id === 'find-results') return false;
+    }
+    const heavy = document.body.classList.contains('heavy-mode');
+    return !(heavy ? el.closest('[data-field]') : el.closest('[data-heavy]'));
+  };
+  function findControls(q) {
+    const box = $('find-results'); box.innerHTML = '';
+    q = q.trim().toLowerCase(); menu.classList.toggle('finding', !!q);
+    if (!q) return;
+    const els = [...document.querySelectorAll('#panel button, #panel select, #panel input, #firebar button, #firebar input, #dock button, #menu .menu-body button, #menu select')]
+      .filter((el) => el.id !== 'pop-close' && usable(el));
+    const hits = [];
+    for (const el of els) {
+      const name = nameOf(el); if (!/[a-z]/i.test(name)) continue;
+      const hay = `${name} ${el.title || ''} ${el.closest('[aria-label]')?.getAttribute('aria-label') || ''} ${el.closest('section')?.querySelector('h3')?.textContent || ''}`.toLowerCase();
+      const at = name.toLowerCase().indexOf(q);
+      if (at < 0 && !hay.includes(q)) continue;
+      hits.push({ el, name, score: at === 0 ? 0 : at > 0 ? 1 : 2 });
+    }
+    hits.sort((a, b) => a.score - b.score);
+    for (const h of hits.slice(0, 8)) {
+      const p = placeOf(h.el), b = document.createElement('button');
+      b.className = 'find-hit'; b.setAttribute('role', 'option');
+      b.innerHTML = `<b></b><small></small>`; b.querySelector('b').textContent = h.name; b.querySelector('small').textContent = p.where;
+      b.addEventListener('click', () => {
+        if (p.pane) { showMenu(false); if (openPane !== p.pane) showPanel(p.pane); }
+        else if (p.where !== 'Menu') showMenu(false);
+        requestAnimationFrame(() => {
+          h.el.scrollIntoView({ block: 'nearest' });
+          const d = h.el.closest('details'); if (d) d.open = true;
+          h.el.classList.add('found'); h.el.focus({ preventScroll: true });
+          setTimeout(() => h.el.classList.remove('found'), 2500);
+        });
+      });
+      box.appendChild(b);
+    }
+    if (!hits.length) box.innerHTML = '<p class="find-none">Nothing by that name.</p>';
+  }
+  $('find').addEventListener('input', (e) => findControls(e.target.value));
+  $('find').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { const b = $('find-results').querySelector('.find-hit'); if (b) b.click(); }
+    else if (e.key === 'Escape') showMenu(false);
+    else if (e.key === 'ArrowDown') { e.preventDefault(); const b = $('find-results').querySelector('.find-hit'); if (b) b.focus(); }
+  });
   const showHelp = (on) => { $('helpbox').hidden = !on; };
   $('btn-help').addEventListener('click', () => showHelp($('helpbox').hidden));
   $('help-close').addEventListener('click', () => showHelp(false));
@@ -2102,8 +2198,8 @@ async function main() {
     if (!P || !barrage) return;
     const t = TARGETS.find((x) => x.id === orders[P.battery].target);
     const W = WEATHER[state.weather];
-    if (HV) { $('status').innerHTML = `<b>${HV.id}</b> · ${hbat.target.name} · ${clockText(state.tod)} · ${W.name.toLowerCase()}`; return; }
-    $('status').innerHTML = `<b>${P.id}</b>${barrage.has(P.battery) ? ' · in the barrage' : ` · ${t ? t.name : 'by range and line'}`} · ${clockText(state.tod)} · ${W.name.toLowerCase()}`;
+    if (HV) { $('status').innerHTML = `<b>${NATION.id === 'british' ? HV.id : `${NATION.piece(HV.no)}, ${HV.TY.short}`}</b> · ${hbat.target.name} · ${clockText(state.tod)} · ${W.name.toLowerCase()}`; return; }
+    $('status').innerHTML = `<b>${NATION.id === 'british' ? P.id : pieceIn(P.battery, P.no)}</b>${barrage.has(P.battery) ? ' · in the barrage' : ` · ${t ? t.name : 'by range and line'}`} · ${clockText(state.tod)} · ${W.name.toLowerCase()}`;
   }
 
   // ---------------- clicking in the scene ----------------
@@ -2344,16 +2440,16 @@ async function main() {
       rangeMax: 10850,
     },
     bange155: {
-      t1: 'Canon de 155 L mle 1877 (de Bange)', t2: (no) => `on affût de siège et place mle 1877, wheel belts · No. ${no} gun, Batterie de 155 L, ${NATION.heavy.arm}`,
-      doc: (no) => `155 L de Bange · No. ${no}`, pick: () => '155 L de Bange', bore: 'Down the bore of the 155 L, from behind the open screw',
+      t1: 'Canon de 155 L mle 1877 (de Bange)', t2: (no) => `on affût de siège et place mle 1877, wheel belts · ${NATION.piece(no)}, batterie de 155 L, ${NATION.heavy.arm}`,
+      doc: (no) => `155 L de Bange · ${NATION.piece(no)}`, pick: () => '155 L de Bange', bore: 'Down the bore of the 155 L, from behind the open screw',
       reach: 'the 155 L', hint: 'A gun of 1877 with no recoil mechanism: the whole piece runs back on firing and is run up and relaid every round, about one a minute. Laid from the battery’s centre, its four guns parallel.',
       ammo: [['he', 'Obus allongé', 'Obus allongé mle 1890, 43 kg, 10.3 kg of melinite, percussion fuze mle 1899/15']],
       charges: ['Normale', 'Renforcée'], chargeTip: 'Normal charge, 3.2 kg of Poudre B (470 m/s, 9,000 m); the stronger charge of 1915 (561 m/s, 11,900 m). Laid on a target, the battery takes the normal charge if it reaches, unless you choose one.',
       rangeMax: 11900,
     },
     rim155: {
-      t1: 'Obusier de 155 C mle 1904 TR (Rimailho)', t2: (no) => `quick-firing, on its wheels · No. ${no} howitzer, Batterie de 155 C, ${NATION.heavy.arm}`,
-      doc: (no) => `155 C Rimailho · No. ${no}`, pick: () => '155 C Rimailho', bore: 'Down the bore of the Rimailho, from behind the open screw',
+      t1: 'Obusier de 155 C mle 1904 TR (Rimailho)', t2: (no) => `quick-firing, on its wheels · ${NATION.piece(no)}, batterie de 155 C, ${NATION.heavy.arm}`,
+      doc: (no) => `155 C Rimailho · ${NATION.piece(no)}`, pick: () => '155 C Rimailho', bore: 'Down the bore of the Rimailho, from behind the open screw',
       reach: 'the Rimailho', hint: 'The first quick-firing heavy howitzer: a recoil brake, a breech that opens itself as the barrel runs out, five or six rounds a minute. Meant for trenches and shelters, at short range. Laid from the battery\u2019s centre, its four howitzers parallel.',
       ammo: [['he', 'Obus allongé', 'Obus allongé mle 1890, 43 kg, 10.3 kg of melinite, percussion fuze']],
       charges: ['Réduite', 'Normale'], chargeTip: 'The charge in its brass case: 0.9 kg of Poudre B (263 m/s, assumed), or 1.1 kg (291 m/s, 6,280 m). The full charge broke breeches and rods, and was avoided: in practice the range was about 4,000 m. Laid on a target, the battery takes the reduced charge if it reaches, unless you choose one.',
@@ -2390,13 +2486,13 @@ async function main() {
   function syncHeavy() {
     const b = hbat, t = b.target, fmt = (x) => Math.round(x / 25 * 25).toLocaleString(NATION.locale), TY = b.TY, U = hui();
     const cname = U.charges[b.charge] || String(b.charge + 1);
-    $('scope-gun').textContent = `${HV.id} only`; $('scope-bty').textContent = `${TY.prefix} · 4 ${TY.id === 'how6' ? 'hows' : 'guns'}`;
+    $('scope-gun').textContent = NATION.id === 'british' ? `${HV.id} only` : `${NATION.piece(HV.no)} only`; $('scope-bty').textContent = `${NATION.id === 'british' ? TY.mark : TY.short} · 4 ${TY.piece === 'howitzer' ? 'hows' : 'guns'}`;
     const chW = (c) => TY.id === 'how6' ? 'charge ' + c : TY.id === 'bange155' || TY.id === 'rim155' ? 'charge ' + c.toLowerCase() : c.toLowerCase() + ' charge';
     document.querySelectorAll('[data-pick]').forEach((e) => {
       e.classList.toggle('on', e.dataset.pick === HV.id);
       e.classList.toggle('fires', state.scope === 'gun' ? e.dataset.pick === HV.id : e.dataset.pick[0] === HV.id[0]);
     });
-    $('fire-label').textContent = state.scope === 'gun' ? `Fire ${HV.id}` : `Fire the ${TY.unitLc}`;
+    $('fire-label').textContent = state.scope === 'gun' ? (NATION.id === 'british' ? `Fire ${HV.id}` : `Fire the ${NATION.piece(HV.no)}`) : `Fire the ${TY.unitLc}`;
     $('sel-heavy-target').value = t.id || '';
     $('sl-hv-range').value = String(Math.round(b.rangeYds / 25) * 25); $('v-hv-range').textContent = `${fmt(Math.round(b.rangeYds / 25) * 25)} ${RANGE.abbr}`;
     $('sl-hv-defl').value = String(b.defl || 0); $('v-hv-defl').textContent = `${Math.abs(b.defl || 0).toFixed(1)}° ${(b.defl || 0) > 0.05 ? 'right' : (b.defl || 0) < -0.05 ? 'left' : ''}`;
@@ -2433,7 +2529,7 @@ async function main() {
     dial.set = false;
     updateBreechButton();
     if (state.scope === 'brigade') state.scope = 'battery';
-    document.title = `Gun Line · ${hui().doc(hp.no)}`;
+    document.title = `The Field Battery · ${hui().doc(hp.no)}`;
     document.querySelector('#title .t1').textContent = hui().t1;
     document.querySelector('#title .t2').textContent = hui().t2(hp.no);
     $('pick-note').textContent = hui().pick(hp.id);
@@ -2442,15 +2538,14 @@ async function main() {
     const root = hp.gun.root; root.updateMatrixWorld(true);
     if (rel) flyTo(root.localToWorld(rel.pos), root.localToWorld(rel.tgt), 1.6);
     else if (fly) flyTo(...heavyView('overview'), 1.8);
-    caption(`You are now with No. ${hp.no} ${hp.TY.piece}, the ${hp.TY.unitLc}`, 2.4);
+    caption(`You are now with ${NATION.id === 'british' ? `No. ${hp.no} ${hp.TY.piece}` : `the ${NATION.piece(hp.no)}`}, the ${hp.TY.unitLc}`, 2.4);
     const url = new URL(location.href); url.searchParams.set('gun', hp.id); history.replaceState(null, '', url);
   }
   // the arm: R.F.A. (the field brigade) or R.G.A. (the heavy batteries)
   const syncArm = () => {};
   // Your gun's panel: the battery's row of guns, its badge in the battery's colour, and which batteries fire
-  const BTY_NAMES = { A: 'A Battery', B: 'B Battery', C: 'C Battery', D: 'D Battery', S: 'the siege battery', H: 'the heavy battery', L: 'the 155 L battery' };
   const syncPick = () => {
-    const id = HV ? HV.id : P.id, bty = id[0], how = bty === 'D' || bty === 'S';
+    const id = HV ? HV.id : P.id, bty = id[0], no = +id[1];
     document.querySelectorAll('.yg-guns .bty').forEach((e) => e.classList.toggle('cur', e.dataset.bty === bty));
     document.querySelectorAll('[data-pickbty]').forEach((e) => {
       const k = e.dataset.pickbty;
@@ -2458,12 +2553,13 @@ async function main() {
       e.classList.toggle('fires', !!document.querySelector(`[data-pick^="${k}"].fires`));
       e.style.setProperty('--c', FP_COLOURS[k]);
     });
-    const badge = $('yg-badge'); badge.textContent = id; badge.style.setProperty('--c', FP_COLOURS[bty]);
-    $('yg-sub').textContent = `No. ${id[1]} ${how ? 'howitzer' : 'gun'}, ${BTY_NAMES[bty]}`;
+    if (fplan) fplan.select(bty);
+    const badge = $('yg-badge'); badge.textContent = NATION.badge(bty, no); badge.style.setProperty('--c', FP_COLOURS[bty]);
+    $('yg-sub').textContent = HV ? `${NATION.piece(no, HV.TY.piece === 'howitzer')}, the ${HV.TY.unitLc}` : pieceIn(bty, no);
   };
   document.querySelectorAll('[data-pickbty]').forEach((b) => b.addEventListener('click', () => {
     const cur = HV ? HV.id : P.id;
-    if (b.dataset.pickbty !== cur[0]) selectAny(b.dataset.pickbty + cur[1]);
+    if (b.dataset.pickbty !== cur[0]) selectAny(b.dataset.pickbty + cur[1], { fly: where === 'gun' });
   }));
   // the panel's folding sections stay as you left them
   document.querySelectorAll('details[data-remember]').forEach((d) => {
@@ -2503,7 +2599,7 @@ async function main() {
   {
     const NAT = { qf18: [['shrapnel', 'Shrapnel'], ['he', 'H.E.']], fr75: [['shrapnel', 'Shrapnel'], ['he', 'H.E.']], how45: [['shrapnel', 'Shrapnel'], ['he', 'H.E.'], ['gas', 'Gas']] };
     const field = BATTERY_IDS.map((b) => ({
-      id: b, short: b, name: BATTERIES[b].name.replace(' (Howitzer)', ''), sub: BATTERIES[b].sub, kind: typeOf(b) === 'how45' ? 'how45' : 'field',
+      id: b, short: BATTERIES[b].mark, chip: BATTERIES[b].mark[0], name: BATTERIES[b].name.replace(' (Howitzer)', ''), sub: BATTERIES[b].sub, kind: typeOf(b) === 'how45' ? 'how45' : 'field',
       pieces: brigade.of(b), centre: layout.centres[b], natures: NAT[typeOf(b)],
       target: () => orders[b].target, setTarget: (id) => applyTo(b, { target: id }),
       ammo: () => orders[b].ammo, setAmmo: (k) => applyTo(b, { ammo: k }),
@@ -2516,7 +2612,7 @@ async function main() {
       announce: (text) => { const cp = crew.cpOf(b); if (cp) cp.say('off', text, 1.8); },
     }));
     const heavy = heavies ? heavies.batteries.map((bat) => ({
-      id: bat.TY.prefix, short: bat.TY.prefix, name: bat.TY.unit, sub: bat.sub.split(' · ')[0], kind: 'heavy',
+      id: bat.TY.prefix, short: bat.TY.prefix, chip: bat.TY.mark, name: bat.TY.unit, sub: bat.sub.split(' · ')[0], kind: 'heavy',
       pieces: bat.pieces, centre: bat.centre, natures: HUI[bat.TY.id].ammo.filter((a) => a[0]).map(([k, l]) => [k, l]),
       target: () => bat.target.id, setTarget: (id) => { const t = TARGETS.find((x) => x.id === id); if (t) heavies.lay(bat, t); },
       ammo: () => bat.ammo || 'he', setAmmo: (k) => { bat.ammo = k; heavies.lay(bat, bat.target); },
@@ -2528,6 +2624,7 @@ async function main() {
       correct: (add, line) => { const t = bat.target, c = bat.centre, dx = t.x - c.x, dz = t.z - c.z, L = Math.hypot(dx, dz) || 1, k = (L + add / PER_M) / L; heavies.lay(bat, { ...t, x: c.x + dx * k, z: c.z + dz * k }); heavies.setDefl(bat, (bat.defl || 0) + line); },
     })) : [];
     fplan = buildFirePlan({
+      onSelect: (b) => { const cur = HV ? HV.id : P.id; if (b !== cur[0]) selectAny(b + cur[1], { fly: false }); },
       units: [...field, ...heavy], targets: TARGETS, sched, caption,
       // (Fire on my position, chosen in a battery's box: marked where you are now)
       onPick: (tid, u) => tid !== 'mine' || markMine([{ x: u.centre.x, z: u.centre.z, name: u.name }]),
@@ -3270,49 +3367,25 @@ async function main() {
     if (state.camMode === 'orbit' && camera.fov !== 42) { if (camTween) camTween.f1 = 42; camera.fov = 42; camera.updateProjectionMatrix(); }
   }
   $('tut-again').addEventListener('click', () => showStep(tut.i));
-  $('btn-tutorial').addEventListener('click', () => openTutorial('lay'));
-  // ---------------- start here ----------------
-  // Three ways in, shown over the battery at work while the camera circles slowly round it
-  const showStart = (on) => {
-    $('start').hidden = !on;
-    if (on) {
-      if (tut.open) closeTutorial();
-      showPanel(null); showHelp(false);
-      setCamMode('orbit');
-      controls.autoRotate = false;
-      const [a0, b0] = VIEWS.establish(0);
-      camera.position.copy(a0); controls.target.copy(b0);
-      flyTo(...VIEWS.establish(1), 60);   // a slow drift, while you choose
-      try { $('start-skip').checked = localStorage.getItem('qf.start') === 'off'; } catch (e) { /* storage unavailable */ }
-      setTimeout(() => $('start').querySelector('[data-start="lay"]').focus(), 50);
-    } else { camTween = null; controls.autoRotate = $('btn-cinema').classList.contains('on'); }
-  };
-  $('start-skip').addEventListener('change', (e) => { try { localStorage.setItem('qf.start', e.target.checked ? 'off' : 'on'); } catch (err) { /* storage unavailable */ } });
-  $('btn-start').addEventListener('click', () => showStart(true));
-  $('start').addEventListener('click', (e) => {
+  // ---------------- the guided tours (in the Menu) ----------------
+  $('menu').addEventListener('click', (e) => {
     const b = e.target.closest('[data-start]');
     if (!b) return;
-    showStart(false);
+    showMenu(false); showPanel(null); showHelp(false);
     const k = b.dataset.start;
     if (k === 'heavy') { selectAny('S1', { fly: false }); openTutorial('lay'); }
     else if (k === 'heavy60') { selectAny('H1', { fly: false }); openTutorial('lay'); }
-    else if ((k === 'mission' || k === 'ammo' || k === 'night' || k === 'supply') && HV) { selectPiece(P.id, { fly: false }); openTutorial(k); }
-    else if (k === 'lay' || k === 'mission' || k === 'ammo' || k === 'night' || k === 'supply') openTutorial(k);
     else if (k === 'barrage') {
+      if (tut.open) closeTutorial();
       showPanel('plan');
       flyTo(...VIEWS.barrage(), 2.4);
       if (!barrage.on) $('btn-barrage').click();
-    } else flyTo(...VIEWS.overview(), 2.0);
+    } else { if (HV) selectPiece(P.id, { fly: false }); openTutorial(k); }
   });
-  $('btn-mission').addEventListener('click', () => openTutorial('mission'));
-  $('btn-ammo').addEventListener('click', () => openTutorial('ammo'));
-  $('btn-night').addEventListener('click', () => openTutorial('night'));
-  $('btn-supply').addEventListener('click', () => openTutorial('supply'));
   // (in Palestine there is no light railway: the shell's journey goes by camel)
   if (MAP.rear && !MAP.rear.light) {
     const sm = document.querySelector('[data-start="supply"] small');
     if (sm) sm.textContent = 'From the camel lines, by camel convoy to the dump, up the tracks by night, to the battery’s store and the gun.';
-    $('btn-supply').title = 'One shell’s journey from the camel lines to the gun: the camel convoy, the dump, the tracks by night, the battery’s track and store';
   }
   $('tut-close').addEventListener('click', closeTutorial);
   $('tut-back').addEventListener('click', () => tut.i > 0 && showStep(tut.i - 1));
@@ -3346,8 +3419,9 @@ async function main() {
       if (txt !== f.shown) { $('sight-name').textContent = txt; f.shown = txt; }
       return;
     }
-    const txt = `<b>Free camera</b>drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows move · <kbd>Q</kbd><kbd>E</kbd> down / up · <kbd>Shift</kbd> ×3 · <kbd>G</kbd> field glasses · double-click to glide there`
-      + `<br>height ${up} · speed ${fmtSpeed(now)}${now > f.speed * 1.05 ? ' (faster as you climb)' : ''} · scroll or <kbd>−</kbd><kbd>=</kbd> to set · <kbd>Esc</kbd> leave`;
+    // (one quiet line at the top; the keys open under it when the pointer is on it)
+    const txt = `<b>Free camera</b><span>${up} up · ${fmtSpeed(now)}${now > f.speed * 1.05 ? ' (faster as you climb)' : ''}</span><i>Keys ▾</i>`
+      + `<div class="fh-keys">drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows move · <kbd>Q</kbd><kbd>E</kbd> down / up · <kbd>Shift</kbd> ×3<br><kbd>G</kbd> field glasses · double-click to glide there · scroll or <kbd>−</kbd><kbd>=</kbd> speed · <kbd>Esc</kbd> leave</div>`;
     if (txt !== f.shown) { $('freehud').innerHTML = txt; f.shown = txt; }
   };
   const setFlySpeed = (k) => { state.fly.speed = THREE.MathUtils.clamp(state.fly.speed * k, 0.5, 300); freeHud(); };
@@ -3389,7 +3463,6 @@ async function main() {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     // the start screen: Escape to explore; the buttons take Enter and Tab as ever
-    if (!$('start').hidden) { if (k === 'escape') $('start').querySelector('[data-start="explore"]').click(); return; }
     // in the tutorial: Space, Enter or → to continue, ← to go back a step
     if (tut.open && (k === ' ' || k === 'enter' || k === 'arrowright')) { e.preventDefault(); $('tut-next').click(); return; }
     if (tut.open && k === 'arrowleft') { e.preventDefault(); $('tut-back').click(); return; }
@@ -3411,8 +3484,9 @@ async function main() {
     else if (k === 'n') { setSpeech(!state.speech); caption(state.speech ? 'Words of command: on' : 'Words of command: off', 1.5); }
     else if (k === 'm') { setSound(!state.sound); caption(state.sound ? 'Sound on' : 'Sound off', 1.2); }
     else if (k === 'h') setClean(!document.body.classList.contains('clean'));
-    else if (k === '?' || k === '/') showHelp($('helpbox').hidden);
-    else if (k >= '1' && k <= '5' && !e.shiftKey) showPanel(Object.keys(PANELS)[+k - 1]);
+    else if (k === '?') showHelp($('helpbox').hidden);
+    else if (k === '/') { e.preventDefault(); showMenu(true); }
+    else if (k >= '1' && k <= '5' && !e.shiftKey) { const t = DOCK_KEYS[+k - 1]; if (t === 'free') toggleFree(); else showPanel(t); }
     else if (k === 'z' && state.camMode !== 'free') fplan.cease();
     else if (k === 'v' && state.camMode !== 'free') {
       const seq = ['overview', 'battery', 'brigade', 'target', 'barrage'];
@@ -3438,7 +3512,8 @@ async function main() {
     else if (glassMode() && (k === '-' || k === '_')) zoomGlass(1.4);
     else if (glassMode() && (k === '=' || k === '+')) zoomGlass(1 / 1.4);
     else if (k === 'escape') {
-      if (!$('helpbox').hidden) showHelp(false);
+      if (!menu.hidden) showMenu(false);
+      else if (!$('helpbox').hidden) showHelp(false);
       else if (openPane) showPanel(null);
       else if (tut.open) closeTutorial();
       else if (state.camMode === 'free' && state.fly.glass) freeGlass(false);
@@ -3899,11 +3974,6 @@ async function main() {
   await step(100, 'Ready.');
   requestAnimationFrame(frame);
   $('loader').classList.add('done');
-  // Start here, unless it has been turned off (or a gun or a step was asked for in the address)
-  {
-    const skip = (() => { try { return localStorage.getItem('qf.start') === 'off'; } catch (e) { return false; } })();
-    if (!skip && !new URL(location.href).searchParams.has('nostart')) showStart(true);
-  }
 
   // expose for debugging in the console
   window.__qf = {
