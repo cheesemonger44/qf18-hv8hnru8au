@@ -356,17 +356,22 @@ const winding = (x0, x1, zf, ff, wf) => {
 // the Verdun ravines: the two main ones (winding: every 60 m), then the side gullies off them
 function verdunRavines() {
   const lerp = (x, pts) => { for (let i = 0; i + 1 < pts.length; i++) { const [xa, a] = pts[i], [xb, b] = pts[i + 1]; if (x >= Math.min(xa, xb) && x <= Math.max(xa, xb)) return a + (b - a) * sstep(0, 1, (x - xa) / (xb - xa)); } return x > pts[0][0] ? pts[0][1] : pts[pts.length - 1][1]; };
-  // the further ravine, from its head on the right to the Meuse; the nearer, from its head to where it joins it
-  const B = winding(3000, -2650, (x) => lerp(x, [[3000, -2260], [0, -2120], [-1000, -2000], [-2200, -1430], [-2650, -1440]]) + 48 * Math.sin(x / 520 - 0.9) * sstep(-2400, -1800, x) + 22 * Math.sin(x / 190 + 0.4),
-    (x) => lerp(x, [[3000, -3], [1800, -30], [0, -56], [-2200, -88], [-2650, -104]]), (x) => lerp(x, [[3000, 60], [1800, 180], [0, 240], [-2200, 300], [-2650, 340]]) * (1 + 0.22 * Math.sin(x / 310 + 1.1) + 0.1 * Math.sin(x / 113)));
-  const A = winding(2850, -2200, (x) => lerp(x, [[2850, -880], [0, -1030], [-900, -1080], [-2200, -1430]]) + 55 * Math.sin(x / 430 + 0.6) * sstep(-2100, -1500, x) + 26 * Math.sin(x / 170 + 2.3),
-    (x) => lerp(x, [[2850, -2], [1500, -30], [0, -48], [-2200, -88]]), (x) => lerp(x, [[2850, 55], [1500, 190], [0, 220], [-2200, 290]]) * (1 + 0.22 * Math.sin(x / 280 + 2.6) + 0.1 * Math.sin(x / 127 + 1)));
+  // the further ravine and the nearer, each from its head on the right to the Meuse, the spur between them
+  // running down to the valley with the lines along it (they do not meet: if they did, the lines would run
+  // along the floor where they join)
+  const B = winding(3000, -2650, (x) => lerp(x, [[3000, -2260], [0, -2120], [-1000, -2070], [-2200, -2090], [-2650, -2090]]) + 48 * Math.sin(x / 520 - 0.9) * sstep(-2400, -1800, x) + 22 * Math.sin(x / 190 + 0.4),
+    (x) => lerp(x, [[3000, -3], [1800, -30], [0, -56], [-2200, -88], [-2650, -104]]), (x) => lerp(x, [[3000, 60], [1800, 180], [0, 240], [-2200, 270], [-2650, 300]]) * (1 + 0.22 * Math.sin(x / 310 + 1.1) + 0.1 * Math.sin(x / 113)));
+  const A = winding(2850, -2650, (x) => lerp(x, [[2850, -880], [0, -1030], [-900, -1080], [-1800, -1110], [-2650, -1120]]) + 55 * Math.sin(x / 430 + 0.6) * sstep(-2100, -1500, x) + 26 * Math.sin(x / 170 + 2.3),
+    (x) => lerp(x, [[2850, -2], [1500, -30], [0, -48], [-2200, -88], [-2650, -104]]), (x) => lerp(x, [[2850, 55], [1500, 190], [0, 220], [-2200, 270], [-2650, 300]]) * (1 + 0.22 * Math.sin(x / 280 + 2.6) + 0.1 * Math.sin(x / 127 + 1)));
   // side gullies: every 400–700 m along each, on one side or the other, slanting back towards the head (they
   // join downstream), curving, ending in a rounded head, as ravines on limestone do; none where the batteries,
   // the forts, the village or the observation posts stand
   const rand = mulberry(1916), out = [{ pts: B }, { pts: A }];
   const clear = (x, z) => !(Math.abs(x + 40) < 640 && z > -720) && Math.hypot(x - 250, z + 3350) > 330 && Math.hypot(x - 1650, z + 420) > 300
-    && !(Math.abs(x - 350) < 380 && Math.abs(z + 2700) < 200) && Math.hypot(x + 1500, z + 300) > 260 && x < 3100 && x > -2350;
+    && !(Math.abs(x - 350) < 380 && Math.abs(z + 2700) < 200) && Math.hypot(x + 1500, z + 300) > 260 && x < 3100 && x > -2350
+    // (nor under the brigade's targets in the lines, the wire, the front line, the machine-gun post and the
+    // support line, which the observation posts must see: gullies cross the lines elsewhere)
+    && ![[60, -1630], [-240, -1662], [-380, -1658], [-120, -1904]].some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 170);
   for (const main of [A, B]) {
     for (let k = 3 + Math.floor(rand() * 4); k < main.length - 4; k += 7 + Math.floor(rand() * 5)) {
       const [xj, zj, fj, wj] = main[k], side = rand() < 0.5 ? -1 : 1, L = 300 + rand() * 450, a = (50 + rand() * 30) * Math.PI / 180;
@@ -520,6 +525,25 @@ const verdun = {
   ],
 };
 verdun.fold = { depth: 18, width: 110, z0: -2880, z1: -1750 };
+// the ravines' line, centre and half-width at x (pts: x falling from the head)
+const ravineAt = (A, x) => {
+  let i = 0; while (i < A.length - 2 && A[i + 1][0] > x) i++;
+  const [xa, za, , wa] = A[i], [xb, zb, , wb] = A[i + 1], t = Math.max(0, Math.min(1, (x - xa) / (xb - xa)));
+  return [za + (zb - za) * t, wa + (wb - wa) * t];
+};
+// the German support line: where the further ravine swings close behind their front line (on the left), not
+// along its floor but half-way up its near side, still 150 m or more behind their front line (ASSUMED)
+{
+  const zs = verdun.zSupport, zg = verdun.zGerman, B = VR[0].pts;
+  verdun.zSupport = Object.assign((x) => { const [zc, w] = ravineAt(B, x); return Math.min(zg(x) - 150, Math.max(zs(x), zc + 0.5 * w)); }, zs);
+}
+// the French reserve line: not 420 m back, which is the nearer ravine's floor, but dug into the ravine's far
+// side, the reverse slope of the spur, out of the enemy's sight and below his flat-trajectory fire, where the
+// dugouts were; never less than 40 m behind the support line (ASSUMED: docs/verdun-notes.md)
+{
+  const A = VR[1].pts;
+  verdun.reserveZ = (x) => { const [zc, w] = ravineAt(A, x); return Math.max(verdun.zBritish(x) + 200, zc - 0.5 * w); };
+}
 
 export const MAPS = { plain, downs, hills, verdun };
 export const ENEMY = (() => { const q = new URLSearchParams(location.search).get('map'); return (MAPS[q] || plain).enemy || 'German'; })();

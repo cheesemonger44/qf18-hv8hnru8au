@@ -190,6 +190,27 @@ flat (about 5 m of rise and fall in a kilometre between the guns and the first r
   - their lines of sight: neither rises nor hollows within about 100 m of each line from an OP to what it
     watches, so every OP sees what it saw before (the hill OP sees the village's houses from 2 m up).
 
+### The trench lines checked against the ground
+
+Each line was measured against the ground every 400 m along the front (its height, the slope it stands on,
+and how far it is from the ravines' floors). Three were badly placed:
+- **The French reserve line** ran along the floor of the nearer ravine for most of its length (420 m behind
+  the front line was where the floor lay). A trench there has no field of fire and is overlooked from both
+  sides. It is now dug half-way up the ravine's far side, the reverse slope of the spur, out of the enemy's
+  sight and below his flat-trajectory fire, where the dugouts of a reserve were (`MAP.reserveZ`). It runs
+  40–310 m behind the support line: close where the ravine hugs the line on the left, NIOTW's 400–600 yds
+  being more than this ground allows (**ASSUMED**).
+- **Both front lines on the left** ran down the ravines' floors where the two ravines met, 1.5–2.4 km left of
+  the guns. The ravines no longer meet: each runs on to the Meuse, and the spur between them, with the lines
+  on it, runs down to the valley, which the lines then cross.
+- **The German support line on the left** lay along the further ravine's floor where it swings close behind
+  their front line. It is now half-way up the ravine's near side, still 150 m or more behind their front line.
+
+Where the lines cross a side gully they go down into it and up again, as real lines did. Side gullies are
+kept from under the brigade's own targets (the wire, the front line, the machine-gun post and the support
+line), which the observation posts must see. Measured after the change: the guns still clear the crest
+(under 0.9°) and every observation post sees what it saw before.
+
 ### Sources for this review
 
 - MICHELIN-1919: *The Battle of Verdun (1914–1918)*, Michelin Illustrated Guides to the Battlefields, 1919:

@@ -29,7 +29,7 @@ export const zBritishSupport = (x) => zBritish(x) + 160;
 // the British reserve line, "from 400 to 600 yards in rear of the front line" (Notes for Infantry Officers
 // on Trench Warfare, 1916, p. 20): 500 yds on the farmland; on the downs 460 yds, on the valley's far slope (MAP.reserveBack)
 export const RESERVE_BACK = MAP.reserveBack || 460;
-export const zBritishReserve = (x) => zBritish(x) + RESERVE_BACK;
+export const zBritishReserve = MAP.reserveZ || ((x) => zBritish(x) + RESERVE_BACK);   // (Verdun: on the ravine's far side)
 // (the British communication trenches run back past the reserve line to where they begin, by a road or at the
 // end of a track worn to them: MAP.heads, src/roadplan.js TRENCH_HEADS)
 // Where the old road to the village crosses our support and reserve lines: bridged, so that the guns could
