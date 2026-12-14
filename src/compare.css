@@ -30,14 +30,15 @@ a { color: var(--brass-hi); }
 .lab-name {
   font-family: var(--display); font-size: 16px; color: var(--ink);
   background: rgba(20, 22, 17, 0.78); border: 1px solid var(--panel-edge); border-left: 3px solid var(--c, var(--brass));
-  padding: 3px 9px 4px; border-radius: 4px; white-space: nowrap; pointer-events: none; text-align: center;
+  padding: 2px 9px 3px; border-radius: 4px; white-space: nowrap; pointer-events: none; text-align: center; line-height: 1.12;
 }
-.lab-name small { display: block; font-family: var(--ui); font-size: 10.5px; color: var(--ink-dim); letter-spacing: 0; }
+.lab-name small { display: block; font-family: var(--ui); font-size: 10.5px; line-height: 1.2; color: var(--ink-dim); letter-spacing: 0; }
 .lab-dim {
   font-size: 11px; font-variant-numeric: tabular-nums; color: #1c1d17; background: rgba(245, 240, 226, 0.86);
   padding: 1px 6px; border-radius: 3px; white-space: nowrap; pointer-events: none;
   border-left: 3px solid var(--c, transparent);
 }
+.lab-hid { visibility: hidden; }
 .lab-pole { font-size: 10px; color: #2a2a22; background: rgba(245, 240, 226, 0.7); padding: 0 4px; border-radius: 2px; pointer-events: none; }
 
 #head {
@@ -67,6 +68,7 @@ button:hover { background: rgba(255, 255, 255, 0.07); }
 button.on { background: var(--brass); color: #17160f; font-weight: 600; }
 .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; background: var(--panel); border: 1px solid var(--panel-edge);
   border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.grp .chk { background: none; border: 0; padding: 4px 8px; }
 .chk input { accent-color: var(--brass); margin: 0; }
 
 #loading { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-style: italic;

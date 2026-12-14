@@ -18,7 +18,7 @@
 </head>
 <body>
 <!-- The guns side by side, at true scale, with their particulars compared. Not part of the demonstration's
-     battlefield: a plain ground, the guns as built in src/gun.js, src/howitzer.js and src/heavy/how6.js. -->
+     battlefield: a plain ground, the guns as built in src/gun.js, src/howitzer.js, src/fr75.js and src/heavy/. -->
 <div id="layout">
   <section id="stage">
     <div id="scene"></div>
@@ -46,7 +46,11 @@
         <button data-elev="10" class="on">10°</button>
         <button data-elev="max">Full</button>
       </div>
-      <label class="chk"><input type="checkbox" id="dims" checked> Dimensions</label>
+      <div class="grp" role="group" aria-label="Labels">
+        <span class="lbl">Labels</span>
+        <label class="chk"><input type="checkbox" id="names" checked> Names</label>
+        <label class="chk"><input type="checkbox" id="dims" checked> Dimensions</label>
+      </div>
     </div>
     <div id="loading">Building the guns…</div>
   </section>

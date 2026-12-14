@@ -11,6 +11,7 @@
 //                                     shells; the 18-pr's and 4.5-in's recoil from their handbooks (1913, 1915)
 //   src/guns/qf18.js, src/guns/how45.js, src/effects.js, src/heavies.js   range table figures, velocities, charges
 //   docs/french-artillery-sources.md  the French 75 mm mle 1897 (its keys: FS-75, HOA-1920, KELLY-1920 and others)
+//                                     and the 155 L de Bange mle 1877 (FS-155L, W-155L, BASART, GASCOUIN-1920)
 // A figure that is not in those is null and shows as a dash. Nothing is filled in by guesswork.
 //
 // ADDING A GUN: append an entry to GUNS below. It needs
@@ -34,6 +35,7 @@ import { buildHowitzer } from './howitzer.js';
 import { buildHow6 } from './heavy/how6.js';
 import { buildGun60 } from './heavy/gun60.js';
 import { build75 } from './fr75.js';
+import { buildBange155 } from './heavy/bange155.js';
 import { bakeGun } from './bake.js';
 
 const $ = (id) => document.getElementById(id);
@@ -272,6 +274,46 @@ const GUNS = [
       somme: f('128', S.oh, 'on 25,000 yds of front'),
     },
   },
+  {
+    id: 'bange155', name: '155 L de Bange mle 1877', short: '155 L', sub: 'Heavy gun · French artillery', colour: '#b39ad0',
+    build: (m) => { const g = buildBange155(m); bakeGun(g, g.keep); return g; },
+    pose: (g, deg) => {
+      Object.assign(g, { travDeg: 0, recoilPos: 0, breechT: 0 });
+      g.setElev(deg);
+    },
+    elevMax: 28,
+    mapYdsBehind: null,   // on the Verdun map, not the summer farmland
+    // 9,000 m with the normal charge (on a level platform), 11,900 m with the stronger charge of 1915
+    ranges: { max: 13014, charges: [{ n: 'normal', yds: 9843 }, { n: '1915', yds: 13014 }], alt: '13,890 yds (12,700 m) with the cast-steel shell of 1915 (W-155L)' },
+    stats: {
+      designation: 'Canon de 155 L mle 1877 sur affût de siège et place mle 1877',
+      kind: 'Heavy (siege and fortress) gun',
+      arm: f('French heavy artillery: 738 in mobile service on 1 August 1916, horse-drawn or motorised', FR('W-155L')),
+      calibre: f('155 mm (6.1 in)', FR('FS-155L')),
+      barrel: f('4.2 m (13 ft 9 in), steel, hooped; 48 grooves. The gun alone 2,530 kg', FR('FS-155L')),
+      breech: f('De Bange interrupted screw with its plastic obturator: turned a sixth, drawn back, swung out; fired by friction tube', FR('FS-155L')),
+      weight: f('5,806 kg (5 tons 14 cwt); about 6,500 kg on wheel belts', FR('FS-155L; W-155L')),
+      length: f('6 m (19 ft 8 in), muzzle to trail end', FR('FS-155L')),
+      boreH: f('Trunnions 1.945 m (6 ft 4½ in)', FR('FS-155L'), 'built tall to fire over a 2-m parapet'),
+      wheels: f(null, null, 'not found'),
+      track: f('1.465 m (4 ft 9.7 in)', FR('FS-155L')),
+      shield: f('None', null, 'the photographs show none'),
+      shell: f('Obus allongé mle 1890, 43 kg (95 lb), 10.3 kg of melinite', FR('FS-155L; BASART')),
+      natures: f('Common, long H.E., shrapnel, case, armour-piercing; the cast-steel shell of 1915', FR('FS-155L; BASART; GASCOUIN-1920 p. 195')),
+      loading: f('Separate: shell rammed, then the charge in a cloth bag. Poudre B 3.2 kg for 470 m/s; black-powder charges still in store', FR('FS-155L; FS-ART')),
+      mv: f('470 m/s (1,540 ft/s); 561 m/s (1,840 ft/s) with the stronger charge of 1915', FR('FS-155L; W-155L')),
+      range: f('9,000 m (9,843 yds); 11,900 m (13,014 yds) with the 1915 charge', FR('FS-155L; W-155L'), 'at 28°'),
+      elev: f('−12° to +28°', FR('FS-155L'), 'W-155L gives −10°'),
+      trav: f('4° on the carriage; more by shifting the trail', FR('W-155L')),
+      recoil: f('No recoil mechanism: the whole piece ran back up wooden ramps and was run up and relaid every round', FR('FS-155L; W-155L'), 'on a platform, a hydraulic brake of 1883 held it to 0.9 m'),
+      detachment: f(null, null, 'the 1916 drill not found; ten are shown'),
+      laying: f(null, null, 'the 1916 drill not found'),
+      rofNormal: f('1 round a minute at most', FR('FS-155L')),
+      rofMax: f(null, null, 'not found'),
+      tasks: f('Counter-battery and the enemy’s rear; at Verdun beside the 75s in great numbers, but no high-angle fire', FR('GASCOUIN-1920 pp. 193–195; FS-155L')),
+      somme: f('140 on 18 km', FR('GASCOUIN-1920 pp. 169–170'), 'the French sector of the Somme; the OCR reads 440'),
+    },
+  },
 ];
 
 // The table's rows: [key, heading]; a key of null starts a section.
@@ -339,6 +381,7 @@ function buildSources() {
     '<b>6-inch 26-cwt howitzer:</b> War Office, <i>Handbook of the B.L. 6-inch 26-cwt. Mk I Howitzer on Mk I Travelling Carriage</i>, 1919 (dimensions, weights, recoil, ammunition); US Ordnance Department, <i>Handbook of Ordnance Data</i>, 1918 (muzzle velocity and range); General Staff, <i>Gun Drill for the 6-inch B.L. 26-cwt Howitzer</i>, 1920 (the detachment); <i>Explanatory List of Service Markings</i>, 1918 (the four charges of 1916); Clarke and Farndale as relayed by Wikipedia (other ranges, rate of fire). The ranges of charges 1–3 rest on assumed velocities.',
     '<b>18-pounder:</b> the Mk I carriage drawings, Wikipedia and a militaria article, as listed in the README’s <i>How accurate is the 18-pounder?</i>; <i>Handbook for the 18-pr Q.F. Gun</i>, 1913 (recoil); the range table (6,525 yds at 16°).',
     '<b>4.5-inch howitzer:</b> the 4.5-in. How. Mk II range table (charges, velocities, ranges); <i>Handbook for the 4.5-inch Q.F. Howitzer</i>, 1915 (dimensions, the breech mechanism, the cradle and its recoil gear); museum photographs (the shield and the breech).',
+    '<b>155 L de Bange:</b> the French sources gathered in docs/french-artillery-sources.md (FS-155L, W-155L after Vauvillier, BASART, Gascouin 1920); the photographs in the album <i>Matériel de l’artillerie</i>. Its drill of 1916 has not been found.',
     '<b>Numbers on the Somme:</b> the Official History (Edmonds, <i>Military Operations, France and Belgium, 1916</i>, vol. 1), as tabulated by The Long, Long Trail.',
     '<b>Distances on the map:</b> the demonstration’s summer farmland, which is typical ground, not a particular place.',
     'All as gathered in the project’s README.md, docs/heavy-artillery-notes.md and docs/research-6in-ranges-ammo.md, which give pages and plates.',
@@ -582,7 +625,7 @@ function measure(root, space) {
 const entries = [];
 let arrangement = 'abreast', elevMode = '10';
 // (on a phone the dimension labels would crowd the guns out: off to start with there)
-let showDims = !window.matchMedia('(max-width: 600px)').matches;
+let showDims = !window.matchMedia('(max-width: 600px)').matches, showNames = true;
 $('dims').checked = showDims;
 
 function poseAll() {
@@ -642,8 +685,10 @@ function arrange() {
   //   +Z, the guns' left) shows every profile whole.
   const abreast = arrangement === 'abreast';
   let x = 0;
-  for (const e of entries) {
+  entries.forEach((e, i) => {
     furnish(e, abreast ? 1 : -1);
+    // (end to end, the names alternate high and low, so each clears its neighbours' in the side view)
+    e.label.position.y = e.box.max.y + 0.8 + (!abreast && i % 2 ? 4.2 : 0);
     if (abreast) {
       x -= e.box.max.x + ROOM;
       e.holder.rotation.y = 0;
@@ -654,7 +699,7 @@ function arrange() {
       e.holder.position.set(x, 0, 0);
       x += e.box.max.z - e.box.min.z + 1.8;
     }
-  }
+  });
   hideLabels();
   // the man, at the near end of the line, facing the three-quarter view
   if (abreast) {
@@ -766,6 +811,7 @@ renderer.setAnimationLoop((now) => {
   controls.update();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
+  declutter();
 });
 
 // ---------------------------------------------------------------- start
@@ -814,8 +860,37 @@ for (const b of document.querySelectorAll('[data-elev]')) b.onclick = () => {
   goView(view);
 };
 $('dims').onchange = (ev) => { showDims = ev.target.checked; for (const e of entries) e.dims.visible = showDims; hideLabels(); };
-// CSS2D labels inside a hidden group still show: hide their elements too
-function hideLabels() { for (const e of entries) e.dims.traverse((o) => { if (o.isCSS2DObject) o.element.style.display = showDims ? '' : 'none'; }); }
+$('names').onchange = (ev) => { showNames = ev.target.checked; hideLabels(); };
+// (CSS2DRenderer shows a label whose own flag is set, whatever its group's: so the flags are set on the labels)
+function hideLabels() {
+  for (const e of entries) {
+    e.label.visible = showNames;
+    e.dims.traverse((o) => { if (o.isCSS2DObject) o.visible = showDims; });
+  }
+}
+// A label that would land on one already placed is hidden, so a distant view isn't a heap of them: the
+// names first, nearest gun first, then the man's, then the dimensions. They come back as the view opens.
+const _w = new THREE.Vector3();
+function declutter() {
+  const items = [];
+  const add = (o, rank) => {
+    if (o.element.style.display === 'none') return;
+    items.push({ el: o.element, rank, d: o.getWorldPosition(_w).distanceToSquared(camera.position) });
+  };
+  for (const e of entries) {
+    add(e.label, 0);
+    e.dims.traverse((o) => { if (o.isCSS2DObject) add(o, 2); });
+  }
+  man.traverse((o) => { if (o.isCSS2DObject) add(o, 1); });
+  items.sort((a, b) => a.rank - b.rank || a.d - b.d);
+  const rects = items.map((i) => i.el.getBoundingClientRect()), kept = [], P = 1;
+  items.forEach((it, k) => {
+    const r = rects[k];
+    const hit = kept.some((q) => r.left < q.right + P && r.right > q.left - P && r.top < q.bottom + P && r.bottom > q.top - P);
+    it.el.classList.toggle('lab-hid', hit);
+    if (!hit) kept.push(r);
+  });
+}
 for (const b of document.querySelectorAll('[data-from]')) b.onclick = () => {
   chartFrom = b.dataset.from;
   document.querySelectorAll('[data-from]').forEach((x) => x.classList.toggle('on', x === b));
