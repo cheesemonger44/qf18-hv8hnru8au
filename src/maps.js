@@ -483,6 +483,22 @@ const verdun = {
     [-1000, -1], [-1200, -3], [-1320, -3], [-1450, -1], [-1600, -1], [-1720, -3], [-1900, -5], [-2100, -4], [-2300, -1],
     [-2450, 3], [-2600, 10], [-2800, 28], [-3000, 44],
     [-3300, 60], [-3600, 55], [-4000, 38], [-4400, 40], [-4800, 52], [-5600, 60], [-8000, 55], [-14000, 45]],
+  // the plateau between the ravines is not flat but rolls, in knolls and saddles 10–30 m high and the hollows
+  // (dolines) of limestone country (MICHELIN-1919's "hills and ravines"; the heights ASSUMED); kept low in front
+  // of the batteries out to the crest (guard), so their line of fire still clears it
+  relief: {
+    a: 15, s: 430, a2: 6, s2: 150, guard: [-950, 950, -820, 480],
+    // and low along the observation posts' lines of sight to what they watch, so each still sees it: [from, to]
+    // (the crest, fort and hill OPs and the forward observer; the wire, front and support lines, the infantry,
+    // the village, the lost fort, the camp)
+    keep: [[40, -700], [1670, -450], [-1530, -300]],
+    sight: [
+      [[40, -700], [[60, -1630], [-240, -1662], [-120, -1904], [350, -2700], [250, -3260]]],
+      [[1670, -450], [[60, -1630], [-240, -1662], [-120, -1904], [369, -2420], [350, -2700], [250, -3260]]],
+      [[-1530, -300], [[60, -1630], [-240, -1662], [350, -2700], [250, -3260], [650, -5300]]],
+      [[160, -1397], [[60, -1630], [250, -3260]]],
+    ].flatMap(([a, bs]) => bs.map((b) => [...a, ...b])),
+  },
   bumps: [
     { x: -1500, z: -300, h: 30, r: 430 },     // the shoulder of the ridge above the valley
     { x: 1650, z: -420, h: 42, r: 520 },      // the rise the fort on the right stands on

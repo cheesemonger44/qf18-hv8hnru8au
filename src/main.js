@@ -48,7 +48,7 @@ import { fireMissionSteps } from './firemission.js';
 import { buildAmmoDisplay, ammunitionSteps, buildBurstDemo } from './ammunition.js';
 import { nightSteps } from './night.js';
 import { buildSupplyRoute, supplySteps } from './supply.js';
-import { zBritish, zGerman, zSupport, nearTrench, worksMask, shelledBehind, inRear } from './front.js';
+import { zBritish, zGerman, zSupport, nearTrench, worksMask, shelledBehind, inRear, EDGE } from './front.js';
 import { buildStoves } from './stoves.js';
 import { buildOldLine, OLD_NML, OLD_X0, OLD_X1, nearOldLine } from './oldline.js';
 import { MINES } from './mines.js';
@@ -329,7 +329,11 @@ async function main() {
         x = o.x + Math.cos(a) * d; z = o.z + Math.sin(a) * d;
       } else {
         x = mx + (rand() - 0.5) * 3800; const zb = zBritish(x), zg = zGerman(x), u = rand();
-        z = u < 0.6 ? zg + (zb - zg) * rand() : u < 0.85 ? zg - rand() * 330 : zb + rand() * 260;
+        // (where the map is shelled all over, the holes thin out beyond the lines raggedly, reaching further
+        // back where the belt does, EDGE, and not stopping at a line)
+        const far = () => MAP.harassed ? Math.min(900, 260 * Math.max(0.25, 1 + EDGE(x, zg - 300) / 220) * -Math.log(1 - rand() * 0.98)) : rand() * 330;
+        const near = () => MAP.harassed ? Math.min(650, 190 * Math.max(0.25, 1 - EDGE(x, zb + 200) / 220) * -Math.log(1 - rand() * 0.98)) : rand() * 260;
+        z = u < 0.6 ? zg + (zb - zg) * rand() : u < 0.85 ? zg - far() : zb + near();
       }
       if (nearTrench(x, z, 6) || TARGETS.some((t) => Math.hypot(t.x - x, t.z - z) < 14)) continue;
       if (rand() > worksMask(x, z)) continue;   // (on an open front, only round the works)

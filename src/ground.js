@@ -76,6 +76,23 @@ if (!MAP.flat) {
     const sk = MAP.dry ? sstep(250, 1100, Math.abs(z - 30)) : 1;
     let h = prof(z + shift(x) * sk) * amp(x);
     for (const b of MAP.bumps) { const dx = (x - b.x) / b.r, dz = (z - b.z) / b.r; h += b.h * Math.exp(-(dx * dx + dz * dz)); }
+    // the plateau's own rise and fall between the ravines (MAP.relief): knolls, saddles and hollows. In the
+    // guns' corridor of fire (guard: x0, x1, z0, z1) the rises are kept low, so the line of fire still clears
+    // the crest; the hollows stay
+    const RL = MAP.relief;
+    if (RL) {
+      let r = RL.a * vnoise(x / RL.s + 31.7, z / RL.s + 12.3) + RL.a2 * vnoise(x / RL.s2 + 3.9, z / RL.s2 + 27.1);
+      // (none round the observation posts themselves: they keep the heights they were sited on)
+      for (const [ox, oz] of RL.keep || []) r *= sstep(120, 380, Math.hypot(x - ox, z - oz));
+      const [gx0, gx1, gz0, gz1] = RL.guard;
+      const open = sstep(-100, 300, Math.max(gx0 - x, x - gx1, gz0 - z, z - gz1));
+      let sight = 1;   // (along a line of sight, neither rises nor hollows: both can hide what it looks at)
+      for (const [ax, az, bx, bz] of RL.sight || []) {
+        const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+        sight = Math.min(sight, sstep(40, 170, Math.hypot(x - ax - ex * t, z - az - ez * t)));
+      }
+      h += r * (0.12 + 0.88 * sight) * (r > 0 ? 0.12 + 0.88 * open : 0.7 + 0.3 * open);
+    }
     for (const R of RAVINES) h = carve(R, x, z, h);
     if (F) {
       const w = sstep(F.z0, F.z0 + 250, z) * (1 - sstep(F.z1 - 250, F.z1, z));

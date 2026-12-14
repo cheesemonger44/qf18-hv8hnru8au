@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { H } from './ground.js';
 import { MAP } from './maps.js';
-import { zBritish, zGerman, SHELLED_Z0, SHELLED_Z1, FRONT_X0, FRONT_X1, worksMask, ruinAt, nearTrench } from './front.js';
+import { zBritish, zGerman, FRONT_X0, FRONT_X1, worksMask, ruinAt, nearTrench, beltAt } from './front.js';
 
 // two layers: close round the camera, small clods densely; and out to R, the bigger pieces more sparsely
 const R = 170, CELL = 3.0, RC = 34, CELLC = 0.7;   // the radius covered, and the cell each item may stand in
@@ -20,7 +20,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 // how churned the ground is (as the ground's shader has it, src/front.js shelling): 1 in no man's land
 export function churnAt(x, z) {
   const xin = smooth(FRONT_X0 - 60, FRONT_X0, x) * (1 - smooth(FRONT_X1, FRONT_X1 + 60, x)) * worksMask(x, z);
-  const band = smooth(SHELLED_Z0 - 40, SHELLED_Z0, z) * (1 - smooth(SHELLED_Z1, SHELLED_Z1 + 40, z)) * xin;
+  const band = beltAt(x, z) * xin;
   const zb = zBritish(x), zg = zGerman(x);
   const nml = smooth(zg - 30, zg + 10, z) * (1 - smooth(zb - 10, zb + 30, z));
   return Math.max(band * (0.45 + 0.55 * nml), ruinAt(x, z) * 0.22);

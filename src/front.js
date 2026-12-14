@@ -124,15 +124,24 @@ export function shelledBehind(x, z) {
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // Where the map is shelled all over (MAP.harassed), the belt's edges are not straight but ragged, reaching
-// further back here and less there: its z moved by EDGE(x, z), up to ±90 m (the same sum as the ground shader's)
+// further back here and less there: its z moved by EDGE(x, z), by as much as 300 m either way, in sweeps half a kilometre and more
+// across and smaller bays and tongues (the same sum as the ground shader's); and the belt's own churned ground (beltAt) frays out further still, in tongues and patches with
+// islands of less-broken ground inside it (BAND: EDGE and ±75 m more at 15–50 m)
 const fr = (v) => v - Math.floor(v);
 const h12 = (x, y) => { let a = fr(x * 0.1031), b = fr(y * 0.1031), c = fr(x * 0.1031); const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fr((a + b) * c); };
 const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
   const a = h12(i, j) + (h12(i + 1, j) - h12(i, j)) * u, b = h12(i, j + 1) + (h12(i + 1, j + 1) - h12(i, j + 1)) * u; return a + (b - a) * v; };
 // the area the map of light shelling covers (src/harass.js): x0, x1, z0, z1
 export const HARASS_BOX = [-3400, 3400, -7000, 3700];
-export const EDGE = MAP.harassed ? (x, z) => (vn(x / 300 + 7, z / 300 + 7) - 0.5) * 140 + (vn(x / 90, z / 90) - 0.5) * 40 : () => 0;
-const EDGE_GLSL = MAP.harassed ? '(vnS(p / 300.0 + 7.0) - 0.5) * 140.0 + (vnS(p / 90.0) - 0.5) * 40.0' : '0.0';
+export const EDGE = MAP.harassed ? (x, z) => (vn(x / 650 + 7, z / 650 + 7) - 0.5) * 520 + (vn(x / 210 + 3, z / 210 + 1) - 0.5) * 200 + (vn(x / 90, z / 90) - 0.5) * 60 : () => 0;
+const EDGE_GLSL = MAP.harassed ? '(vnS(p / 650.0 + 7.0) - 0.5) * 520.0 + (vnS(p / 210.0 + vec2(3.0, 1.0)) - 0.5) * 200.0 + (vnS(p / 90.0) - 0.5) * 60.0' : '0.0';
+const BAND = MAP.harassed ? (x, z) => EDGE(x, z) + (vn(x / 48 + 2.3, z / 48 + 5.1) - 0.5) * 110 + (vn(x / 17 + 8.7, z / 17 + 1.9) - 0.5) * 40 : () => 0;
+const BAND_GLSL = MAP.harassed ? '(vnS(p / 48.0 + vec2(2.3, 5.1)) - 0.5) * 110.0 + (vnS(p / 17.0 + vec2(8.7, 1.9)) - 0.5) * 40.0' : '0.0';
+// the belt itself, 0 to 1 (as the ground shader's `band`, before the works mask and the front's ends)
+export function beltAt(x, z, edge = MAP.harassed ? 90 : 40) {
+  z += BAND(x, z);
+  return smooth(SHELLED_Z0 - edge, SHELLED_Z0, z) * (1 - smooth(SHELLED_Z1, SHELLED_Z1 + edge, z));
+}
 export function ruinAt(x, z) {
   z += EDGE(x, z);
   const along = smooth(SHELLED_Z0 - RUIN_BACK, SHELLED_Z0 - 40, z) * (1 - smooth(SHELLED_Z1 + 40, SHELLED_Z1 + RUIN_NEAR, z));
@@ -191,7 +200,9 @@ export const SHELLED_GLSL = /* glsl */`
       vec3 turned = ${MAP.dry ? 'vec3(0.15, 0.125, 0.085)' : 'vec3(0.085, 0.066, 0.044)'} * (0.85 + 0.3 * vnS(p / 0.8));
       col = mix(col, turned, tp * outer * outer * 0.8);
     }
-    float band = smoothstep(${(SHELLED_Z0 - 40).toFixed(1)}, ${SHELLED_Z0.toFixed(1)}, py) * (1.0 - smoothstep(${SHELLED_Z1.toFixed(1)}, ${(SHELLED_Z1 + 40).toFixed(1)}, py));
+    float pb = py + ${BAND_GLSL};   // (the belt frayed at its edges: BAND)
+    float BW = ${MAP.harassed ? '90.0' : '40.0'};   // (frayed, the edge fades over a wider strip, in patches)
+    float band = smoothstep(${SHELLED_Z0.toFixed(1)} - BW, ${SHELLED_Z0.toFixed(1)}, pb) * (1.0 - smoothstep(${SHELLED_Z1.toFixed(1)}, ${SHELLED_Z1.toFixed(1)} + BW, pb));
     band = max(band, fortK);
     band *= xin;
     gChurn = max(band, outer * 0.6);

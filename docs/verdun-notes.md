@@ -163,12 +163,32 @@ were emptied and then destroyed. Both sides' guns searched the ground behind the
   the dumps, the camps and the ravine floors (the weights ASSUMED). The ground shader paints rank grass,
   turned earth and shell holes by it, in patches. 700 shell holes are also dug where it is heaviest, kept
   off the roads, the guns, the trenches, the rear's buildings, the village and the river.
-- **The belt's edges** are ragged, up to ±90 m. The same offset is used by the shader and by the code that
-  places trees and stumps (`EDGE` in `src/front.js`), so the two agree.
+- **The belt's edges** are ragged (`EDGE` in `src/front.js`, shared by the shader and the code that places
+  trees and stumps, so the two agree). Widened after review, below.
 - **The path along the ravine**: a path worn along the floor of the nearer ravine, the way the reliefs and
   carrying parties came up out of sight.
 - Fixed: the fort roads from the first pass had been added to the chalk downs map as well; they are now on
   Verdun only.
+
+### Second pass: a rough belt and rolling ground
+
+The belt still read as a neat band with straight edges, and the ground either side of the two ravines was
+flat (about 5 m of rise and fall in a kilometre between the guns and the first ravine, and on the spur).
+- **The belt's edges** (`EDGE`, `beltAt` in `src/front.js`) now sweep in and out by as much as 300 m, in
+  bays and tongues half a kilometre across and smaller; along the map the far edge runs between about 2,320
+  and 2,660 m out, the near edge between 1,030 and 1,360. The churned ground frays out further (±75 m more at
+  15–50 m), fading over a 90 m strip in patches, with islands of less-broken ground inside. The litter near
+  the camera (`src/debris.js`) and the wet of the ground (`src/soil.js`) follow the same edge.
+- **The 3D shell holes** round the lines no longer stop at a line: they thin out beyond the lines raggedly,
+  reaching further where the belt does (up to 900 m on the enemy's side, 650 m on ours).
+- **The plateau rolls** (`MAP.relief`, `src/ground.js`): knolls, saddles and hollows of 10–30 m at 150 m and
+  430 m across, as limestone plateau with its dolines does (MICHELIN-1919: "hills and ravines"; the heights
+  **ASSUMED**). Three things are protected, and were measured before and after:
+  - the guns' line of fire: in front of the batteries out to the crest only hollows and low rises (12%), so
+    the steepest ground on any line of fire is still under 0.9° above the guns;
+  - the observation posts: no relief within about 250 m of them, so they keep the heights they stand on;
+  - their lines of sight: neither rises nor hollows within about 100 m of each line from an OP to what it
+    watches, so every OP sees what it saw before (the hill OP sees the village's houses from 2 m up).
 
 ### Sources for this review
 
