@@ -1263,6 +1263,7 @@ export function buildHowitzer(m, tex) {
   };
   gun.update(0);
   // (the wheels kept apart, so the tutorial's close-ups can take them away)
+  gun.wheelR = 0.71;
   bakeGun(gun, [...springs, nut, mainspring, elevDrum, bubble, shieldAll, internals, recInternals, ...wheels]);
   elev.traverse((o) => { if (o.isMesh && (o.material === cradleMat || o.material === bufferMat)) cradleParts.push(o); });
   return gun;

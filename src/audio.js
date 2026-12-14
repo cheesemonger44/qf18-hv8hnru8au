@@ -317,7 +317,7 @@ export class Audio {
     // the full charge (lb of cordite) and muzzle velocity of each: the 6-in's 4 lb 11¾ oz (1919 handbook) and
     // the 60-pr's 9 lb 7 oz (1909 handbook); the 18-pr's and the 4.5-in's are not in the notes (ASSUMED about
     // 1¾ and 2 lb). A lower charge is taken as smaller in proportion to the square of its velocity.
-    const G = { qf18: { lb: 1.7, mv: 492 }, how45: { lb: 2.0, mv: 305 }, how6: { lb: 4.73, mv: 378 }, gun60: { lb: 9.44, mv: 634 } }[type] || { lb: 1.7, mv: 492 };
+    const G = { qf18: { lb: 1.7, mv: 492 }, how45: { lb: 2.0, mv: 305 }, how6: { lb: 4.73, mv: 378 }, gun60: { lb: 9.44, mv: 634 }, bange155: { lb: 10.1, mv: 561 } }[type] || { lb: 1.7, mv: 492 };
     const mv = o.mv || G.mv, full = o.full || G.mv;
     const m = G.lb / 1.7 * Math.min(1, (mv / full) ** 2), S = Math.cbrt(m), mach = mv / 343;
     const heavy = S > 1.25;
@@ -353,7 +353,7 @@ export class Audio {
       this.#nz(out, t, { buf: this.brown, dur: 1.4 + 0.9 * S, type: 'lowpass', f0: 1300 / S, f1: 50, peak: 1.4 + 0.5 * S, attack: 0.003 });
       this.#tone(out, t, { f0: 70 / S, f1: 26, dur: 0.9 + 0.5 * S, peak: 1.2 + 0.4 * S });
       // the echoes: off woods, hills and buildings, each later, lower and duller (a 60-pr's more of them)
-      const n = type === 'gun60' ? 6 : 4;
+      const n = type === 'gun60' || type === 'bange155' ? 6 : 4;
       for (let i = 0; i < n; i++) {
         const at = 0.35 + i * (0.45 + Math.random() * 0.35), k = Math.pow(0.72, i);
         this.#nz(out, s(at), { buf: this.brown, dur: 0.6 + 0.25 * S + i * 0.15, type: 'lowpass', f0: 420 - i * 45, f1: 60, peak: (0.55 + 0.2 * S) * k, attack: 0.03 + i * 0.02 });
@@ -371,7 +371,13 @@ export class Audio {
     // close by, the gun's own movement, timed by its recoil (o.stop: the end of the stroke; o.home: back in
     // the firing position; src/util.js recoilCycle)
     const stop = o.stop ?? 0.2, home = o.home ?? 1.4, run = Math.max(0.3, home - stop - 0.1);
-    if (type === 'gun60') {
+    if (type === 'bange155') {
+      // no recoil mechanism: the whole piece rolls back on its wheel belts, the plates clattering, the trail
+      // scraping, and brings up against the ramps
+      this.#nz(out, s(0.02), { buf: this.brown, dur: stop + 0.1, type: 'bandpass', f0: 380, f1: 160, q: 1.2, peak: 0.3 });
+      for (let i = 0; i < 4; i++) this.#clank(out, s(0.05 + i * stop / 4), { freqs: [140, 300, 610], q: 5, peak: 0.16, ring: 0.03, thud: 0.3, thudF: 120 });
+      this.#clank(out, s(stop), { freqs: [70, 150, 300], q: 3, peak: 0.34, ring: 0.05, thud: 0.9, thudF: 90 });
+    } else if (type === 'gun60') {
       this.#nz(out, s(0.015), { dur: stop + 0.05, type: 'bandpass', f0: 900, f1: 500, q: 1.1, peak: 0.18 });             // back along the cradle
       this.#clank(out, s(stop), { freqs: [95, 200, 410], q: 4, peak: 0.32, ring: 0.07, thud: 0.6, thudF: 140 });         // the buffer takes it up
       this.#nz(out, s(stop + 0.05), { buf: this.brown, dur: run, type: 'bandpass', f0: 420, f1: 260, q: 1.6, peak: 0.08 });   // the springs

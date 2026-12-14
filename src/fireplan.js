@@ -25,7 +25,7 @@ import { OPS, CABLE } from './ops.js';
 import { OLD_LINES, OLD_X0, OLD_X1 } from './oldline.js';
 import { MINES } from './mines.js';
 
-export const COLOURS = { A: '#c8861e', B: '#3f8f4f', C: '#7f5cc0', D: '#c45a2c', S: '#3f77a8', H: '#9a8420' };
+export const COLOURS = { A: '#c8861e', B: '#3f8f4f', C: '#7f5cc0', D: '#c45a2c', S: '#3f77a8', H: '#9a8420', L: '#5a7f9a' };
 
 // the rates: [key, button, the order as given, interval in seconds]
 const RATES = {

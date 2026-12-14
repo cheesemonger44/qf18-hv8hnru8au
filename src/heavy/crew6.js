@@ -20,6 +20,7 @@ import { H } from '../ground.js';
 import { MAP } from '../maps.js';
 import { T, ORDER, win, inWin, RAMMER_LEN } from './drill6.js';
 import { Det60, NAMES60 } from './crew60.js';
+import { NAMES155 } from './crewbange.js';
 
 const IN = 0.0254;
 export const ROLES6 = ['no1', 'no2', 'no3', 'no4', 'no5', 'no6', 'no7', 'no8', 'no9', 'no10'];
@@ -383,9 +384,10 @@ export function buildHeavyCrews(scene, heavies, opts = {}) {
   const geos = Object.fromEntries(ROLES6.map((r) => [r, soldierGeometry(kinds[r])]));
   const group = new THREE.Group(); scene.add(group);
   let seed = 3100;
+  // (the 60-pounder and the de Bange are served alike: src/heavy/crew60.js, src/heavy/crewbange.js)
   const dets = heavies.pieces.map((p) => {
     const men = ROLES6.map((r) => new Man(geos[r], mats, seed++));
-    const det = p.type === 'gun60' ? new Det60(p, men, p.drill) : new Det6(p, men, p.drill);
+    const det = p.type === 'gun60' || p.type === 'bange155' ? new Det60(p, men, p.drill) : new Det6(p, men, p.drill);
     group.add(det.group);
     return det;
   });
@@ -393,7 +395,7 @@ export function buildHeavyCrews(scene, heavies, opts = {}) {
     group, dets, visible: true,
     setVisible(on) { crew.visible = on; group.visible = on; },
     // every man, with what he is called (for the labels in main.js)
-    men: dets.flatMap((d) => ROLES6.map((r) => { const N = d.p.type === 'gun60' ? NAMES60 : NAMES6; return [d.R[r], [`${N[r][0]}`, `${d.p.bat.short} No. ${d.p.no} · ${N[r][1]}`]]; })),
+    men: dets.flatMap((d) => ROLES6.map((r) => { const N = d.p.type === 'gun60' ? NAMES60 : d.p.type === 'bange155' ? NAMES155 : NAMES6; return [d.R[r], [`${N[r][0]}`, `${d.p.bat.short} No. ${d.p.no} · ${N[r][1]}`]]; })),
     update(dt, t, camera) {
       if (!crew.visible) return;
       crew.frame = (crew.frame || 0) + 1;

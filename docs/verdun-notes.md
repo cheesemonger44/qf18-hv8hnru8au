@@ -50,7 +50,7 @@ be checked before any figure from them goes into the map:
 ## Not yet
 
 - French infantry, and French words at the observation and command posts: British figures and words stand in.
-- The French heavy artillery: the Rimailho and the de Bange (`heavies: null` until then).
+- The Rimailho. (The de Bange battery stands behind the 75s: [bange155-notes.md](bange155-notes.md).)
 - Lorries on the road; the Meusien itself (off the map, behind the town).
 - The Fleury–Vaux narrow-gauge railway along a ravine.
 

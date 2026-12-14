@@ -264,7 +264,7 @@ export function buildHow6(m) {
     const w = buildWheel6(m);
     w.position.set(s * half * IN, A * IN, 0);
     if (s < 0) w.scale.x = -1;
-    body.add(w);
+    body.add(w); (gun.wheels = gun.wheels || []).push(w);
   }
 
   // ---------------- the trail ----------------
@@ -903,7 +903,8 @@ export function buildHow6(m) {
   gun.setTrav = (deg) => { gun.travDeg = THREE.MathUtils.clamp(deg, -4, 4); gun.update(); };
   gun.setRecoil = (k) => { gun.recoilPos = k; gun.update(); };
   gun.setBreech = (k) => { gun.breechT = k; gun.update(); };
-  gun.keep = [gun.elevWheel, gun.travWheel];     // turned by hand, later
+  gun.keep = [gun.elevWheel, gun.travWheel, ...gun.wheels];     // turned by hand, later; the wheels roll
+  gun.wheelR = H6.wheelR * IN;
   gun.update();
   return gun;
 }

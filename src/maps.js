@@ -437,7 +437,12 @@ const verdun = {
   commTrenchesG: [-2300, -1500, -620, 140, 860, 1700, 2450],
   commTrenchesB: [-1900, -1000, -300, 520, 1300, 2100],
   mgX: -380,
-  heavies: null,   // (the French heavy guns, the Rimailho and the de Bange, are still to come)
+  // the army's heavy artillery behind the groupe: a battery of four 155 L de Bange, 25 yds apart, about 1,500 m
+  // behind the 75s, on the far side of the road up from the town (ASSUMED: where such a battery stood is not
+  // recorded). The Rimailho is still to come.
+  heavies: {
+    bange: { id: 'bange', type: 'bange155', name: 'Batterie de 155 L', sub: '4 × 155 L de Bange mle 1877 · artillerie lourde', x: 1000, z: 1500, interval: 25, lay: 'battery' },
+  },
   // what the rear is called here (src/roadplan.js, src/rear.js): everything came up the one road from Bar-le-Duc,
   // the Voie Sacrée, by lorry, and beside it by the metre-gauge Meusien railway, to the town; forward of it
   // by the army's 60 cm railways and by horse (docs/verdun-notes.md)

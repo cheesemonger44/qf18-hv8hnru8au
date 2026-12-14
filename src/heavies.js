@@ -28,7 +28,9 @@ import { Drill6 } from './heavy/drill6.js';
 import { buildGun60, buildShell60, H60, RECOIL60 } from './heavy/gun60.js';
 import { Drill60 } from './heavy/drill60.js';
 import { STACK60, BOX60 } from './heavy/crew60.js';
-import { mulberry, freeRecoil, recoilCycle } from './util.js';
+import { CREW155 } from './heavy/crewbange.js';
+import { buildBange155, buildShell155, buildCharge155, B155, CHARGE155_L } from './heavy/bange155.js';
+import { mulberry, freeRecoil, recoilCycle, rollWheels } from './util.js';
 
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
 // The 6-in H.E. burst and crater against the 4.5-in's (4.3 lb of amatol: a crater about 3 m across and
@@ -45,7 +47,7 @@ function placeRoot(p) {
   const Py = p.TY.spade.y, Pz = p.TY.spade.z;
   const oy = Py - (Py * Math.cos(a) - Pz * Math.sin(a)), oz = Pz - (Py * Math.sin(a) + Pz * Math.cos(a)) + sl;
   r.rotation.x = a;
-  r.position.set(p.base.x + Math.sin(yaw) * oz, p.base.y + oy, p.base.z + Math.cos(yaw) * oz);
+  r.position.set(p.base.x + Math.sin(yaw) * oz, p.base.y + oy + (p.rise || 0), p.base.z + Math.cos(yaw) * oz);
 }
 
 const YD = 0.9144;
@@ -90,10 +92,10 @@ const G1 = [[0, 0.2629], [0.5, 0.2034], [0.6, 0.2034], [0.7, 0.2165], [0.8, 0.25
 const g1 = (M) => { if (M <= 0) return G1[0][1]; for (let i = 1; i < G1.length; i++) if (M <= G1[i][0]) { const [a, ca] = G1[i - 1], [b, cb] = G1[i]; return ca + (cb - ca) * (M - a) / (b - a); } return G1[G1.length - 1][1]; };
 export const law60 = (v) => { const M = v / 340.3; return g1(M) * (1 + 0.5 * Math.min(1, Math.max(0, (M - 0.9) / 0.3))) / 0.2034; };
 const H60m = H60.boreY * 0.0254;
-const fitK = (mv, yds, elev, law) => {
+const fitK = (mv, yds, elev, law, h0 = H60m) => {
   const reach = (k) => {
     const a = elev * Math.PI / 180, dt = 0.01;
-    let vy = mv * Math.sin(a), vz = mv * Math.cos(a), y = H60m, z = 0;
+    let vy = mv * Math.sin(a), vz = mv * Math.cos(a), y = h0, z = 0;
     while (y > 0) { const v = Math.hypot(vy, vz), kk = k * law(v); vy += (-kk * v * vy - 9.81) * dt; vz += (-kk * v * vz) * dt; y += vy * dt; z += vz * dt; }
     return z;
   };
@@ -111,10 +113,45 @@ export const GUN60_SPEC = {
   muzzleH: H60m, calibH: H60m, elevMax: H60.elevMax, tableStep: 0.05,
 };
 
+// The 155 L de Bange's (docs/french-artillery-sources.md): before the war 470 m/s, a range of 9,000 m at its
+// greatest elevation, 28° (FS-155L; W-155L gives 9,800); in 1915 a stronger charge, 561 m/s and 2,900 m more
+// (W-155L, after Vauvillier). Both Poudre B (the notes' reasoning). The 1890 shell is taken for both, with the
+// 60-pr's drag law (its velocities are about as high), a constant fitted for each charge so that it reaches
+// 9,000 and 11,900 m at 28°. (The 12,700 m of the 1915 cast-steel shell is not modelled.)
+const MVB = [470, 561];
+export const BANGE_SPEC = {
+  charges: [
+    { name: 'Normale', mv: MVB[0], k: fitK(MVB[0], 9000 * 1.0936, 28, law60, B155.trunY) },
+    { name: 'Renforcée', mv: MVB[1], k: fitK(MVB[1], 11900 * 1.0936, 28, law60, B155.trunY) },
+  ],
+  law: law60, muzzleH: B155.trunY, calibH: B155.trunY, elevMax: B155.elevMax, tableStep: 0.05,
+};
+// The de Bange's service, after the shot (seconds; ASSUMED: no French drill for it has been found; "one round a
+// minute at most", FS-155L). The piece runs back about a metre and a quarter, up the wooden ramps behind its
+// wheels (coins de retour en batterie, FS-155L: on the platform; on the wheel belts ASSUMED the same); the
+// detachment heaves it up into battery again at the wheels and the trail; opens the screw; loads the shell
+// (43 kg, two men with a carrier) and the charge; closes; puts in the friction tube; and relays it, line and
+// elevation, from scratch, the piece being a little out of line every time it has run back.
+const T155 = {
+  recoil: [0, 1.0], runUp: [3.0, 11.0],
+  open: [11.0, 13.5], tube: [13.5, 14.5], lower: [11.0, 14.0],
+  issue: [6.0, 10.0], carry: [10.0, 17.0], hand: [17.0, 18.5], uncap: [18.5, 19.5], place: [19.5, 21.5],
+  rammerUp: [21.0, 22.5], ram: [22.5, 25.5], rBack: [25.5, 27.0],
+  cIssue: [16.0, 18.0], cCarry: [18.0, 24.0], cHand: [26.0, 27.0], cLoad: [27.0, 29.0],
+  close: [29.5, 32.5], tubeIn: [32.5, 33.5], raise: [33.0, 38.0], relay: [33.0, 52.0], lay: [38.0, 52.0],
+  done: 52.0,
+};
+const DRILL155 = {
+  // (the shell's base at the front of the chamber, its band in the forcing cone; the charge's base against the
+  // obturator's domed head, 8.5 cm in front of the screw's face, filling the chamber to the shell)
+  T: T155, loadAngle: 0, loadHigh: 3, shellSeat: B155.screw + B155.chamberL, cartBase: B155.screw + 0.085, cartLen: CHARGE155_L,
+  rammer: 2.4, shell: buildShell155, cart: buildCharge155, cartAt: [-1.2, 0.2, 2.2], rammerAt: [-0.9, 0.04, 2.0], words: CREW155.words,
+};
+
 // The kinds of heavy piece: what differs between them, for the battery, the firing and the position.
 export const TYPES = {
   how6: {
-    id: 'how6', prefix: 'S', unit: 'Siege battery', short: 'Siege battery', piece: 'howitzer', pieces: 'howitzers',
+    id: 'how6', prefix: 'S', unit: 'Siege battery', unitLc: 'siege battery', short: 'Siege battery', piece: 'howitzer', pieces: 'howitzers',
     build: buildHow6, shell: buildShell6, spec: HOW6_SPEC, full: FULL, Drill: Drill6, natures: ['he', 'gas'],
     recoil: (deg) => recoilLength(deg), shortFirst: [0.85, 0.93], lift: 0.35,
     // what recoils (docs/recoil-notes.md): the howitzer, 2,856 lb, with the buffer and recuperator body (ASSUMED
@@ -130,7 +167,7 @@ export const TYPES = {
     elevMax: 45, depMax: 0,
   },
   gun60: {
-    id: 'gun60', prefix: 'H', unit: 'Heavy battery', short: 'Heavy battery', piece: 'gun', pieces: 'guns',
+    id: 'gun60', prefix: 'H', unit: 'Heavy battery', unitLc: 'heavy battery', short: 'Heavy battery', piece: 'gun', pieces: 'guns',
     build: buildGun60, shell: buildShell60, spec: GUN60_SPEC, full: 1, Drill: Drill60, natures: ['he', 'shrapnel'],
     // the recoil is constant at every elevation (about 55 in). What recoils (docs/recoil-notes.md): the gun,
     // 39 cwt, with the buffer's moving parts (ASSUMED 100 kg); the 60-lb shell; 9 lb 7 oz of cordite
@@ -148,6 +185,24 @@ export const TYPES = {
     // angle off the line of fire is not given: 10° left, ASSUMED
     posts: { ang: 10, d: [23, 46] },
     elevMax: H60.elevMax, depMax: H60.depMax,
+  },
+  bange155: {
+    id: 'bange155', prefix: 'L', unit: 'Batterie de 155 L', unitLc: 'batterie de 155 L', short: '155 L', piece: 'gun', pieces: 'guns',
+    build: buildBange155, shell: buildShell155, spec: BANGE_SPEC, full: 1, Drill: Drill60, drillCfg: DRILL155, crewCfg: CREW155, natures: ['he'],
+    // what runs back: the whole piece on its wheel belts, 6,500 kg (W-155L); the 43-kg shell; the stronger
+    // charge's Poudre B (3.2 kg for 470 m/s, FS-155L, so about 4.6 kg for 561: ASSUMED in proportion to the
+    // square of the velocity). It runs back about 1.25 m at the full charge (ASSUMED: the 1883 brake allowed
+    // 0.9–1.1 m), less at the normal, as the square of its speed; the ramps lift it about 8 cm.
+    recoil: () => 0, runBack: { len: 1.25, rise: 0.08 }, shortFirst: [1, 1], lift: 0.6, mass: { kg: 6500, shell: 43, cord: 4.6 },
+    scatter: { elev: 0.06, line: 0.045 },   // (ASSUMED: no French zones found)
+    // the 1890 shell's 10.3 kg of melinite (picric acid, which the British called lyddite): its burst and crater
+    // scaled from the 6-in's (5.1 kg) by the cube root (ASSUMED, as the 6-in's)
+    burst: 2.5, crater: { r: 2.65, d: 1.65 }, report: 'bange155', bang: 'he6', blast: 1.7, balls: 0, fill: 'lyddite',
+    label: () => 'Obus allongé, 43 kg',
+    spade: { y: 0, z: B155.trailZ }, wheelX: [-B155.track / 2, B155.track / 2],
+    // (the aiming point: a picket 20 to 40 m off to the left front, ASSUMED as the 60-pr's)
+    posts: { ang: 20, d: [20, 40] },
+    elevMax: B155.elevMax, depMax: B155.depMax,
   },
 };
 
@@ -321,6 +376,7 @@ export function buildHeavies(scene, m, targets) {
     fx.muzzleTrickle && fx.muzzleTrickle(g, TY.blast);
     // the recoil and the run-out (src/util.js). The first round or two recoil short while the gun settles
     // (the 6-in's handbook; for the 60-pr not)
+    if (TY.runBack) return runBack(p, TY, ch, pos);
     const n = p.drill ? p.drill.round : 9, short = n <= 1 ? TY.shortFirst[0] : n === 2 ? TY.shortFirst[1] : 1;
     const cyc = recoilCycle(TY.recoil(g.qeDeg) * short, freeRecoil(TY.mass, ch.mv, TY.spec.charges[TY.full].mv), g.qeDeg);
     audio.gun(pos, TY.report, { mv: ch.mv, full: TY.spec.charges[TY.full].mv, stop: cyc.tR, home: cyc.T });
@@ -346,6 +402,23 @@ export function buildHeavies(scene, m, targets) {
     })();
   };
   // by range and line: a point that far out along the battery's present line (from its centre)
+  // A piece with no recoil mechanism (the de Bange): the whole of it runs back on its wheels, its trail
+  // ploughing, up the ramps, faster the bigger the charge, and stops; its trail jumps. The detachment runs it
+  // up again (src/heavy/drill60.js, runUp).
+  const runBack = (p, TY, ch, pos) => {
+    const { audio, sched } = out.ctx, g = p.gun, full = TY.spec.charges[TY.full].mv;
+    const v0 = freeRecoil(TY.mass, ch.mv, full), vF = freeRecoil(TY.mass, full, full);
+    const L = TY.runBack.len * (v0 / vF) ** 2, tR = 2 * L / v0, rise = TY.runBack.rise * L / TY.runBack.len;
+    audio.gun(pos, TY.report, { mv: ch.mv, full, stop: tR, home: tR });
+    const lift = TY.lift * Math.PI / 180 * Math.cos(g.qeDeg * Math.PI / 180) ** 2, D = tR + 0.6;
+    return sched.tween(D, (k) => {
+      const tt = k * D, f = tt < tR ? 1 - (1 - tt / tR) ** 2 : 1;
+      p.slide = L * f; p.rise = rise * f;
+      p.jumpA = lift * (tt < 0.05 ? tt / 0.05 : Math.exp(-(tt - 0.05) * 7) * Math.abs(Math.cos((tt - 0.05) * Math.PI * 4)));
+      placeRoot(p); out.moved(p);
+    }, (x) => x).then(() => { p.jumpA = 0; p.back = { slide: L, rise }; placeRoot(p); out.moved(p); });
+  };
+  out.place = (p) => { placeRoot(p); out.moved(p); };
   out.layRange = (bat, yds) => {
     const c = bat.centre, yaw = bat.line0 ?? bat.pieces[0].gun.root.rotation.y, d = yds / PER_M;
     out.lay(bat, { id: '', name: `by range and line, ${Math.round(yds / 25) * 25} ${RANGE.abbr}`, x: c.x - Math.sin(yaw) * d, z: c.z - Math.cos(yaw) * d, look: 70 });
@@ -378,7 +451,12 @@ export function buildHeavies(scene, m, targets) {
     for (const b of out.batteries) if (b.shellRack) b.shellRack.flush();
     for (const b of out.batteries) b.instancer.update(cam);
   };
-  out.moved = (piece) => { for (const b of out.batteries) { const k = b.pieces.indexOf(piece); if (k >= 0) b.instancer.dirty[k] = true; } };
+  out.moved = (piece) => {
+    // the wheels roll as the piece runs back and is run up, or its trail is shifted round
+    const r = piece.gun.root, sl = piece.slide || 0;
+    if (piece.rolled) rollWheels(piece.gun, sl - piece.rolled.sl, r.rotation.y - piece.rolled.yaw);
+    piece.rolled = { sl, yaw: r.rotation.y };
+    for (const b of out.batteries) { const k = b.pieces.indexOf(piece); if (k >= 0) b.instancer.dirty[k] = true; } };
   // each howitzer's drill: the service of the piece, round by round, with or without the men drawn
   for (const p of out.pieces) {
     p.drill = new p.TY.Drill(p, m, scene, out); p.drill.qeTarget = p.gun.qeDeg;
@@ -444,11 +522,12 @@ function buildPosition(scene, m, pieces, rand, TY) {
   for (const p of pieces) {
     const { x, z, yaw } = p, gy = H(x, z);
     const six = TY.id === 'how6';
-    const SP = six ? { u: 2.0, w: 2.18 } : { u: STACK60.x, w: STACK60.z };
+    const SP = six ? { u: 2.0, w: 2.18 } : TY.runBack ? { u: -2.3, w: 2.5 } : { u: STACK60.x, w: STACK60.z };
     p.stackPoint = () => { const c0 = Math.cos(yaw), s0 = Math.sin(yaw); return new THREE.Vector3(x + c0 * SP.u + s0 * SP.w, gy, z - s0 * SP.u + c0 * SP.w); };
     const c = Math.cos(yaw), s = Math.sin(yaw);
     // local (u right, w back) → world
     const W = (u, w) => [x + c * u + s * w, z - s * u + c * w];
+    if (TY.runBack) { positionBange(p, W, gy, yaw); continue; }
     if (!six) { position60(p, W, gy, yaw); continue; }
     // the sandbag wall: round the front from the right flank to the left, about 2½ ft high, lower at
     // the ends, open behind for the trail, the ammunition and the detachment
@@ -588,6 +667,48 @@ function buildPosition(scene, m, pieces, rand, TY) {
       boxAt(0.5, 0.3, 0.38, px, gy + 0.15, pz, CRATE.clone().multiplyScalar(0.85 + rand() * 0.25), -yaw + (rand() - 0.5) * 0.2);
     }
     if (!MAP.dry && p.no < 4) { const [px, pz] = W(-11.4, 2.4); dugout(px, pz, 3.0, 2.4, 1.3, -yaw); }
+  }
+  // The de Bange on its wheel belts, as photographs of 1916 show the long 155s: in the open, or under netting
+  // and branches, no platform; behind each wheel the two wooden ramps it runs back up; the shell stood on its
+  // base at the left rear, the charges in their cases at the right (ASSUMED, as the 60-pr's); a low wall of
+  // sandbags round the front (ASSUMED).
+  function positionBange(p, W, gy, yaw) {
+    for (const ux of TY.wheelX) {
+      // a ramp: a wedge 1.6 m long rising to 15 cm, its foot at the tyre (ASSUMED)
+      const [px, pz] = W(ux, 1.15);
+      const g = new THREE.BoxGeometry(0.34, 0.15, 1.6).toNonIndexed();
+      const pa = g.attributes.position;
+      for (let i = 0; i < pa.count; i++) if (pa.getZ(i) < 0 && pa.getY(i) > 0) pa.setY(i, -0.07);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationY(-yaw)).translate(px, gy + 0.075, pz);
+      const a = new Float32Array(pa.count * 3); for (let i = 0; i < a.length; i += 3) a.set([PLANK.r * 0.5, PLANK.g * 0.5, PLANK.b * 0.5], i);
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.computeVertexNormals(); plainG.push(g);
+    }
+    // the trail's groove, ploughed by its running back
+    { const [px, pz] = W(0, TY.spade.z + 0.65); boxAt(0.42, 0.03, 1.4, px, gy + 0.005, pz, DARK.clone().lerp(BAULK, 0.6), -yaw); }
+    for (let k = 0; k < 15; k++) for (let row = 0; row < 2; row++) {
+      const a = -1.2 + (k + row * 0.5) * 0.17, [px, pz] = W(Math.sin(a) * 3.6, -Math.cos(a) * 3.6 + 0.4);
+      boxAt(0.6, 0.17, 0.32, px, gy + 0.085 + row * 0.17, pz, col(0.085, 0.07, 0.045).multiplyScalar(0.8 + rand() * 0.35), -yaw + a + (rand() - 0.5) * 0.15);
+    }
+    for (let i = 0; i < 16; i++) {
+      const row = Math.floor(i / 8), k = i % 8;
+      const [px, pz] = W(-1.7 - k * 0.17 - (row % 2) * 0.08, 2.4 + row * 0.18);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28).multiply(up);
+      M.compose(new THREE.Vector3(px, gy + 0.005, pz), q, new THREE.Vector3(1, 1, 1));
+      const slot = nShell++;
+      shells.set(slot, M);
+      (p.stack = p.stack || []).push({ slot, m: M.clone(), pos: new THREE.Vector3(px, gy, pz) });
+    }
+    p.stackLeft = p.stack.length;
+    p.takeShell = () => {
+      if (p.stackLeft <= 4) { for (const st of p.stack) shells.set(st.slot, st.m); p.stackLeft = p.stack.length; }
+      const st = p.stack[--p.stackLeft];
+      shells.set(st.slot, null); shells.dirty = true;
+      return st.pos.clone();
+    };
+    for (let k = 0; k < 4; k++) {
+      const [px, pz] = W(1.6 + (k % 2) * 0.55, 2.4 + Math.floor(k / 2) * 0.45);
+      boxAt(0.5, 0.3, 0.4, px, gy + 0.15, pz, CRATE.clone().multiplyScalar(0.85 + rand() * 0.25), -yaw + (rand() - 0.5) * 0.2);
+    }
   }
   function dugout(x, z, w, d, hgt, ry) {
     const g = H(x, z);

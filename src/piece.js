@@ -6,7 +6,7 @@ import { AIR } from './air.js';
 import { H } from './ground.js';
 import { ballisticsFor, chargeOf } from './ballistics.js';
 import { PER_M } from './units.js';
-import { mulberry, freeRecoil, recoilCycle } from './util.js';
+import { mulberry, freeRecoil, recoilCycle, rollWheels } from './util.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -172,6 +172,8 @@ export class Piece {
   // the gun shoved off its place (as a round could jolt it on its platform), or put back: an offset in
   // metres from where it stands, in the world's frame
   setOffset(dx = 0, dz = 0) {
+    const o = this.offset || { dx: 0, dz: 0 };
+    rollWheels(this.gun, (dx - o.dx) * Math.sin(this.yaw || 0) + (dz - o.dz) * Math.cos(this.yaw || 0));
     this.offset = { dx, dz };
     this.site.position.set(this.x + dx, H(this.x + dx, this.z + dz), this.z + dz);
     this.site.updateMatrix();
@@ -179,6 +181,7 @@ export class Piece {
     this.siteMoved = true; this.touched = true; this.dirty = true;
   }
   setYaw(y) {
+    if (this.yaw != null) rollWheels(this.gun, 0, y - this.yaw);
     this.yaw = y;
     this.site.rotation.y = y;
     this.site.updateMatrix();

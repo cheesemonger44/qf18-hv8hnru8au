@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { faceYaw, BEHIND } from '../crew.js';
 import { sstep } from '../util.js';
 import { H } from '../ground.js';
-import { T60 as T, ORDER, win, inWin, RAMMER60_LEN } from './drill60.js';
+import { ORDER, win, inWin, RAMMER60_LEN } from './drill60.js';
 
 export const NAMES60 = {
   no1: ['No. 1', 'commands the gun; uncaps the fuze'],
@@ -32,6 +32,7 @@ export const NAMES60 = {
 const ROLES = Object.keys(NAMES60);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
+const BOARD = Symbol('board');   // (stand on whatever the loader stands on there: cf.boardAt, else this.board)
 // where each man waits (x, z, facing x, z), in the gun's frame (x right, −z to the front, the axle at z = 0,
 // the breech face 1.16 m behind it); the shell at the left rear, the cartridges at the right rear
 export const STACK60 = V(-2.1, 0, 3.1), BOX60 = V(1.9, 0, 3.0);
@@ -44,16 +45,22 @@ const POSTS = {
 export class Det60 {
   constructor(piece, men, drill) {
     this.p = piece; this.g = piece.gun; this.d = drill; this.men = men;
+    // (another gun served the same way, the de Bange: its posts, where its loaders stand and its own
+    // duties: piece.TY.crewCfg, src/heavies.js)
+    const cf = this.cf = piece.TY.crewCfg || {};
+    this.posts = cf.posts || POSTS; this.box = cf.box || BOX60; this.dz = cf.dz || 0; this.board = cf.board ?? 0.18;
     this.R = Object.fromEntries(ROLES.map((r, i) => [r, men[i]]));
     this.group = new THREE.Group();
     men.forEach((m) => this.group.add(m.mesh));
     this.t = 0;
     drill.say = (role, text) => { this.spoke = { role, t: this.t }; this.onSay && this.onSay(this.R[role], text, 2.0); };
-    for (const r of ROLES) { const m = this.R[r]; this.stand(m, ...POSTS[r]); m.cur.root = m.root.clone(); m.cur.yaw = m.yaw; }
+    for (const r of ROLES) { const m = this.R[r]; this.stand(m, ...this.posts[r]); m.cur.root = m.root.clone(); m.cur.yaw = m.yaw; }
   }
-  W(x, y, z, out = new THREE.Vector3()) { return this.g.root.localToWorld(out.set(x, y, z)); }
-  L(world) { return this.g.root.worldToLocal(world.clone()); }
+  // the battery's frame: the gun's, less how far the piece has run back (the men stay where they stand)
+  W(x, y, z, out = new THREE.Vector3()) { return this.g.root.localToWorld(out.set(x, y, z - (this.p.slide || 0))); }
+  L(world) { const l = this.g.root.worldToLocal(world.clone()); l.z += this.p.slide || 0; return l; }
   stand(m, x, z, fx, fz, kneel = null, up = 0) {
+    if (up === BOARD) up = this.cf.boardAt ? this.cf.boardAt(x, z) : this.board;
     for (const h of [m.hand.R, m.hand.L]) { h.dir = h.palm = null; h.pole = null; h.on = false; h.grip = 0.5; }
     m.root.copy(this.W(x, 0, z)); m.root.y = H(m.root.x, m.root.z) + up;
     m.yaw = this.g.root.rotation.y + faceYaw(x, z, fx, fz);
@@ -78,7 +85,7 @@ export class Det60 {
   }
   update(dt, t) {
     this.t += dt;
-    const R = this.R, g = this.g, d = this.d, c = d.t, cyc = c < T.done, ord = d.order;
+    const R = this.R, g = this.g, d = this.d, c = d.t, T = d.cf.T, cyc = c < T.done, ord = d.order, dz = this.dz, RL = d.cf.rammer || RAMMER60_LEN;
     g.root.updateMatrixWorld(true);
     const breech = g.anchors.breech.getWorldPosition(new THREE.Vector3());
     const ahead = this.W(0, 2, -80);
@@ -87,8 +94,8 @@ export class Det60 {
     if (this.firedSeen !== d.round) { this.firedSeen = d.round; for (const m of this.men) m.react(0.7 + m.rnd() * 0.3); }
     const carrierR = d.round % 2 === 1 ? 'no7' : 'no5', otherR = carrierR === 'no5' ? 'no7' : 'no5';
     const look = (m, w) => { m.look.copy(w); m.lookSet = true; };
-    const elevW = g.anchors.elevWheel.getWorldPosition(new THREE.Vector3()), travW = g.anchors.travWheel.getWorldPosition(new THREE.Vector3());
-    const board = 0.18;                                   // (No. 4 on the trail's bottom plate and footboard)
+    const elevW = g.anchors.elevWheel.getWorldPosition(new THREE.Vector3()), travW = (g.anchors.travWheel || g.anchors.elevWheel).getWorldPosition(new THREE.Vector3());
+    const board = BOARD;                                   // (No. 4 on the trail's bottom plate and footboard)
 
     // ---------------- No. 1 ----------------
     {
@@ -113,7 +120,7 @@ export class Det60 {
     // ---------------- No. 2: the breech, the tube, the lanyard ----------------
     {
       const m = R.no2;
-      const lever = g.anchors.lever.getWorldPosition(new THREE.Vector3()), lock = g.anchors.lock.getWorldPosition(new THREE.Vector3());
+      const lever = (g.anchors.lever || g.anchors.screw).getWorldPosition(new THREE.Vector3()), lock = g.anchors.lock.getWorldPosition(new THREE.Vector3());
       if (clear) {
         if (ord !== null && ord < 0.6) {
           this.stand(m, 0.55, 1.45, 0, 1.0); m.lean = 0.25; this.hands(m, lock, lock.clone().add(V(0, -0.05, 0.05)));
@@ -137,7 +144,7 @@ export class Det60 {
         this.hands(m, lock, lock.clone().add(V(0.06, -0.04, 0.04)));
         look(m, lock); m.task = inWin(T.tube, c) ? 'takes out the old tube' : 'puts in a fresh tube';
       } else {
-        this.stand(m, ...POSTS.no2); look(m, cyc ? breech : m.idleLook([breech, ahead]));
+        this.stand(m, ...this.posts.no2); look(m, cyc ? breech : m.idleLook([breech, ahead]));
         m.task = 'at his post by the breech';
       }
     }
@@ -157,7 +164,7 @@ export class Det60 {
         look(m, ahead); m.squintBase = 0.35;
         m.task = laying ? 'lays: “Elevate … Halt”, “Trail right … Halt”' : 'at the sight';
       } else {
-        this.stand(m, ...POSTS.no3); look(m, cyc ? breech : m.idleLook([breech, ahead]));
+        this.stand(m, ...this.posts.no3); look(m, cyc ? breech : m.idleLook([breech, ahead]));
         m.task = 'close to the breech, on the left';
       }
     }
@@ -172,37 +179,37 @@ export class Det60 {
         // in the trail behind the breech, on the footboard and bottom plate
         if (inWin(T.hand, c)) {
           // turns to the left of the trail and takes the shell
-          this.stand(m, 0.16, 1.7, -1, 1.7, null, board); m.lean = 0.15;
+          this.stand(m, 0.16, 1.7 + dz, -1, 1.7 + dz, null, board); m.lean = 0.15;
           const k = win(T.hand, c);
           if (k > 0.5) { d.carryPose = this.held(m, 0.95, 0.33, d.carryPose && d.carryPose.p ? d.carryPose : undefined); this.under(m, d.shell); }
           look(m, d.shell.position); m.task = 'takes the shell, point to the left';
         } else if (inWin(T.uncap, c) || inWin(T.place, c)) {
-          this.stand(m, 0.12, 1.75, 0, 0, null, board); m.lean = 0.35;
+          this.stand(m, 0.12, 1.75 + dz, 0, 0, null, board); m.lean = 0.35;
           if (inWin(T.uncap, c)) { d.carryPose = this.held(m, 0.98, 0.32, undefined, false); d.carryPose.q.setFromUnitVectors(V(0, 0, -1), new THREE.Vector3(0, 0, -1).applyQuaternion(g.boreQuat(new THREE.Quaternion())).setY(0).normalize()); }
           this.under(m, d.shell, 0.16);
           look(m, breech); m.task = inWin(T.uncap, c) ? 'holds the shell for No. 1' : 'places the shell just inside the bore';
         } else if (c >= T.rammerUp[0] && c < T.rBack[1]) {
           // the rammer: both hands on the staff, and "rams it hard home"
-          const butt = d.rammer.localToWorld(V(0, 0, RAMMER60_LEN - 0.25)), bl = this.L(butt);
-          this.stand(m, bl.x + 0.05, Math.max(1.6, bl.z + 0.45), bl.x, bl.z - 2, null, board); m.lean = 0.45; m.hipsY = 0.86;
-          this.hands(m, butt, d.rammer.localToWorld(V(0, 0, RAMMER60_LEN - 0.65)), 0.95);
+          const butt = d.rammer.localToWorld(V(0, 0, RL - 0.25)), bl = this.L(butt);
+          this.stand(m, bl.x + 0.05, Math.max(1.6 + dz, bl.z + 0.45), bl.x, bl.z - 2, null, board); m.lean = 0.45; m.hipsY = 0.86;
+          this.hands(m, butt, d.rammer.localToWorld(V(0, 0, RL - 0.65)), 0.95);
           look(m, breech); m.task = inWin(T.ram, c) ? 'rams it hard home' : inWin(T.rBack, c) ? 'withdraws the rammer' : 'takes the rammer';
         } else {
           // the cartridge from No. 6, into the bore
-          this.stand(m, 0.12, 1.72, 0.6, 1.4, null, board); m.lean = 0.3;
+          this.stand(m, 0.12, 1.72 + dz, 0.6, 1.4 + dz, null, board); m.lean = 0.3;
           if (c >= T.cHand[0] + 0.35 && c < T.cLoad[0]) { d.cartPose = this.held(m, 0.98, 0.3); this.under(m, d.cart, 0.12, -0.2); }
-          else if (inWin(T.cLoad, c)) { this.stand(m, 0.1, 1.72, 0, 0, null, board); m.lean = 0.4; this.under(m, d.cart, 0.12, -0.2); }
+          else if (inWin(T.cLoad, c)) { this.stand(m, 0.1, 1.72 + dz, 0, 0, null, board); m.lean = 0.4; this.under(m, d.cart, 0.12, -0.2); }
           look(m, inWin(T.cLoad, c) ? breech : d.cart.position);
           m.task = inWin(T.cLoad, c) ? 'places the cartridge in the bore and steps clear' : 'takes the cartridge from No. 6';
         }
       } else if (atGears) {
         // at the handwheels on the left: brings the gun down to load, and elevates it again for No. 3
         const wl = this.L(elevW);
-        this.stand(m, wl.x - 0.42, wl.z + 0.22, wl.x, wl.z); m.lean = 0.3; m.hipsY = 0.86;
+        this.stand(m, wl.x + (wl.x < 0 ? -0.42 : 0.42), wl.z + 0.22, wl.x, wl.z); m.lean = 0.3; m.hipsY = 0.86;
         this.hands(m, elevW.clone().add(V(0, 0.08, 0)), travW.clone().add(V(0, 0.1, 0)));
         look(m, elevW); m.task = inWin(T.lower, c) ? 'brings the gun to a convenient position for loading' : 'elevates and traverses as No. 3 directs';
       } else {
-        this.stand(m, ...POSTS.no4); look(m, cyc ? breech : m.idleLook([breech, ahead]));
+        this.stand(m, ...this.posts.no4); look(m, cyc ? breech : m.idleLook([breech, ahead]));
         m.task = 'in rear of No. 3';
       }
     }
@@ -239,36 +246,36 @@ export class Det60 {
       look(n10, this.W(stack.x, 0.4, stack.z)); n10.task = 'sets the fuzes';
       if (cyc && inWin(T.carry, c)) {
         // up the left of the trail, the shell point to the right
-        const k = win(T.carry, c), a = V(stack.x + 0.42, 0, stack.z + 0.4), b = V(-0.62, 0, 1.75);
+        const k = win(T.carry, c), a = V(stack.x + 0.42, 0, stack.z + 0.4), b = V(-0.62, 0, 1.75 + dz);
         const x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k + Math.sin(Math.PI * k) * 0.3;
-        this.stand(carrier, x, z, k < 0.85 ? b.x : 0.2, k < 0.85 ? b.z - 0.3 : 1.75);
+        this.stand(carrier, x, z, k < 0.85 ? b.x : 0.2, k < 0.85 ? b.z - 0.3 : 1.75 + dz);
         carrier.lean = 0.1;
         d.carryPose = this.held(carrier, 1.0, 0.3, undefined, false);
         this.under(carrier, d.shell);
         look(carrier, this.W(0, 0.6, 1.6)); carrier.task = 'brings the shell, point to the right, on the left of the trail';
       } else if (cyc && inWin(T.hand, c)) {
-        this.stand(carrier, -0.62, 1.75, 0.2, 1.75); carrier.lean = 0.25;
+        this.stand(carrier, -0.62, 1.75 + dz, 0.2, 1.75 + dz); carrier.lean = 0.25;
         if (win(T.hand, c) <= 0.5) { d.carryPose = this.held(carrier, 1.0, 0.3, undefined, false); this.under(carrier, d.shell); }
         look(carrier, d.shell.position); carrier.task = 'hands the shell to No. 4';
       } else if (!(cyc && inWin(T.issue, c))) {
-        this.stand(carrier, ...POSTS[carrierR]); carrier.task = 'at the shell';
+        this.stand(carrier, ...this.posts[carrierR]); carrier.task = 'at the shell';
         look(carrier, cyc ? breech : carrier.idleLook([breech, ahead]));
       }
       // the other brings the rammer and helps on its staff
       if (cyc && c >= T.rammerUp[0] && c < T.rBack[1]) {
-        const mid = d.rammer.localToWorld(V(0, 0, RAMMER60_LEN * 0.55)), ml = this.L(mid);
+        const mid = d.rammer.localToWorld(V(0, 0, RL * 0.55)), ml = this.L(mid);
         this.stand(other, ml.x - 0.45, ml.z + 0.05, ml.x, ml.z); other.lean = 0.35;
-        this.hands(other, mid, d.rammer.localToWorld(V(0, 0, RAMMER60_LEN * 0.55 + 0.4)));
+        this.hands(other, mid, d.rammer.localToWorld(V(0, 0, RL * 0.55 + 0.4)));
         look(other, breech); other.task = inWin(T.rammerUp, c) ? 'brings the rammer' : 'on the rammer';
       } else {
-        this.stand(other, ...POSTS[otherR]); other.task = 'at the shell';
+        this.stand(other, ...this.posts[otherR]); other.task = 'at the shell';
         look(other, cyc ? breech : other.idleLook([breech, ahead]));
       }
       if (!cyc || c >= T.ram[0]) d.carryPose = null;   // (rammed: nobody holds it)
     }
     // ---------------- No. 8 and No. 6: the cartridge ----------------
     {
-      const n8 = R.no8, n6 = R.no6, box = this.L(this.W(BOX60.x, 0, BOX60.z));
+      const n8 = R.no8, n6 = R.no6, box = this.L(this.W(this.box.x, 0, this.box.z));
       if (cyc && inWin(T.cIssue, c)) {
         const k = win(T.cIssue, c);
         this.stand(n8, box.x + 0.2, box.z + 0.42, box.x, box.z); n8.lean = 0.6 - 0.4 * k; n8.hipsY = 0.6 + 0.3 * k;
@@ -284,19 +291,20 @@ export class Det60 {
         look(n8, this.W(box.x, 0.3, box.z)); n8.task = 'issues the cartridges';
       }
       if (cyc && (inWin(T.cCarry, c) || (c >= T.cCarry[1] && c < T.cHand[0]))) {
-        const k = Math.min(1, win(T.cCarry, c)), a = V(box.x - 0.45, 0, box.z + 0.35), b = V(0.62, 0, 1.85);
-        this.stand(n6, a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, k < 0.9 ? b.x : 0, k < 0.9 ? b.z - 0.3 : 1.85);
+        const k = Math.min(1, win(T.cCarry, c)), a = V(box.x - 0.45, 0, box.z + 0.35), b = V(0.62, 0, 1.85 + dz);
+        this.stand(n6, a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, k < 0.9 ? b.x : 0, k < 0.9 ? b.z - 0.3 : 1.85 + dz);
         d.cartPose = this.held(n6, 1.02, 0.3); this.under(n6, d.cart, 0.12, -0.2);
         look(n6, this.W(0, 1, 1.4)); n6.task = 'brings the cartridge';
       } else if (cyc && inWin(T.cHand, c)) {
-        this.stand(n6, 0.62, 1.85, 0, 1.85); n6.lean = 0.25;
+        this.stand(n6, 0.62, 1.85 + dz, 0, 1.85 + dz); n6.lean = 0.25;
         if (win(T.cHand, c) < 0.5) { d.cartPose = this.held(n6, 1.02, 0.3); this.under(n6, d.cart, 0.12, -0.2); }
         look(n6, d.cart.position); n6.task = 'hands the cartridge to No. 4';
       } else if (!(cyc && inWin(T.cIssue, c))) {
-        this.stand(n6, ...POSTS.no6); n6.task = 'at the cartridges';
+        this.stand(n6, ...this.posts.no6); n6.task = 'at the cartridges';
         look(n6, cyc ? breech : n6.idleLook([breech, ahead]));
       }
     }
+    if (this.cf.duties) this.cf.duties(this, c, cyc, T);
     if (this.spoke && this.t - this.spoke.t < 1.0) {
       const head = this.R[this.spoke.role].b.head.getWorldPosition(new THREE.Vector3());
       for (const [r, m] of Object.entries(R)) if (r !== this.spoke.role && r !== 'no3' && !m.hand.R.on) m.look.copy(head);

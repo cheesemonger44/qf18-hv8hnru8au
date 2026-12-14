@@ -20,6 +20,16 @@ export const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / 
 // (taken as leaving at 4,700 ft/s, a rule of the ordnance texts; ASSUMED) over the weight that recoils.
 // R = { kg, shell, cord }: the recoiling parts, the shell and the full charge's cordite (kg); a smaller
 // charge is taken in proportion to the square of its velocity, as src/audio.js does.
+// The wheels roll as the carriage moves on the ground: d metres back, and dYaw radians of turn about the
+// axle's centre (a switch of the trail), each wheel by how far its own rim travels. gun.wheels, gun.wheelR;
+// a gun whose update also turns its wheels (the 75's traverse) adds gun.roll there itself (gun.rollOwn).
+export function rollWheels(gun, d, dYaw = 0) {
+  const W = gun && gun.wheels, R = gun && gun.wheelR;
+  if (!W || !R || (!d && !dYaw)) return;
+  gun.roll = gun.roll || W.map(() => 0);
+  W.forEach((w, i) => { gun.roll[i] += (d - w.position.x * dYaw) / R; if (!gun.rollOwn) w.rotation.x = gun.roll[i]; });
+  if (gun.rollOwn) gun.update(0);
+}
 export const freeRecoil = (R, mv, full) => (R.shell * mv + R.cord * Math.min(1, (mv / full) ** 2) * 1433) / R.kg;
 // recoilCycle: the buffer stops the stroke L (m) at a nearly even pull, so it takes 2L/v; the run-out
 // starts at once, picks up in about 0.12 s to a steady speed (3.5 ft/s level, 2.5 at 45°: US design figures

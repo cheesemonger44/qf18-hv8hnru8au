@@ -235,9 +235,9 @@ export function buildHeavyStores(scene, heavies, m) {
     const at = (lx, lz) => [tx + 6 + lx * Math.cos(yaw) + lz * Math.sin(yaw), sz + along - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
     // the shell: blocks of shells standing on planks, two covered and one half open, in use
     // (the 60-pounders' third block is shrapnel: black, red-nosed)
-    const r = six ? 0.076 : 0.0635, L = six ? 0.6 : 0.53, step = r * 2.15, cols = 10, rows = 7;
+    const big = bat.TY.id === 'bange155', r = six ? 0.076 : big ? 0.077 : 0.0635, L = six ? 0.6 : big ? 0.71 : 0.53, step = r * 2.15, cols = 10, rows = 7;
     for (let blk = 0; blk < 3; blk++) {
-      const kind = !six && blk === 2 ? 'shrapnel' : 'he';
+      const kind = bat.TY.natures.includes('shrapnel') && blk === 2 ? 'shrapnel' : 'he';
       const ox = (blk - 1) * (cols * step + 1.8);
       const [bx, bz] = at(ox, 0), gy = H(bx, bz);
       for (const lz of [-rows * step * 0.35, 0, rows * step * 0.35]) { const [px, pz] = at(ox, lz); box(cols * step + 0.2, 0.05, 0.25, px, gy + 0.025, pz, yaw, mWood); }

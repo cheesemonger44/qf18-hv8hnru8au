@@ -822,6 +822,7 @@ export function buildGun(m, tex) {
   gun.update(0);
   // Fixed parts merged into one mesh per material on each moving part (src/bake.js): same look, far fewer draws.
   // (the wheels kept apart, so the tutorial's close-ups can take them away)
+  gun.wheelR = 0.71;
   bakeGun(gun, [piston, pistonRod, springOuter, springInner, bufferCyl, rangeDrum, nut, linkRod, mainspring, screwOuter, screwInner, shieldAll, internals, ...wheels]);
   elev.traverse((o) => { if (o.isMesh && (o.material === cradleMat || o.material === innerCaseMat)) gun.cradleParts.push(o); });
   return gun;

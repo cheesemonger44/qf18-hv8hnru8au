@@ -135,7 +135,7 @@ export function buildGun60(m) {
     const w = buildWheel6(m);
     w.position.set((CX + s * half) * IN, A * IN, 0);
     if (s < 0) w.scale.x = -1;
-    body.add(w);
+    body.add(w); (gun.wheels = gun.wheels || []).push(w);
   }
 
   // ---------------- the trail ----------------
@@ -624,7 +624,8 @@ export function buildGun60(m) {
   gun.setTrav = (deg) => { gun.travDeg = THREE.MathUtils.clamp(deg, -4, 4); gun.update(); };
   gun.setRecoil = (k) => { gun.recoilPos = k; gun.update(); };
   gun.setBreech = (k) => { gun.breechT = k; gun.update(); };
-  gun.keep = [gun.elevWheel, gun.travWheel];
+  gun.keep = [gun.elevWheel, gun.travWheel, ...gun.wheels];
+  gun.wheelR = H60.wheelR * IN;
   gun.update();
   return gun;
 }

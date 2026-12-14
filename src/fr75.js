@@ -273,7 +273,7 @@ export function build75(m) {
     const th = -gun.travDeg * D2R;
     trav.rotation.y = th;
     axleG.position.x = SPADE_Z * Math.tan(th);
-    wheels[0].rotation.x = -(TRACK / 2) * th / WHEEL_R; wheels[1].rotation.x = (TRACK / 2) * th / WHEEL_R;
+    wheels[0].rotation.x = -(TRACK / 2) * th / WHEEL_R + (gun.roll ? gun.roll[0] : 0); wheels[1].rotation.x = (TRACK / 2) * th / WHEEL_R + (gun.roll ? gun.roll[1] : 0);
     elevWheel.rotation.x = -gun.aosDeg * D2R * 38; rangeWheel.rotation.x = (gun.elevDeg - gun.aosDeg) * D2R * 38;
     travWheel.rotation.x = gun.travDeg * D2R * 120;
     rangeDrum.rotation.x = (fromRange(gun.yardsForQE(gun.qeDeg)) / 6000) * Math.PI * 2;   // (in metres, whatever the army's unit)
@@ -300,6 +300,7 @@ export function build75(m) {
     jump.rotation.x = gun.jumpAngle;
   };
   gun.update(0);
+  gun.wheelR = WHEEL_R; gun.rollOwn = true;
   bakeGun(gun, [screw, rod, piston, diaphragm, oilCol, airCol, internals, rangeDrum, shield, ...wheels]);
   return gun;
 }
