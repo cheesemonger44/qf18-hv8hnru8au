@@ -125,7 +125,7 @@ if (!MAP.flat) {
       const xc = RV.x(z), k = 1 - sstep(RV.floor / 2, RV.floor / 2 + RV.side, Math.abs(x - xc));
       if (k > 0) {
         h += (-RV.depth + 0.4 * vnoise(x / 60, z / 60) - h) * k;
-        for (const [off, w, d] of [[RV.river, RV.riverW, 2.6], [RV.canal, RV.canalW, 2.0]]) h -= d * k * (1 - sstep(w / 2, w / 2 + 6, Math.abs(x - xc - off)));
+        for (const [off, w, d] of [[RV.riverAt(z), RV.riverW, 2.6], [RV.canal, RV.canalW, 2.0]]) h -= d * k * (1 - sstep(w / 2, w / 2 + 6, Math.abs(x - xc - off)));
       }
     }
     // the forts: a low polygonal mound inside a dry ditch, a glacis rising gently to the ditch's outer edge

@@ -184,6 +184,19 @@ export function buildTargets(scene) {
     }
     fireLines.length = 0; fireLines.push(...out);
   }
+  // Where a line meets the Meuse (MAP.valley) it stops short of the river and the canal: across the water and
+  // its banks the line was held by posts, not dug (the water meadows wet, the river a barrier). ASSUMED.
+  const dryRuns = (zf, x0, x1, off = 0, m = 25) => {
+    const RV = MAP.valley; if (!RV) return [[x0, x1]];
+    const runs = []; let a = null;
+    for (let x = x0; x <= x1 + 2; x += 2) { const dry = x <= x1 && !RV.inWater(x, zf(x) + off, m); if (dry && a === null) a = x; if (!dry && a !== null) { if (x - 2 - a > 6) runs.push([a, x - 2]); a = null; } }
+    return runs;
+  };
+  if (MAP.valley) {
+    const out = [];
+    for (const f of fireLines) for (const [a, b] of dryRuns(f.zf, f.x0, f.x1)) out.push({ ...f, x0: a, x1: b, gaps: f.gaps.filter((g) => g.x > a && g.x < b) });
+    fireLines.length = 0; fireLines.push(...out);
+  }
 
   // Machine-gun post: a concrete emplacement in the German front line; in Palestine a stone sangar (src/trenches.js)
   (MAP.dry ? buildSangar : buildPillbox)(scene, TARGETS.find((q) => q.id === 'mg'), 1);
@@ -321,6 +334,7 @@ export function buildTargets(scene) {
     // enemy was. Ours galvanised, so still grey; the old German wire rusted black.
     for (const l of OLD_LINES) belt(l.z, 15 * l.s, 6, l.wire, -l.s, { x0: OLD_X0, x1: OLD_X1, height: 0.85, lanes: oldLineLanes(l), state: { cut: l.wire === 'german' ? 0.65 : 0.55, patched: 0 } });
   }
+  if (MAP.valley) { const out = []; for (const sp of specs) for (const [a, b] of dryRuns(sp.zf, sp.x0, sp.x1, 0, 15)) out.push({ ...sp, x0: a, x1: b }); specs.length = 0; specs.push(...out); }
   const wire = buildWire(scene, specs);
 
   return { targets: TARGETS, works, wire, trenches: trenchWorks, trenchLines: trenchWorks.userData.lines, lineHoles };

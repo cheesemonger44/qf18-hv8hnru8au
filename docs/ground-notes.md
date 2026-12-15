@@ -420,3 +420,21 @@ two rings of points still shades smoothly. Oil at the slides was left out: too s
   (placed by hand, behind the lines), the downs' windmill (its sails turned to face the guns), a fort of the
   Verdun ring on the heights to the right, and a white-domed tomb in the dry hills. Generic; none is a real
   place.
+
+## The front beyond the map's ends (src/front.js FAR_M, MAP.farFront; 15 Dec 2026)
+
+- Past the ends of the built trenches (x ±3,000 m) the belt and its lines are moved in z by FAR_M(x): zero
+  inside, then a bend away forward or back (t, per side), a long swing (a, about 13 km a wave) and shorter
+  ones (b, about 4.6 and 1.6 km). Farmland a 380 b 100, t −0.06 / +0.10; downs a 450 b 120, t +0.08 / −0.14
+  (a salient forward on the right); Verdun a 600 b 150, t −0.05 / +0.25 (bending back south on the right, as
+  the line ran from Fleury by Vaux towards the Woëvre). All ASSUMED; the dry hills are left as they were.
+- The ground shader draws the belt there as inside (churned ground, shell holes at three sizes faded out
+  where a pixel covers several), and over it the lines, as seen from a height: the front and support lines
+  on both sides, 2 m dark trench stepped in fire bays of uneven length between banks of spoil (chalk on the
+  downs, limestone at Verdun, earth on the farmland), each wandering ±20 m on its own; at Verdun the front
+  lines broken into scraps; the wire a rusty band in front of each front line; communication trenches every
+  380 m or so, wandering back up to 800 m and lost among the shell holes at their ends. Lines are drawn no
+  thinner than a pixel and fainter as they are widened, so they neither break up nor shimmer far off.
+- Villages and farms keep 200–400 m back from it, woods in it become stumps (bare trunks 1–11 m), hedgerows
+  in it are mostly gone, and roads stop where they reach it (inFarBelt).
+- The light shelling's map (src/harass.js) is no longer smeared out past the area it covers.

@@ -363,3 +363,17 @@ the summer of 1916, but it is not a plan of Verdun.
 - FRWP-CITADELLE: <https://fr.wikipedia.org/wiki/Citadelle_souterraine_de_Verdun>
 - FRWP-CHAUSSEE: <https://fr.wikipedia.org/wiki/Porte_Chauss%C3%A9e>
 - FRWP-VERDUN: <https://fr.wikipedia.org/wiki/Verdun>
+
+## The front across the Meuse, and the river's bends (15 Dec 2026)
+
+- The front did cross the Meuse in 1916: north of the town it ran from the heights of the right bank (the
+  Côte du Poivre) down across the valley to the left bank (Cumières, the Mort-Homme, Hill 304), where the
+  Germans attacked from March 1916 because the French guns there could fire across the river into the flank of
+  their attack on the right bank (MICHELIN-1919). So the belt now goes on across the valley and up the far side.
+- In the valley bottom, the river and its wet meadows: the lines are not drawn across the water. The built
+  trenches and their wire stop 25 m and 15 m short of the river and the canal (src/targets.js, dryRuns); beyond
+  the map's end the drawn lines stop short of the water and on the valley floor break into short pieces with
+  long gaps, posts rather than a dug line (src/front.js). ASSUMED in detail.
+- The river now winds across its floor (MAP.valley.meander: bends about 3.3 km and 1.3 km long, and small
+  ones), while the canal beside it stays straight, as the Canal de l'Est was cut. The bends fade out through
+  the town, whose quays and bridges are laid on the river's old line. The course is ASSUMED, not the real one.

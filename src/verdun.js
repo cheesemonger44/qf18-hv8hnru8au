@@ -19,11 +19,11 @@ import { buildTown } from './town.js';
 
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o });
 
-// a strip along the valley at `off` from its middle, `w` wide, at height y(x, z), from z0 to z1
+// a strip along the valley at `off` from its middle (a number, or a function of z), `w` wide, at height y(x, z), from z0 to z1
 function strip(RV, off, w, y, z0 = -9000, z1 = 9000, step = 30) {
   const pos = [], idx = [];
   for (let z = z0, i = 0; z <= z1; z += step, i++) {
-    const xc = RV.x(z) + off;
+    const xc = RV.x(z) + (typeof off === 'function' ? off(z) : off);
     for (const s of [-1, 1]) { const x = xc + (s * w) / 2; pos.push(x, y(x, z), z); }
     if (i) idx.push(2 * i - 2, 2 * i, 2 * i - 1, 2 * i - 1, 2 * i, 2 * i + 1);
   }
@@ -36,7 +36,7 @@ function buildValley(RV) {
   const group = new THREE.Group(); group.name = 'meuse';
   const water = waterMaterial(mat(0x1f2a28, { roughness: 0.12, metalness: 0.1, envMapIntensity: 0.8 }));
   const lvl = -RV.depth - 1.1;
-  group.add(new THREE.Mesh(strip(RV, RV.river, RV.riverW + 4, () => lvl), water));
+  group.add(new THREE.Mesh(strip(RV, RV.riverAt, RV.riverW + 4, () => lvl, -9000, 9000, 15), water));
   group.add(new THREE.Mesh(strip(RV, RV.canal, RV.canalW + 4, () => lvl + 0.5), water));
   // the towpath beside the canal, and the railway on its low bank of ballast at the valley's edge
   group.add(new THREE.Mesh(strip(RV, RV.canal - RV.canalW / 2 - 4, 4, (x, z) => H(x, z) + 0.06), mat(0x7a7262)));

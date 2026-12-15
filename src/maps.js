@@ -68,6 +68,7 @@ const plain = {
   camp: { x: 600, z: -5500 },
   railhead: { x: -250, z: -6600 },
   shelled: [-2010, -1440],
+  farFront: { a: 380, b: 100, t: [-0.06, 0.1] },   // (the front beyond the map's edge: src/front.js FAR_M; ASSUMED)
   harassed: 0.35,   // (lightly shelled behind the lines, more round what the guns aimed at, the belt's edges ragged: src/harass.js; ASSUMED)
   hostile: { x: -650, z: -3972 },
   columnZ: -2470,
@@ -142,6 +143,7 @@ const downs = {
   camp: { x: 600, z: -5250 },
   railhead: { x: -300, z: -6600 },
   shelled: [-1980, -1410],
+  farFront: { a: 450, b: 120, t: [0.08, -0.14] },   // (bending forward on the right, as the line did at a salient; ASSUMED)
   harassed: 0.5,
   far: { a: 55, s: 1900 },   // (the downs rolling on beyond, in long rounded ridges: src/ground.js)   // (shelled behind the lines, heavier than the farmland; the belt's edges ragged: src/harass.js; ASSUMED)
   hostile: { x: -700, z: -4080 },
@@ -417,6 +419,7 @@ const verdun = {
   camp: { x: 650, z: -5300 },
   railhead: { x: -300, z: -6600 },
   shelled: [-2450, -1150],   // (wider than on the other fronts: months of shelling by both sides)
+  farFront: { a: 600, b: 150, t: [-0.05, 0.25] },   // (on the right bending back south, as the line ran from Fleury by Vaux towards the Woëvre; ASSUMED)
   far: { a: 70, s: 1300, ridged: true },   // (the Meuse heights going on, narrow ridges and deep ravines: src/ground.js)
   hostile: { x: -650, z: -4080 },
   columnZ: -2420,
@@ -475,7 +478,11 @@ const verdun = {
   // the Meuse: its valley floor along x = valley.x(z), `depth` below the guns, `floor` m wide, the sides
   // `side` m across; the river, the canal and the railway along the floor, each `off` m from the middle
   // (river, canal, rail) and so wide (riverW, canalW) (src/verdun.js)
-  valley: { x: wave(-2950, [[160, 1700, 0.3], [60, 610, 1.1]]), depth: 105, floor: 900, side: 650, river: -140, riverW: 70, canal: 220, canalW: 20, rail: 330 },
+  valley: { x: wave(-2950, [[160, 1700, 0.3], [60, 610, 1.1]]), depth: 105, floor: 900, side: 650, river: -140, riverW: 70, canal: 220, canalW: 20, rail: 330,
+    // the river winding across its floor (the canal beside it cut straight, as the Canal de l'Est was), in bends a
+    // few kilometres long and smaller ones within them, kept off the canal and inside the floor; straight
+    // through the town, whose quays and bridges are laid out on it (src/town.js). Its course ASSUMED.
+    meander: wave(-20, [[190, 520, 0.4], [60, 210, 1.7], [18, 80, 0.9]]) },
   // the town, down the valley behind the guns: out of sight from them, its cathedral towers seen from the heights
   town: { x: -2950, z: 6200 },
   op: { x: 40, note: 'Field glasses ×6, from the observation post on the crest' },
@@ -561,6 +568,12 @@ const ravineAt = (A, x) => {
   verdun.reserveZ = (x) => { const [zc, w] = ravineAt(A, x); return Math.max(verdun.zBritish(x) + 200, zc - 0.5 * w); };
 }
 
+// the river's offset from the valley's middle at z (the meander faded out through the town), and its GLSL
+{ const V = verdun.valley, tz = verdun.town.z, fade = (z) => sstep(700, 1300, Math.abs(z - tz));
+  V.riverAt = (z) => V.river + V.meander(z) * fade(z);
+  V.riverGlsl = (v) => `(${V.river.toFixed(1)} + ${V.meander.glsl(v)} * smoothstep(700.0, 1300.0, abs(${v} - ${tz.toFixed(1)})))`;
+  // in the river or the canal, or within m of it
+  V.inWater = (x, z, m = 0) => { const u = x - V.x(z); return Math.abs(u - V.riverAt(z)) < V.riverW / 2 + m || Math.abs(u - V.canal) < V.canalW / 2 + m; }; }
 export const MAPS = { plain, downs, hills, verdun };
 export const ENEMY = (() => { const q = new URLSearchParams(location.search).get('map'); return (MAPS[q] || plain).enemy || 'German'; })();
 export const MAP_IDS = Object.keys(MAPS);

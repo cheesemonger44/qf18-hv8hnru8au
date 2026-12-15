@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { inWorks, SHELLED_GLSL, HOSTILE, CAMP, RAILHEAD, ruinAt, nearTrench, zBritish, zGerman, shelledBehind } from './front.js';
+import { inWorks, inFarBelt, SHELLED_GLSL, HOSTILE, CAMP, RAILHEAD, ruinAt, nearTrench, zBritish, zGerman, shelledBehind } from './front.js';
 import { MAP } from './maps.js';
 import { dimmed } from './sky.js';
 import { nearRoad, roadPlan, HEAD, laneZ } from './roadplan.js';
@@ -1035,7 +1035,7 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   {
     const crowns2 = [], roofs = [], towers = [];
     const inside = (x, z) => x > X0 - 300 && x < X1 + 300 && z > Z0 - 300 && z < Z1 + 300;
-    const spot = (rMin, rMax) => { for (;;) { const a = rand() * Math.PI * 2, r = rMin + rand() * (rMax - rMin), x = Math.sin(a) * r, z = -Math.cos(a) * r - 1500; if (!inside(x, z)) return [x, z]; } };
+    const spot = (rMin, rMax, m = 300) => { for (;;) { const a = rand() * Math.PI * 2, r = rMin + rand() * (rMax - rMin), x = Math.sin(a) * r, z = -Math.cos(a) * r - 1500; if (!inside(x, z) && !inFarBelt(x, z, m)) return [x, z]; } };
     for (let i = 0; i < 70; i++) {   // woods
       const [cx, cz] = spot(4200, 13000), R = 90 + rand() * 260, n = 14 + Math.floor(rand() * 30);
       for (let k = 0; k < n; k++) { const a = rand() * 6.28, r = Math.sqrt(rand()) * R; crowns2.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, 9 + rand() * 5]); }
@@ -1050,6 +1050,7 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
       for (let k = 0; k < 10 + rand() * 14; k++) roofs.push([cx + (rand() - 0.5) * 220, cz + (rand() - 0.5) * 160, rand() * 6.28]);
       for (let k = 0; k < 12; k++) { const a = rand() * 6.28, r = 120 + rand() * 120; crowns2.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, 5 + rand() * 3]); }
     }
+    for (let i = crowns2.length - 1; i >= 0; i--) if (inFarBelt(crowns2[i][0], crowns2[i][1])) crowns2.splice(i, 1);   // (the front beyond the map's ends: src/front.js)
     const farMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
     const place = (list, geo, set) => {
       const im = new THREE.InstancedMesh(geo, farMat, list.length);
@@ -1079,6 +1080,9 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     // edge, so that the country goes on. Counts, sizes and colours ASSUMED; one draw call for each kind.
     const out = (x, z) => Math.hypot(Math.max(X0 - x, 0, x - X1), Math.max(Z0 - z, 0, z - Z1));
     const ring = (a, b) => { for (;;) { const x = X0 - b + rand() * (X1 - X0 + 2 * b), z = Z0 - b + rand() * (Z1 - Z0 + 2 * b), d = out(x, z); if (d >= a && d <= b) return [x, z]; } };
+    // (the front goes on beyond the map's ends, src/front.js FAR_M: nothing stands in its belt but the stumps of
+    // woods, and villages and farms keep back from it)
+    const stumps = [];
     const DRY = MAP.dry, crowns3 = [], poplars = [], houses = [], roads = [], spires = [];
     const settle = [];   // villages and farms, kept apart
     const free = (x, z, r) => !settle.some(([sx, sz, sr]) => Math.hypot(x - sx, z - sz) < r + sr);
@@ -1090,9 +1094,9 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
       for (let k = 0; k < n * 0.8; k++) { const a = rand() * 6.28, r = R * (0.5 + rand() * 0.9); crowns3.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, 4 + rand() * 3]); }
       spires.push([cx, cz]);
     };
-    for (let i = 0, tries = 0; i < 11 && tries < 400; tries++) { const [x, z] = ring(400, 3800); if (free(x, z, 500)) { village(x, z, 14 + Math.floor(rand() * 14), 110 + rand() * 80); i++; } }
+    for (let i = 0, tries = 0; i < 11 && tries < 400; tries++) { const [x, z] = ring(400, 3800); if (free(x, z, 500) && !inFarBelt(x, z, 400)) { village(x, z, 14 + Math.floor(rand() * 14), 110 + rand() * 80); i++; } }
     for (let i = 0, tries = 0; i < 55 && tries < 800; tries++) {   // farms: a house, its barns round a yard, trees
-      const [x, z] = ring(300, 3800); if (!free(x, z, 120)) continue;
+      const [x, z] = ring(300, 3800); if (!free(x, z, 120) || inFarBelt(x, z, 200)) continue;
       settle.push([x, z, 60]); const a = rand() * Math.PI;
       house(x, z, a); house(x + Math.cos(a) * 22, z + Math.sin(a) * 22, a + Math.PI / 2, 1.4); if (rand() < 0.7) house(x - Math.sin(a) * 20, z + Math.cos(a) * 20, a, 1.2);
       for (let k = 0; k < 7; k++) { const b = rand() * 6.28, r = 30 + rand() * 30; crowns3.push([x + Math.cos(b) * r, z + Math.sin(b) * r, 4 + rand() * 3]); }
@@ -1101,11 +1105,12 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
     for (let i = 0; i < (MAP.id === 'verdun' ? 150 : 85); i++) {   // woods (the Meuse heights are wooded)
       const [cx, cz] = ring(350, 3800); if (!free(cx, cz, 60)) continue;
       const R = 70 + rand() * 220, n = Math.floor(R * R / 900);
-      for (let k = 0; k < n; k++) { const a = rand() * 6.28, r = Math.sqrt(rand()) * R; crowns3.push([cx + Math.cos(a) * r * 1.3, cz + Math.sin(a) * r, 6 + rand() * 4]); }
+      for (let k = 0; k < n; k++) { const a = rand() * 6.28, r = Math.sqrt(rand()) * R, x = cx + Math.cos(a) * r * 1.3, z = cz + Math.sin(a) * r;
+        if (!inFarBelt(x, z)) crowns3.push([x, z, 6 + rand() * 4]); else if (rand() < 0.5) stumps.push([x, z]); }
     }
     for (let i = 0; i < 190; i++) {   // hedgerow trees along the field edges
       const [x0, z0] = ring(300, 3600), a = rand() * Math.PI, n = 6 + Math.floor(rand() * 16), st = 12 + rand() * 10;
-      for (let k = 0; k < n; k++) if (rand() < 0.75) crowns3.push([x0 + Math.cos(a) * k * st, z0 + Math.sin(a) * k * st, 4 + rand() * 3]);
+      for (let k = 0; k < n; k++) { const x = x0 + Math.cos(a) * k * st, z = z0 + Math.sin(a) * k * st; if (rand() < 0.75) (inFarBelt(x, z) ? rand() < 0.3 && stumps.push([x, z]) : crowns3.push([x, z, 4 + rand() * 3])); }
     }
     // the roads: from each village (and every third farm) in towards the edge of what is built, wandering, and
     // some of them lined with poplars, as the routes nationales were
@@ -1115,8 +1120,11 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
       const pts = [[sx, sz]]; let x = sx, z = sz, h = Math.atan2(tz - sz, tx - sx);
       for (let k = 0; k < 60 && out(x, z) > 30; k++) {
         const want = Math.atan2(tz - z, tx - x); h += THREE.MathUtils.clamp(want - h + (rand() - 0.5) * 0.5, -0.3, 0.3);
-        x += Math.cos(h) * 120; z += Math.sin(h) * 120; pts.push([x, z]);
+        x += Math.cos(h) * 120; z += Math.sin(h) * 120;
+        if (inFarBelt(x, z, 60)) break;   // (the road is lost in the shelled ground)
+        pts.push([x, z]);
       }
+      if (pts.length < 2) continue;
       const lined = !DRY && sr > 200 && rand() < 0.6;
       roads.push(pts);
       if (lined) for (let k = 0; k + 1 < pts.length; k++) for (let t = 0; t < 1; t += 0.12) for (const sd of [-1, 1]) {
@@ -1140,6 +1148,11 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
       q.setFromAxisAngle(Y, rand() * 6.28); s.set(r, r * (0.8 + rand() * 0.3), r);
       p.set(x, GH(x, z) + r * 1.2, z);
       if (DRY) c.setHSL(0.16 + rand() * 0.05, 0.2, 0.04 + rand() * 0.02); else c.setHSL(0.22 + rand() * 0.05, 0.35, 0.035 + rand() * 0.02);
+    });
+    // the stumps of the woods in the belt: bare, splintered trunks, grey with the dust of the shelling
+    if (stumps.length) place(stumps, new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), ([x, z]) => {
+      q.setFromEuler(new THREE.Euler((rand() - 0.5) * 0.3, rand() * 6.28, (rand() - 0.5) * 0.3)); const hgt = rand() < 0.6 ? 1 + rand() * 3 : 4 + rand() * 7; s.set(0.7, hgt, 0.7);
+      p.set(x, GH(x, z) - 0.2, z); c.setHSL(0.08, 0.1, 0.06 + rand() * 0.05);
     });
     if (poplars.length) place(poplars, blob0, ([x, z]) => {
       q.identity(); const hgt = 9 + rand() * 5; s.set(1.8, hgt, 1.8);

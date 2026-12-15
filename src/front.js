@@ -123,6 +123,17 @@ export function shelledBehind(x, z) {
   return (OPEN ? 0.35 : 1) * Math.pow(k, 1.3);
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// The front beyond the map's edge (MAP.farFront): past the ends of the trenches that are built (FRONT_X0, FRONT_X1)
+// the belt and its lines go on to the horizon, wandering: moved in z by FAR_M(x), nothing inside the ends and
+// growing beyond them, in a long swing (a, m) and a shorter one (b), and bending away forward or back on each
+// side (t: left, right). ASSUMED, a front of the kind, not a real one.
+const FF = MAP.farFront;
+export const FAR_M = FF ? (x) => { const ax = Math.abs(x), u = Math.max(0, ax - FRONT_X1), sd = x < 0 ? 0 : 1, ph = sd ? 2.1 : 0.7, ps = sd ? 4.4 : 1.3;
+  return FF.t[sd] * u * u / (u + 3000) + FF.a * (Math.sin(u / 2100 + ph) - Math.sin(ph)) * smooth(0, 1500, u) + FF.b * (Math.sin(u / 730 + ps) - Math.sin(ps)) * smooth(0, 800, u) + 0.5 * FF.b * (Math.sin(u / 260 + ph * 3) - Math.sin(ph * 3)) * smooth(0, 500, u); } : () => 0;
+const FAR_M_GLSL = FF ? `float farM(float x) { float ax = abs(x), u = max(0.0, ax - ${FRONT_X1.toFixed(1)}); bool r = x >= 0.0; float t = r ? ${FF.t[1].toFixed(3)} : ${FF.t[0].toFixed(3)}, ph = r ? 2.1 : 0.7, ps = r ? 4.4 : 1.3;
+  return t * u * u / (u + 3000.0) + ${FF.a.toFixed(1)} * (sin(u / 2100.0 + ph) - sin(ph)) * smoothstep(0.0, 1500.0, u) + ${FF.b.toFixed(1)} * (sin(u / 730.0 + ps) - sin(ps)) * smoothstep(0.0, 800.0, u) + ${(FF.b * 0.5).toFixed(1)} * (sin(u / 260.0 + ph * 3.0) - sin(ph * 3.0)) * smoothstep(0.0, 500.0, u); }` : 'float farM(float x) { return 0.0; }';
+// in the belt beyond the map's ends, with a margin (m): no villages, farms or woods there (src/landscape.js, far country)
+export const inFarBelt = (x, z, m = 0) => !!FF && Math.abs(x) > FRONT_X1 - 100 && (() => { const ze = z - FAR_M(x) + EDGE(x, z); return ze > SHELLED_Z0 - RUIN_BACK * 0.5 - m && ze < SHELLED_Z1 + RUIN_NEAR * 0.5 + m; })();
 // Where the map is shelled all over (MAP.harassed), the belt's edges are not straight but ragged, reaching
 // further back here and less there: its z moved by EDGE(x, z), by as much as 300 m either way, in sweeps half a kilometre and more
 // across and smaller bays and tongues (the same sum as the ground shader's); and the belt's own churned ground (beltAt) frays out further still, in tongues and patches with
@@ -143,13 +154,13 @@ const BAND = MAP.harassed ? (x, z) => EDGE(x, z) + (vn(x / 48 + 2.3, z / 48 + 5.
 const BAND_GLSL = MAP.harassed ? '(vnS(p / 48.0 + vec2(2.3, 5.1)) - 0.5) * 110.0 + (vnS(p / 17.0 + vec2(8.7, 1.9)) - 0.5) * 40.0' : '0.0';
 // the belt itself, 0 to 1 (as the ground shader's `band`, before the works mask and the front's ends)
 export function beltAt(x, z, edge = MAP.harassed ? 90 : 40) {
-  z += BAND(x, z);
+  z += BAND(x, z) - FAR_M(x);
   return smooth(SHELLED_Z0 - edge, SHELLED_Z0, z) * (1 - smooth(SHELLED_Z1, SHELLED_Z1 + edge, z));
 }
 export function ruinAt(x, z) {
-  z += EDGE(x, z);
+  z += EDGE(x, z) - FAR_M(x);
   const along = smooth(SHELLED_Z0 - RUIN_BACK, SHELLED_Z0 - 40, z) * (1 - smooth(SHELLED_Z1 + 40, SHELLED_Z1 + RUIN_NEAR, z));
-  return along * smooth(FRONT_X0 - 60, FRONT_X0, x) * (1 - smooth(FRONT_X1, FRONT_X1 + 60, x)) * worksMask(x, z);
+  return along * (FF ? 1 : smooth(FRONT_X0 - 60, FRONT_X0, x) * (1 - smooth(FRONT_X1, FRONT_X1 + 60, x))) * worksMask(x, z);
 }
 // near a trench line (the front lines and supports on both sides): keep craters and stumps off them
 export const nearTrench = (x, z, m = 7) => [zBritish(x), zBritish(x) + 160, zGerman(x), zSupport(x), ...(OPEN ? [] : [zBritishReserve(x)])].some((t) => Math.abs(z - t) < m);
@@ -157,8 +168,8 @@ export const nearTrench = (x, z, m = 7) => [zBritish(x), zBritish(x) + 160, zGer
 // no hedges or trees: the shelled belt, the hostile battery's position and round the infantry column
 export function inWorks(x, z) {
   if (inRear(x, z)) return true;
-  const ze = z + EDGE(x, z);
-  if (ze > SHELLED_Z0 - 15 && ze < SHELLED_Z1 + 15 && x > FRONT_X0 - 50 && x < FRONT_X1 + 50 && worksMask(x, z) > 0.15) return true;
+  const ze = z + EDGE(x, z) - FAR_M(x);
+  if (ze > SHELLED_Z0 - 15 && ze < SHELLED_Z1 + 15 && (FF || (x > FRONT_X0 - 50 && x < FRONT_X1 + 50)) && worksMask(x, z) > 0.15) return true;
   if (OPEN && OUTPOSTS.some((ox) => Math.abs(x - ox) < 45 && Math.abs(z - zBritish(ox)) < 30)) return true;
   if (Math.hypot(x - HOSTILE.x, (z - HOSTILE.z) * 1.4) < 60) return true;
   if (Math.hypot(x - COLUMN.x, (z - COLUMN.z) / 1.8) < 60) return true;
@@ -182,9 +193,14 @@ export const SHELLED_GLSL = /* glsl */`
   float vnS(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y); }
   ${WORKS_MASK_GLSL}
+  ${FAR_M_GLSL}
+  // a line drawn on the ground d metres off, w wide, seen at foot metres a pixel: drawn no thinner than a pixel
+  // and fainter as it is widened, so that far off it neither breaks up nor shimmers
+  float lineK(float d, float w, float foot) { float hw = max(w * 0.5, foot * 0.75); return (w * 0.5 / hw) * (1.0 - smoothstep(hw - foot * 0.5, hw + foot * 0.5, d)); }
   vec3 shelling(vec2 p, vec3 col) {
-    float py = p.y + ${EDGE_GLSL};   // (the belt's ragged edges: EDGE)
-    float xin = smoothstep(${(FRONT_X0 - 60).toFixed(1)}, ${FRONT_X0.toFixed(1)}, p.x) * (1.0 - smoothstep(${FRONT_X1.toFixed(1)}, ${(FRONT_X1 + 60).toFixed(1)}, p.x));
+    float fm = farM(p.x);   // (the front beyond the map's ends, wandering: FAR_M)
+    float py = p.y - fm + ${EDGE_GLSL};   // (the belt's ragged edges: EDGE)
+    float xin = ${FF ? '1.0' : `smoothstep(${(FRONT_X0 - 60).toFixed(1)}, ${FRONT_X0.toFixed(1)}, p.x) * (1.0 - smoothstep(${FRONT_X1.toFixed(1)}, ${(FRONT_X1 + 60).toFixed(1)}, p.x))`};
     xin *= worksMask(p);   // (on an open front, only round the works)
     // the wrecked ground behind the belt on both sides (ruinAt in front.js): crops gone to rank grass,
     // weeds and thistles, the old field pattern all but lost, and old shell holes scattered over it
@@ -193,7 +209,9 @@ export const SHELLED_GLSL = /* glsl */`
     float fortK = ${(MAP.forts || []).length ? (MAP.forts || []).map((f) => `${f.held === 'german' ? '1.0' : '0.55'} * (1.0 - smoothstep(${(f.r * 1.15).toFixed(1)}, ${(f.r * 1.75).toFixed(1)}, length(p - vec2(${f.x.toFixed(1)}, ${f.z.toFixed(1)}))))`).reduce((a, b) => `max(${a}, ${b})`) : '0.0'};
     outer = max(outer, fortK);
     ${MAP.harassed ? `// the rest of the map shelled too, lightly, more round what the guns aimed at (src/harass.js), in patches
-    outer = max(outer, texture(harassMap, (p - vec2(${HARASS_BOX[0].toFixed(1)}, ${HARASS_BOX[2].toFixed(1)})) / vec2(${(HARASS_BOX[1] - HARASS_BOX[0]).toFixed(1)}, ${(HARASS_BOX[3] - HARASS_BOX[2]).toFixed(1)})).r * (0.5 + vnS(p / 170.0 + 2.7)));` : ''}
+    { vec2 hu = (p - vec2(${HARASS_BOX[0].toFixed(1)}, ${HARASS_BOX[2].toFixed(1)})) / vec2(${(HARASS_BOX[1] - HARASS_BOX[0]).toFixed(1)}, ${(HARASS_BOX[3] - HARASS_BOX[2]).toFixed(1)});
+      float hin = step(0.0, hu.x) * step(hu.x, 1.0) * step(0.0, hu.y) * step(hu.y, 1.0);   // (not smeared out beyond the map it covers)
+      outer = max(outer, hin * texture(harassMap, hu).r * (0.5 + vnS(p / 170.0 + 2.7))); }` : ''}
     if (outer <= 0.0) return col;
     float w1 = hash12(floor(p / 5.0)), w2 = hash12(floor(p / 1.7) + 9.0);
     vec3 rank = ${MAP.dry ? 'mix(vec3(0.10, 0.085, 0.05), vec3(0.15, 0.125, 0.075), w1 * 0.7 + w2 * 0.3)' : 'mix(vec3(0.060, 0.064, 0.028), vec3(0.098, 0.084, 0.046), w1 * 0.7 + w2 * 0.3)'};
@@ -213,8 +231,8 @@ export const SHELLED_GLSL = /* glsl */`
     // (the fields' own relief, furrows and tussocks, is gone where the ground is churned)
     gBump *= 1.0 - max(band, outer * 0.8);
     // no man's land is the worst of it
-    float zb = ${zBritish.glsl('p.x')};
-    float zg = ${zGerman.glsl('p.x')};
+    float zb = ${zBritish.glsl('p.x')} + fm;
+    float zg = ${zGerman.glsl('p.x')} + fm;
     float nml = smoothstep(zg - 30.0, zg + 10.0, p.y) * (1.0 - smoothstep(zb - 10.0, zb + 30.0, p.y));
     float density = max(mix(0.3, 0.75, nml) * band, 0.2 * outer);
     // churned earth: blotchy, with chalk showing through in places
@@ -285,6 +303,57 @@ export const SHELLED_GLSL = /* glsl */`
         gBump += (-pit * pit * 0.28 * (1.0 - pool) + rim * 0.14 * lump) * cell * 0.12 * vis;   // (a hollow, its lip, and a level pool in it)
       }
     }
+    ${FF ? `// Beyond the ends of the trenches that are built, the lines go on drawn on the ground: seen only from a
+    // distance (the free camera stops at the map's edge), as the lines look from a height, a dark trench in its
+    // fire bays between two pale banks of spoil, the wire a rusty haze in front, and communication trenches
+    // wandering back from them every few hundred metres. Faded in where the built trenches end. ASSUMED.
+    {
+      float far = smoothstep(${(FRONT_X1 - 10).toFixed(1)}, ${(FRONT_X1 + 40).toFixed(1)}, abs(p.x));
+      if (far > 0.0) {
+        vec3 spoil = ${MAP.dry ? 'vec3(0.19, 0.16, 0.12)' : LIME ? 'vec3(0.34, 0.325, 0.28)' : MAP.id === 'downs' ? 'vec3(0.33, 0.31, 0.26)' : 'vec3(0.14, 0.11, 0.075)'};
+        vec3 dark = vec3(0.025, 0.022, 0.018);
+        // (fire bays and traverses: the trench stepped out and back, the bays of uneven length)
+        float bx = p.x / 11.0 + 2.0 * vnS(vec2(p.x / 60.0, 1.7));
+        float bay = 1.4 * (smoothstep(0.35, 0.5, fract(bx)) - smoothstep(0.85, 1.0, fract(bx)) - 0.5) * 2.0;
+        float zs = ${zBritish.glsl('p.x')} + 160.0 + fm, zgs = ${zSupport.glsl('p.x')} + fm;
+        // (at Verdun the front lines held from shell holes joined by scraps of trench)
+        float scrap = ${MAP.holedFront ? 'step(0.38, vnS(vec2(p.x / 34.0, 3.3)))' : '1.0'};
+        // (crossing the Meuse: no trench in the river or the canal or along their banks, and on the wet floor of
+        // the valley only posts, short pieces with long gaps between)
+        float wetK = 1.0;
+        ${MAP.valley ? (() => { const V = MAP.valley; return `{ float vu = p.x - ${V.x.glsl('p.y')};
+          float dw = min(abs(vu - ${V.riverGlsl('p.y')}) - ${(V.riverW / 2).toFixed(1)}, abs(vu - ${V.canal.toFixed(1)}) - ${(V.canalW / 2).toFixed(1)});
+          float flo = 1.0 - smoothstep(${(V.floor / 2).toFixed(1)}, ${(V.floor / 2 + 80).toFixed(1)}, abs(vu));
+          wetK = smoothstep(20.0, 45.0, dw) * mix(1.0, step(0.7, vnS(vec2(p.x / 12.0, 7.7))), flo); }`; })() : ''}
+        far *= wetK;
+        float lines[4] = float[4](zb, zg, zs, zgs);
+        for (int k = 0; k < 4; k++) {
+          float wob = 40.0 * (vnS(vec2(p.x / 380.0, float(k) * 5.0)) - 0.5) * smoothstep(${FRONT_X1.toFixed(1)}, ${(FRONT_X1 + 400).toFixed(1)}, abs(p.x));   // (each line its own way)
+          float d = abs(p.y - lines[k] - wob - bay * (k < 2 ? 1.0 : 0.7));
+          float on = (k < 2 ? scrap : 1.0) * far;
+          float sp = (0.55 + 0.45 * vnS(vec2(p.x / 9.0, float(k))));   // (the spoil heaped unevenly)
+          col = mix(col, spoil * (0.85 + 0.3 * vnS(p / 3.0)), lineK(max(d - 1.4, 0.0), 3.5, foot) * on * 0.55 * sp);
+          col = mix(col, dark, lineK(d, 2.0, foot) * on * 0.9);
+        }
+        // the wire, in front of each front line
+        for (int k = 0; k < 2; k++) {
+          float wz = k == 0 ? zb - 22.0 : zg + 26.0;
+          float wire = lineK(abs(p.y - wz), 12.0, foot) * (0.6 + 0.4 * vnS(p / 4.0 + float(k) * 7.0));
+          col = mix(col, vec3(0.06, 0.04, 0.03), wire * 0.45 * far);
+        }
+        // communication trenches back from each front line, one every 380 m or so, wandering
+        for (int k = 0; k < 2; k++) {
+          float c = floor(p.x / 380.0 + float(k) * 0.5), h = hash12(vec2(c, 3.0 + float(k)));
+          float back = k == 0 ? p.y - zb : zg - p.y;   // (back from the front line, on each side)
+          if (back < 0.0 || back > 500.0 + 300.0 * h) continue;
+          float cx = (c + 0.3 + 0.4 * h - float(k) * 0.5) * 380.0 + 40.0 * sin(p.y / 70.0 + h * 20.0) + 15.0 * sin(p.y / 23.0 + h * 9.0);
+          float d = abs(p.x - cx);
+          float fade = smoothstep(0.0, 60.0, back) * (1.0 - smoothstep(350.0, 500.0 + 300.0 * h, back));   // (lost among the shell holes at its ends)
+          col = mix(col, spoil, lineK(max(d - 1.2, 0.0), 2.2, foot) * far * 0.3 * fade);
+          col = mix(col, dark, lineK(d, 1.6, foot) * far * 0.8 * fade);
+        }
+      }
+    }` : ''}
     return col;
   }
 `;
