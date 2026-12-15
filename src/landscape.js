@@ -1072,6 +1072,163 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
       q.identity(); if (MAP.dry) s.set(3, 20 + rand() * 8, 3); else s.set(7, 24 + rand() * 10, 7);
       p.set(x, GH(x, z), z); if (MAP.dry) c.setHSL(0.1, 0.2, 0.3); else c.setHSL(0.1, 0.12, 0.12);
     });
+
+    // --- the middle distance: from the edge of what is built out to 4 km, seen from inside it (the free
+    // camera is kept within it: FLY_BOX in src/main.js). Farms and villages with pitched roofs (flat in dry
+    // country), woods, hedgerow trees and lines of poplars, and the roads that join them running in to the
+    // edge, so that the country goes on. Counts, sizes and colours ASSUMED; one draw call for each kind.
+    const out = (x, z) => Math.hypot(Math.max(X0 - x, 0, x - X1), Math.max(Z0 - z, 0, z - Z1));
+    const ring = (a, b) => { for (;;) { const x = X0 - b + rand() * (X1 - X0 + 2 * b), z = Z0 - b + rand() * (Z1 - Z0 + 2 * b), d = out(x, z); if (d >= a && d <= b) return [x, z]; } };
+    const DRY = MAP.dry, crowns3 = [], poplars = [], houses = [], roads = [], spires = [];
+    const settle = [];   // villages and farms, kept apart
+    const free = (x, z, r) => !settle.some(([sx, sz, sr]) => Math.hypot(x - sx, z - sz) < r + sr);
+    const house = (x, z, a, big = 1) => houses.push([x, z, a, (7 + rand() * 6) * big, (4.5 + rand() * 2.5) * big, (6 + rand() * 4) * big]);
+    const village = (cx, cz, n, R) => {
+      settle.push([cx, cz, R + 150]);
+      const a0 = rand() * Math.PI;   // (the houses along the street and round the church)
+      for (let k = 0; k < n; k++) { const t = (rand() - 0.5) * 2 * R, w = (rand() - 0.5) * R * 0.5; house(cx + Math.cos(a0) * t - Math.sin(a0) * w, cz + Math.sin(a0) * t + Math.cos(a0) * w, a0 + (rand() < 0.5 ? 0 : Math.PI / 2) + (rand() - 0.5) * 0.2); }
+      for (let k = 0; k < n * 0.8; k++) { const a = rand() * 6.28, r = R * (0.5 + rand() * 0.9); crowns3.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, 4 + rand() * 3]); }
+      spires.push([cx, cz]);
+    };
+    for (let i = 0, tries = 0; i < 11 && tries < 400; tries++) { const [x, z] = ring(400, 3800); if (free(x, z, 500)) { village(x, z, 14 + Math.floor(rand() * 14), 110 + rand() * 80); i++; } }
+    for (let i = 0, tries = 0; i < 55 && tries < 800; tries++) {   // farms: a house, its barns round a yard, trees
+      const [x, z] = ring(300, 3800); if (!free(x, z, 120)) continue;
+      settle.push([x, z, 60]); const a = rand() * Math.PI;
+      house(x, z, a); house(x + Math.cos(a) * 22, z + Math.sin(a) * 22, a + Math.PI / 2, 1.4); if (rand() < 0.7) house(x - Math.sin(a) * 20, z + Math.cos(a) * 20, a, 1.2);
+      for (let k = 0; k < 7; k++) { const b = rand() * 6.28, r = 30 + rand() * 30; crowns3.push([x + Math.cos(b) * r, z + Math.sin(b) * r, 4 + rand() * 3]); }
+      i++;
+    }
+    for (let i = 0; i < (MAP.id === 'verdun' ? 150 : 85); i++) {   // woods (the Meuse heights are wooded)
+      const [cx, cz] = ring(350, 3800); if (!free(cx, cz, 60)) continue;
+      const R = 70 + rand() * 220, n = Math.floor(R * R / 900);
+      for (let k = 0; k < n; k++) { const a = rand() * 6.28, r = Math.sqrt(rand()) * R; crowns3.push([cx + Math.cos(a) * r * 1.3, cz + Math.sin(a) * r, 6 + rand() * 4]); }
+    }
+    for (let i = 0; i < 190; i++) {   // hedgerow trees along the field edges
+      const [x0, z0] = ring(300, 3600), a = rand() * Math.PI, n = 6 + Math.floor(rand() * 16), st = 12 + rand() * 10;
+      for (let k = 0; k < n; k++) if (rand() < 0.75) crowns3.push([x0 + Math.cos(a) * k * st, z0 + Math.sin(a) * k * st, 4 + rand() * 3]);
+    }
+    // the roads: from each village (and every third farm) in towards the edge of what is built, wandering, and
+    // some of them lined with poplars, as the routes nationales were
+    const B = [X0 + 40, X1 - 40, Z0 + 40, Z1 - 40];
+    for (const [sx, sz, sr] of settle.filter((v, i) => v[2] > 200 || i % 3 === 0)) {
+      const tx = THREE.MathUtils.clamp(sx, B[0], B[1]), tz = THREE.MathUtils.clamp(sz, B[2], B[3]);
+      const pts = [[sx, sz]]; let x = sx, z = sz, h = Math.atan2(tz - sz, tx - sx);
+      for (let k = 0; k < 60 && out(x, z) > 30; k++) {
+        const want = Math.atan2(tz - z, tx - x); h += THREE.MathUtils.clamp(want - h + (rand() - 0.5) * 0.5, -0.3, 0.3);
+        x += Math.cos(h) * 120; z += Math.sin(h) * 120; pts.push([x, z]);
+      }
+      const lined = !DRY && sr > 200 && rand() < 0.6;
+      roads.push(pts);
+      if (lined) for (let k = 0; k + 1 < pts.length; k++) for (let t = 0; t < 1; t += 0.12) for (const sd of [-1, 1]) {
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
+        if (rand() < 0.85) poplars.push([ax + (bx - ax) * t + nx * 6 * sd, az + (bz - az) * t + nz * 6 * sd]);
+      }
+    }
+    // (the farmland: a river in its valley behind the lines, as the Ancre and the Somme, its banks lined with
+    // poplars and willows; on the flat map it is drawn flat)
+    const river = [];
+    if (MAP.flat) {
+      for (let x = -12000; x <= 12000; x += 60) river.push([x, 6400 + 500 * Math.sin(x / 1700) + 200 * Math.sin(x / 530)]);
+      for (let k = 0; k + 1 < river.length; k++) for (const sd of [-1, 1]) if (rand() < 0.7) {
+        const [ax, az] = river[k], [bx, bz] = river[k + 1], t = rand(), L = Math.hypot(bx - ax, bz - az);
+        poplars.push([ax + (bx - ax) * t - (bz - az) / L * 14 * sd, az + (bz - az) * t + (bx - ax) / L * 14 * sd]);
+      }
+    }
+    const blob0 = new THREE.IcosahedronGeometry(1, 0); jitter(blob0, 0.15, 5);   // (20 faces: enough at a kilometre and more)
+    const inner = crowns3.filter(([x, z]) => out(x, z) < 1500), outer = crowns3.filter(([x, z]) => out(x, z) >= 1500);
+    for (const [list, geo] of [[inner, blob], [outer, blob0]]) place(list, geo, ([x, z, r]) => {
+      q.setFromAxisAngle(Y, rand() * 6.28); s.set(r, r * (0.8 + rand() * 0.3), r);
+      p.set(x, GH(x, z) + r * 1.2, z);
+      if (DRY) c.setHSL(0.16 + rand() * 0.05, 0.2, 0.04 + rand() * 0.02); else c.setHSL(0.22 + rand() * 0.05, 0.35, 0.035 + rand() * 0.02);
+    });
+    if (poplars.length) place(poplars, blob0, ([x, z]) => {
+      q.identity(); const hgt = 9 + rand() * 5; s.set(1.8, hgt, 1.8);
+      p.set(x, GH(x, z) + hgt * 1.05, z); c.setHSL(0.24 + rand() * 0.04, 0.35, 0.03 + rand() * 0.02);
+    });
+    place(houses, new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), ([x, z, a, w, h, d]) => {
+      q.setFromAxisAngle(Y, a); s.set(w, h, d); p.set(x, GH(x, z) - 0.3, z);
+      if (DRY) c.setHSL(0.1, 0.2, 0.3 + rand() * 0.08); else if (rand() < 0.5) c.setHSL(0.06, 0.3, 0.1 + rand() * 0.05); else c.setHSL(0.1, 0.1, 0.17 + rand() * 0.06);
+    });
+    if (!DRY) {
+      const prism = new THREE.BufferGeometry();   // a pitched roof, ridge along x, 1 × 1 × 1
+      prism.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 1, 0, -0.5, 1, 0, -0.5, 0, 0.5, 0.5, 0, 0.5], 3));
+      prism.setIndex([0, 3, 2, 0, 2, 1, 4, 5, 2, 4, 2, 3, 0, 4, 3, 1, 2, 5]);
+      prism.computeVertexNormals();
+      const roof = prism.toNonIndexed(); roof.computeVertexNormals();
+      place(houses, roof, ([x, z, a, w, h, d]) => {
+        q.setFromAxisAngle(Y, a); s.set(w * 1.04, 2.5 + d * 0.3, d * 1.1); p.set(x, GH(x, z) - 0.3 + h, z);
+        if (rand() < 0.6) c.setHSL(0.03, 0.38, 0.075 + rand() * 0.03); else c.setHSL(0.6, 0.08, 0.06 + rand() * 0.02);
+      });
+    }
+    // the roads, a ribbon on the ground
+    {
+      const pos = [], idx = [];
+      for (const pts of roads) {
+        const base = pos.length / 3;
+        pts.forEach(([x, z], k) => {
+          const [ax, az] = pts[Math.max(0, k - 1)], [bx, bz] = pts[Math.min(pts.length - 1, k + 1)], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * 3, nz = (bx - ax) / L * 3;
+          pos.push(x + nx, GH(x + nx, z + nz) + 0.4, z + nz, x - nx, GH(x - nx, z - nz) + 0.4, z - nz);
+          if (k) idx.push(base + 2 * k - 2, base + 2 * k - 1, base + 2 * k, base + 2 * k - 1, base + 2 * k + 1, base + 2 * k);
+        });
+      }
+      if (MAP.flat) {   // (the river)
+        const base = pos.length / 3;
+        river.forEach(([x, z], k) => { pos.push(x, 0.15, z - 7, x, 0.15, z + 7); if (k) idx.push(base + 2 * k - 2, base + 2 * k - 1, base + 2 * k, base + 2 * k - 1, base + 2 * k + 1, base + 2 * k); });
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const nRoad = roads.reduce((n, r) => n + (r.length - 1) * 6, 0);
+      g.addGroup(0, nRoad, 0); g.addGroup(nRoad, idx.length - nRoad, 1);
+      const mk = (col, extra = {}) => new THREE.MeshStandardMaterial({ color: col, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...extra });
+      const ribbon = new THREE.Mesh(g, [mk(DRY ? 0x8a7a5e : MAP.summer ? 0x6e6452 : 0x4e463a), mk(0x2c3538, { roughness: 0.35 })]);
+      ribbon.renderOrder = -9; scene.add(ribbon);
+    }
+    // the church towers of the villages (the existing far ones, the same shape)
+    place(spires, MAP.dry ? new THREE.CylinderGeometry(0.5, 0.6, 1, 10).translate(0, 0.5, 0) : new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), ([x, z]) => {
+      q.identity(); if (MAP.dry) s.set(3, 18 + rand() * 6, 3); else s.set(6, 20 + rand() * 8, 6);
+      p.set(x, GH(x, z), z); if (MAP.dry) c.setHSL(0.1, 0.2, 0.32); else c.setHSL(0.1, 0.1, 0.13);
+    });
+
+    // --- a landmark on each horizon, to be picked out from the guns (each ASSUMED, generic, not a real place)
+    // (of a few hundred places within 5 km, the one seen from most of the guns, the crest and the edge of the map,
+    // its top 8 m up; of those the highest)
+    const seenFrom = (ox, oz, x, z, y) => { const y0 = GH(ox, oz) + 2; for (let t = 0.03; t < 0.97; t += 0.01) if (GH(ox + (x - ox) * t, oz + (z - oz) * t) > y0 + (y - y0) * t) return false; return true; };
+    const seen = (x, z, y) => +seenFrom(0, 0, x, z, y) + +seenFrom(0, -500, x, z, y) + +seenFrom(THREE.MathUtils.clamp(x, -3000, 3000), THREE.MathUtils.clamp(z, -6500, 3400), x, z, y);
+    const high = (a, b, side) => { let best = null; for (let k = 0; k < 500; k++) { const [x, z] = ring(a, b); if ((side && !side(x, z)) || Math.hypot(x, z) > 4800) continue; const y = GH(x, z), v = seen(x, z, y + 8) * 1000 + y; if (!best || v > best[3]) best = [x, z, y, v]; } return best; };
+    const lm = new THREE.Group(), stone = (col) => new THREE.MeshStandardMaterial({ color: col, roughness: 1, flatShading: true });
+    const add = (geo, mat, x, y, z, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(0, ry, rz); lm.add(m); };
+    if (MAP.id === 'plain') {
+      // a town behind the lines with its basilica: a tall square tower, a dome and a figure on it
+      const [tx, tz] = [-1600, 5600];
+      const tw = stone(0x3a332c);
+      add(new THREE.BoxGeometry(12, 52, 12).translate(0, 26, 0), tw, tx, 0, tz);
+      add(new THREE.SphereGeometry(6.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), stone(0x2e3232), tx, 52, tz);
+      add(new THREE.CylinderGeometry(0.8, 1.2, 8, 6).translate(0, 4, 0), stone(0x6a5a3a), tx, 58, tz);
+      add(new THREE.BoxGeometry(22, 18, 48).translate(0, 9, 30), tw, tx, 0, tz);
+      const tg = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+      for (let k = 0; k < 70; k++) { const a = rand() * 6.28, r = 50 + Math.sqrt(rand()) * 260, x = tx + Math.cos(a) * r, z = tz + Math.sin(a) * r * 0.7, w = 8 + rand() * 8, h = 7 + rand() * 6; const m = new THREE.Mesh(tg, stone(rand() < 0.5 ? 0x3a2620 : 0x3c3c3a)); m.scale.set(w, h, 7 + rand() * 5); m.position.set(x, 0, z); m.rotation.y = rand() * 3; lm.add(m); }
+    } else if (MAP.id === 'downs') {
+      // a windmill where it can be seen from the guns: a tarred tower, its cap and four sails
+      const [x, z, y] = high(600, 3200);
+      const tar = stone(0x262422);
+      add(new THREE.CylinderGeometry(2.6, 4.2, 15, 10).translate(0, 7.5, 0), tar, x, y, z);
+      add(new THREE.SphereGeometry(3, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), stone(0x3a3836), x, y + 15, z);
+      const ry = Math.atan2(-x, -z);   // (the sails turned into the wind, here towards the guns, so they are seen)
+      for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(1.8, 11, 0.4).translate(0, 5.5, 0), stone(0x5a564e), x + Math.sin(ry) * 3.4, y + 14.5, z + Math.cos(ry) * 3.4, ry, k * Math.PI / 2 + 0.4);
+    } else if (MAP.id === 'verdun') {
+      // another fort of the ring on the heights to the right: a low five-sided mound, its pale concrete front
+      const [x, z, y] = high(1200, 3500, (x) => x > 2500);
+      add(new THREE.CylinderGeometry(100, 140, 12, 5), stone(0x2f3524), x, y + 3, z, 0.3);   // (the grassed mound)
+      add(new THREE.CylinderGeometry(30, 36, 5, 5), stone(0x4a4842), x, y + 10, z, 0.3);      // (the concrete of its barracks)
+      for (const dx of [-22, 18]) add(new THREE.SphereGeometry(3.2, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), stone(0x262624), x + dx, y + 9, z + 10);   // (turrets)
+    } else if (MAP.id === 'hills') {
+      // a white-domed tomb on a hilltop, with a tree by it
+      const [x, z, y] = high(1200, 3600);
+      const wh = stone(0xa8a090);
+      add(new THREE.BoxGeometry(10, 7, 10).translate(0, 3, 0), wh, x, y - 0.3, z);
+      add(new THREE.SphereGeometry(5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), wh, x, y + 6.7, z);
+    }
+    lm.name = 'landmark'; scene.add(lm);
   }
 
   // --- haystacks: ricks of hay ---

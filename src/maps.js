@@ -142,7 +142,8 @@ const downs = {
   camp: { x: 600, z: -5250 },
   railhead: { x: -300, z: -6600 },
   shelled: [-1980, -1410],
-  harassed: 0.5,   // (shelled behind the lines, heavier than the farmland; the belt's edges ragged: src/harass.js; ASSUMED)
+  harassed: 0.5,
+  far: { a: 55, s: 1900 },   // (the downs rolling on beyond, in long rounded ridges: src/ground.js)   // (shelled behind the lines, heavier than the farmland; the belt's edges ragged: src/harass.js; ASSUMED)
   hostile: { x: -700, z: -4080 },
   columnZ: -2420,
   village: { x: 300, z: -2960 },
@@ -256,6 +257,7 @@ const hills = {
   camp: { x: 700, z: -5300 },
   railhead: { x: -350, z: -6500 },
   shelled: [-2080, -1500],   // (only round the redoubts: front.js worksMask)
+  far: { a: 110, s: 1500, ridged: true },   // (stony ridges on every side: src/ground.js)
   hostile: { x: -700, z: -3900 },
   columnZ: -2450,
   village: { x: 150, z: -2900 },
@@ -415,6 +417,7 @@ const verdun = {
   camp: { x: 650, z: -5300 },
   railhead: { x: -300, z: -6600 },
   shelled: [-2450, -1150],   // (wider than on the other fronts: months of shelling by both sides)
+  far: { a: 70, s: 1300, ridged: true },   // (the Meuse heights going on, narrow ridges and deep ravines: src/ground.js)
   hostile: { x: -650, z: -4080 },
   columnZ: -2420,
   village: { x: 350, z: -2700 },

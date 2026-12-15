@@ -382,6 +382,10 @@ Both Western Front maps lie in Picardy and Artois, which was **open-field countr
 
 Past the landscape modelled field by field, from about 2½ to 8 miles off, there are woods, lines of hedgerow trees and poplars, and villages, each a church tower with roofs round it, so the horizon is not a bare band. The haze turns them to faint grey-blue shapes, as distant country looks.
 
+Nearer in, from the edge of what is built out to about 2½ miles, the country goes on as country does: farms with their barns round a yard, a dozen villages with pitched roofs (flat in the dry hills) and church towers, woods (more of them on the wooded Meuse heights), hedgerow trees, and the roads that join them running in to the edge, some lined with poplars. On the farmland a river winds across behind the lines, its banks lined with poplars and willows. Beyond the edge the ground rises and falls in its own way: long rounded ridges on the downs, stony ridges in the dry hills, narrow ridges and ravines at Verdun; the farmland stays flat. Each map has one landmark to pick out from the guns: a town with its basilica tower behind the lines on the farmland, a windmill on the downs, another fort of the ring on the heights at Verdun, and a white-domed tomb in the dry hills. None is a real place. All of it is drawn simply, in a few draw calls with no shadows, because the haze makes anything more invisible; counts and sizes are ASSUMED.
+
+The **free camera** is kept within the country that is built: it stops at the edge, and at 700 m above the ground, and the line at the top says *edge of the map* while it is there.
+
 ### The trenches, the wire and the village
 
 - **Trenches dug into the ground.** Each trench is a real cut below the ground. The ground is drawn first. Then each opening is marked in the stencil buffer where it can actually be seen, and the inside of the trench is drawn there. So you look down into a trench, and a hill in front of one stays solid. The shell craters now work the same way.

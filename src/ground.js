@@ -64,6 +64,8 @@ function carve(R, x, z, h) {
   return f + (h - f) * sstep(0.12, 1, best);
 }
 
+// the close-in grid's extent (below)
+export const GRID = { x0: -3400, x1: 3400, z0: -6200, z1: 3700, step: 10 };   // (back past the British light railway's yard)
 let raw = () => 0;
 if (!MAP.flat) {
   const prof = pchip(MAP.profile);
@@ -76,6 +78,18 @@ if (!MAP.flat) {
     const sk = MAP.dry ? sstep(250, 1100, Math.abs(z - 30)) : 1;
     let h = prof(z + shift(x) * sk) * amp(x);
     for (const b of MAP.bumps) { const dx = (x - b.x) / b.r, dz = (z - b.z) / b.r; h += b.h * Math.exp(-(dx * dx + dz * dz)); }
+    // the country beyond what is built (MAP.far: a, the height of its rises and falls, m; s, their spacing; ridged,
+    // sharp-crested hills rather than rounded ones): nothing within 200 m of the close-in grid, all of it 2 km
+    // out, so that the horizon is ridges and valleys and not the profile drawn out sideways
+    const FR = MAP.far;
+    if (FR) {
+      const out = Math.hypot(Math.max(GRID.x0 - x, 0, x - GRID.x1), Math.max(GRID.z0 - z, 0, z - GRID.z1));
+      if (out > 200) {
+        const n1 = vnoise(x / FR.s + 41.3, z / FR.s + 7.7), n2 = vnoise(x / (FR.s * 0.42) + 3.1, z / (FR.s * 0.42) + 19.9);
+        const r = FR.ridged ? 1 - 2 * Math.abs(n1) : n1;
+        h += sstep(200, 2000, out) * FR.a * (0.7 * r + 0.3 * n2);
+      }
+    }
     // the plateau's own rise and fall between the ravines (MAP.relief): knolls, saddles and hollows. In the
     // guns' corridor of fire (guard: x0, x1, z0, z1) the rises are kept low, so the line of fire still clears
     // the crest; the hollows stay
@@ -172,7 +186,6 @@ if (!MAP.flat) {
 }
 
 // ---------------- the close-in grid ----------------
-export const GRID = { x0: -3400, x1: 3400, z0: -6200, z1: 3700, step: 10 };   // (back past the British light railway's yard)
 const NX = Math.round((GRID.x1 - GRID.x0) / GRID.step) + 1, NZ = Math.round((GRID.z1 - GRID.z0) / GRID.step) + 1;
 let grid = null;
 function bake() {

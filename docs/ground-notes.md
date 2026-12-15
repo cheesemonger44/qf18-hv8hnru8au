@@ -400,3 +400,23 @@ two rings of points still shades smoothly. Oil at the slides was left out: too s
 - The standing corn is thinned where the map is shelled (src/corn.js), so that it doesn't stand over the
   painted shell holes; holes are kept off the farm as well as the village.
 - The dry hills are left as they were: that front was open, held by redoubts, and quieter behind.
+
+## The country beyond the edge (src/landscape.js, src/ground.js MAP.far, src/main.js FLY_BOX; 15 Dec 2026)
+
+- **Free camera:** kept within x ±3,050 m and z −6,700 to +3,550 m, and 700 m above the ground: inside the
+  landscape built field by field (x ±3,200, z −7,000 to +3,700), so it never reaches the simple country
+  beyond. Moving on at the edge is stopped and the camera rests there.
+- **Middle distance (300 m to about 3.8 km out):** 11 villages, 55 farms, 85 woods (150 at Verdun), 190
+  hedgerow lines, roads from every village and every third farm wandering in to the edge, poplar-lined on
+  some; on the farmland a river behind the lines with poplars along it. Pitched roofs, red tile or slate (flat
+  roofs and pale walls in the dry hills). Trees nearer than 1.5 km are 80-face blobs, further ones 20-face.
+  All instanced, no shadows; about 1.2 M more triangles. Counts, sizes and colours **ASSUMED**.
+- **Far ground (MAP.far):** rises and falls added to the ground from 200 m beyond the close-in grid, at full
+  strength 2 km out: the downs 55 m in rounded ridges 1.9 km apart, the dry hills 110 m in sharp ridges, Verdun
+  70 m in narrow ridges. The farmland is flat (its ground is one plane) and is left so. Within the grid
+  nothing changes.
+- **Landmarks:** each placed where it can be seen from the guns, the crest and the edge of the map (the
+  first of a few hundred places within 5 km seen from most of them): the farmland's town and basilica tower
+  (placed by hand, behind the lines), the downs' windmill (its sails turned to face the guns), a fort of the
+  Verdun ring on the heights to the right, and a white-domed tomb in the dry hills. Generic; none is a real
+  place.

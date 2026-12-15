@@ -3457,6 +3457,8 @@ async function main() {
   // (with the square root of the height, so that a long climb gathers speed steadily, not headlong)
   const flyBoost = () => THREE.MathUtils.clamp(Math.sqrt(Math.max(0, camera.position.y - H(camera.position.x, camera.position.z)) / 3), 1, 25);
   // (with the height you are above the ground under you; with the glasses up, the glasses' note instead)
+  // where the free camera may go: x0, x1, z0, z1, and the most it may climb above the ground (m)
+  const FLY_BOX = [-3050, 3050, -6700, 3550, 700];   // (inside the country built field by field: src/landscape.js)
   const freeHud = () => {
     const f = state.fly, now = f.speed * flyBoost(), p = camera.position, up = fmtHeight(Math.max(0, p.y - H(p.x, p.z)));
     if (f.glass) {
@@ -3465,7 +3467,7 @@ async function main() {
       return;
     }
     // (one quiet line at the top; the keys open under it when the pointer is on it)
-    const txt = `<b>Free camera</b><span>${up} up · ${fmtSpeed(now)}${now > f.speed * 1.05 ? ' (faster as you climb)' : ''}</span><i>Keys ▾</i>`
+    const txt = `<b>Free camera</b><span>${up} up · ${fmtSpeed(now)}${now > f.speed * 1.05 ? ' (faster as you climb)' : ''}${f.edge ? ' · edge of the map' : ''}</span><i>Keys ▾</i>`
       + `<div class="fh-keys">drag to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows move · <kbd>Q</kbd><kbd>E</kbd> down / up · <kbd>Shift</kbd> ×3<br><kbd>G</kbd> field glasses · double-click to glide there · scroll or <kbd>−</kbd><kbd>=</kbd> speed · <kbd>Esc</kbd> leave</div>`;
     if (txt !== f.shown) { $('freehud').innerHTML = txt; f.shown = txt; }
   };
@@ -3817,7 +3819,20 @@ async function main() {
         camera.position.lerpVectors(g.from, g.to, k);
         if (g.k >= 1) f.glide = null;
       } else if (f.vel.lengthSq() > 1e-6) camera.position.addScaledVector(f.vel, rdt);
-      camera.position.y = Math.max(H(camera.position.x, camera.position.z) + 0.35, Math.min(3000, camera.position.y));
+      // (kept within the country that is built: FLY_BOX. At its edge the way off is stopped and the camera
+      // rests there; the line at the top says so)
+      const cp = camera.position, [bx0, bx1, bz0, bz1, top] = FLY_BOX, hg = H(cp.x, cp.z);
+      const edge = cp.x < bx0 || cp.x > bx1 || cp.z < bz0 || cp.z > bz1 || cp.y > hg + top;
+      if (edge) {
+        if (cp.x < bx0 || cp.x > bx1) f.vel.x = 0;
+        if (cp.z < bz0 || cp.z > bz1) f.vel.z = 0;
+        if (cp.y > hg + top) f.vel.y = Math.min(0, f.vel.y);
+        cp.x = THREE.MathUtils.clamp(cp.x, bx0, bx1); cp.z = THREE.MathUtils.clamp(cp.z, bz0, bz1);
+        if (f.glide) f.glide = null;
+      }
+      cp.y = Math.max(H(cp.x, cp.z) + 0.35, Math.min(H(cp.x, cp.z) + top, cp.y));
+      const atEdge = edge || cp.x < bx0 + 1 || cp.x > bx1 - 1 || cp.z < bz0 + 1 || cp.z > bz1 - 1 || cp.y > H(cp.x, cp.z) + top - 1;
+      if (atEdge !== !!f.edge) { f.edge = atEdge; f.shown = ''; freeHud(); }
       camGuard();
       if (perf.n % 10 === 0) freeHud();
     } else if (state.camMode === 'op' && state.op) {
