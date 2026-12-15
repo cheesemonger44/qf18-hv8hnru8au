@@ -23,7 +23,7 @@ import { holeMaterials, ORDER } from './trenches.js';
 import { MAP } from './maps.js';
 import { waterMaterial } from './water.js';
 import { mulberry, sstep } from './util.js';
-import { soilAt } from './soil.js';
+import { soilAt, soil } from './soil.js';
 
 // The first OLD instances are the old craters of the shelled ground, placed once and kept (add with
 // { old: true }); the rest are the session's own, the oldest reused once there are more than that.
@@ -312,6 +312,27 @@ export function buildCraters(scene, ground, { chalk = false, cap = 0 } = {}) {
   // opts.old: one of the old craters of the shelled ground (kept for good); opts.water: with a pool in it;
   // opts.age: 0 fresh (the default) to 1, grown over and worn down (opts.turf: grassed right over, years old); opts.stretch, opts.yaw: drawn out long (a man's
   // scrape in the ground rather than a shell's hole) and which way
+  // Water in the old craters: how much stands in each follows the ground and the weather, not chance alone.
+  // It drains to the low ground (a crater lower than the ground 40 m round it fills first), lies longer in
+  // the wet seasons than in summer, not at all in the dry hills, and rises as the rain goes on; an old,
+  // puddled bowl holds it better than a fresh one in broken ground. (So in the photographs: the shell holes
+  // of the valleys and hollows brimming in the autumn, the summer's dry but for the deepest. The weights
+  // ASSUMED: docs/ground-notes.md, "Water in the shell holes".) opts.water: one that holds water whatever the
+  // weather (the forts' ditches, the mines' old craters).
+  const SEASON = MAP.dry ? -9 : MAP.summer ? 0.05 : 0.3, POOL = new Float32Array(CAP * 8);   // x, g, z, r·sq, r, d, need, (unused)
+  let poolWet = -1;
+  const pose = (i, wet) => {
+    const o = i * 8, need = POOL[o + 6];
+    const fill = POOL[o + 4] > 0 ? Math.min(1, Math.max(0, SEASON + 0.5 * wet - need) * 1.6) : 0;
+    if (fill <= 0) pools.setMatrixAt(i, m.makeScale(0, 0, 0));
+    else pools.setMatrixAt(i, m.compose(p.set(POOL[o], POOL[o + 1] - POOL[o + 5] * (0.86 - 0.36 * fill), POOL[o + 2]), q.identity(), s.set(POOL[o + 3] * (0.5 + 0.34 * fill), 1, POOL[o + 4] * (0.5 + 0.34 * fill))));
+  };
+  craters.setWet = (wet) => {
+    if (Math.abs(wet - poolWet) < 0.04) return;
+    poolWet = wet;
+    for (let i = 0; i < old; i++) pose(i, wet);
+    pools.instanceMatrix.needsUpdate = true;
+  };
   craters.add = (pos, size, opts = {}) => {
     if (!size) return;
     let i;
@@ -366,8 +387,13 @@ export function buildCraters(scene, ground, { chalk = false, cap = 0 } = {}) {
     spoil.setColorAt(i, raw(0.6).lerp(G, age));
     raw(0.55).lerp(G, age * (opts.turf ? 0.9 : 0.75)).toArray(CB, i * 3);
     // the pool: its surface level (not tilted with the slope), about half-way down; as wide as the bowl is there
-    if (opts.water) pools.setMatrixAt(i, m.compose(p.set(pos.x, g - d * 0.55, pos.z), q.identity(), s.set(r * sq * 0.82, 1, r * 0.82)));
-    else if (seep) pools.setMatrixAt(i, m.compose(p.set(pos.x, g - d * 0.78, pos.z), q.identity(), s.set(r * sq * 0.6, 1, r * 0.6)));
+    if (opts.old) {
+      // how low it lies: below the ground 40 m round it, by up to 6 m
+      const around = (H(pos.x + 40, pos.z) + H(pos.x - 40, pos.z) + H(pos.x, pos.z + 40) + H(pos.x, pos.z - 40)) / 4;
+      const low = sstep(0, 6, around - g), rand = Math.random();
+      POOL.set([pos.x, g, pos.z, r * sq, r, d, opts.water ? -0.6 + 0.3 * rand : 0.25 + 0.9 * rand - 0.55 * low - 0.25 * age], i * 8);
+      pose(i, Math.max(0, poolWet));
+    } else if (seep) pools.setMatrixAt(i, m.compose(p.set(pos.x, g - d * 0.78, pos.z), q.identity(), s.set(r * sq * 0.6, 1, r * 0.6)));
     else pools.setMatrixAt(i, m.makeScale(0, 0, 0));
     for (const im of [caps, clears, spoil, pools]) { im.count = top; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     craters.changed = true;
@@ -377,6 +403,7 @@ export function buildCraters(scene, ground, { chalk = false, cap = 0 } = {}) {
   // (at most five times a second).
   craters.update = (cam) => {
     const now = performance.now();
+    craters.setWet(soil.rain());
     if (lodAt.distanceToSquared(cam) < 900 && !(dirty && now - sortedAt > 200)) return;
     lodAt.copy(cam); dirty = false; sortedAt = now;
     let nn = 0, nf = 0;

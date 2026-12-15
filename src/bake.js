@@ -7,6 +7,7 @@
 // Racks do the same for things laid out by every gun: rounds on the tarpaulins, spent cases, earthworks.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { grime } from './grime.js';
 
 const _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _inv = new THREE.Matrix4();
 const MIRROR = new THREE.Matrix4().makeScale(-1, 1, 1);
@@ -87,6 +88,7 @@ export function bakeGun(gun, keep = []) {
     mesh.parent.remove(mesh);
   }
   for (const [a, bk] of buckets) {
+    const baked = [];
     for (const { proto, geos } of bk.values()) {
       const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
       if (!merged) continue;
@@ -94,7 +96,9 @@ export function bakeGun(gun, keep = []) {
       mm.castShadow = proto.castShadow; mm.receiveShadow = proto.receiveShadow; mm.renderOrder = proto.renderOrder;
       mm.name = 'baked';
       a.add(mm);
+      baked.push(mm);
     }
+    grime(gun, a, baked);   // (soot at the muzzle, mud on the wheels: src/grime.js)
   }
   gun.drawn = [];
   root.traverse((o) => { if (o.isMesh) gun.drawn.push(o); });

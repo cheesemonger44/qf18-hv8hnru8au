@@ -113,3 +113,16 @@ The user asked for the trench lines to take damage, "probably only from HE shell
   the last 128 hits is kept; older debris goes, so a long barrage on one place thins its oldest heaps.
 - **Not done:** dugouts crushed (GWF-SOMME: only heavy howitzers, and only with accuracy); trenches dug out
   and repaired again; the men's bodies left where the trench was blown in.
+
+## Each bay faced as it came (src/trenches.js WALLS; 15 Dec 2026)
+
+A line was revetted bay by bay with what came up the communication trench that week, so no two bays are
+alike. Each bay now draws its front and back walls from a choice for its kind of line (sandbags, hurdles,
+corrugated iron, planks, bare earth) and has duckboards or a trodden earth floor; the traverses between
+keep the line's own facing (CHAR). Sources: NIOTW p. 28 (hurdles); the Musée de l'Armée's sheet on its model
+of a French trench in the Aisne, 1915, which has fascines on the walls and logs underfoot and notes that
+lattice walls and log floors were not the rule in French units, unlike the Germans
+([PDF](https://www.musee-armee.fr/fileadmin/user_upload/Ressources_pedagogiques/2025/FicheObjet_MaquetteDeTrancheesVF.pdf)).
+So the German lines are boarded and floored more, and the French lines at Verdun are more often bare
+earth or wattle, with duckboards in four bays in ten. The proportions for each kind of line are
+**ASSUMED**.

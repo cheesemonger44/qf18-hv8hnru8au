@@ -22,6 +22,8 @@ import { H } from './ground.js';
 
 import { MAP } from './maps.js';
 import { mulberry } from './util.js';
+import { waterMaterial } from './water.js';
+import { soil } from './soil.js';
 
 // ---------------- textures ----------------
 const canvasTex = (w, h, draw, repeat = true) => {
@@ -168,7 +170,8 @@ export function wireTexture() {
 // profile: [[offset across (towards +z for a line running +x), height above the ground], …] in order;
 // mats: a material index for each segment of the profile (a geometry group each). u runs along the line
 // in metres / uLen; v across the profile in metres. shade(h): a colour factor for a point at height h.
-export function strip(pts, profile, { uLen = 1.8, mats = null, shade = () => 1, lift = 0, jitter = 0, rand = Math.random, hScale = null } = {}) {
+// (prev, next: the points before and after it, where it carries on as another strip, so its ends mitre to them)
+export function strip(pts, profile, { uLen = 1.8, mats = null, shade = () => 1, lift = 0, jitter = 0, rand = Math.random, hScale = null, prev = null, next = null } = {}) {
   const nP = profile.length, pos = [], uv = [], col = [], groups = [];
   // the cumulative length across the profile, for v
   const vAt = [0];
@@ -178,7 +181,7 @@ export function strip(pts, profile, { uLen = 1.8, mats = null, shade = () => 1, 
     if (i) along += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     // the offsets mitred at a corner, so the strip keeps its width round it
     const seg = (p, q) => { const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; };
-    const n1 = i > 0 ? seg(pts[i - 1], pts[i]) : seg(pts[i], pts[i + 1]), n2 = i < pts.length - 1 ? seg(pts[i], pts[i + 1]) : n1;
+    const n1 = i > 0 ? seg(pts[i - 1], pts[i]) : prev ? seg(prev, pts[i]) : seg(pts[i], pts[i + 1]), n2 = i < pts.length - 1 ? seg(pts[i], pts[i + 1]) : next ? seg(pts[i], next) : n1;
     let nx = n1[0] + n2[0], nz = n1[1] + n2[1];
     const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
     const k = 1 / Math.max(0.4, nx * n1[0] + nz * n1[1]);
@@ -398,17 +401,25 @@ export function buildTrenches(scene, lines, opts = {}) {
         const i = P.findIndex(([x]) => x > ex);
         if (i > 0) P.splice(i, 0, [ex, zf(ex)]);
       }
-      const kindOf = (a, b) => { const mx = (a[0] + b[0]) / 2, q = joins.find((g) => Math.abs(mx - g.x) < 0.8); return q ? q.kind : 'n'; };
+      // each bay faced as it came: its front and back walls and whether it has duckboards (WALLS); the
+      // traverses round between them as the line's own (CHAR)
+      const W = C.old ? null : WALLS[MAP.nation === 'french' && !kind.startsWith('g') && WALLS[kind] ? 'fr' : kind], rv = mulberry(Math.floor(Math.abs(x0) * 13 + s * 71 + kind.length * 7));
+      const pick = (a) => a[Math.floor(rv() * a.length)];
+      const faced = bayInfo.map(() => (W ? [pick(W[0]), pick(W[1]), rv() < W[2] ? 2 : 1] : null));
+      const bayOf = (mx) => bayInfo.findIndex((b) => mx > b.x0 - 0.01 && mx < b.x1 + 0.01);
+      const kindOf = (a, b) => { const mx = (a[0] + b[0]) / 2, q = joins.find((g) => Math.abs(mx - g.x) < 0.8); return (q ? q.kind : 'n') + '|' + bayOf(mx); };
       const runs = [];
       for (let i = 0; i + 1 < P.length; i++) {
         const k = kindOf(P[i], P[i + 1]), last = runs[runs.length - 1];
         if (last && last.k === k) last.pts.push(P[i + 1]); else runs.push({ k, pts: [P[i], P[i + 1]] });
       }
-      for (const r of runs) {
-        const [prof, mats, fj] = PROF[r.k];
-        const g = strip(r.pts, prof, { mats, shade: dark, uLen: 1.8 });
+      runs.forEach((r, ri) => {
+        const [k, bi] = r.k.split('|'), f = faced[+bi];
+        let [prof, mats, fj] = PROF[k];
+        if (f) { const [F, B, fl] = f; mats = { n: [F, 1, 1, fl, B], 'comm-back': [F, 1, 1, fl], 'comm-front': [fl, B], 'comm-through': [fl] }[k]; }
+        const g = strip(r.pts, prof, { mats, shade: dark, uLen: 1.8, prev: ri ? runs[ri - 1].pts.at(-2) : null, next: runs[ri + 1]?.pts[1] });
         insideG.push(faceWay(g, prof.length, fj, new THREE.Vector3(0, 1, 0)));
-      }
+      });
       const [inP] = PROF.n;
       insideG.push(endWall(path, inP, true, dark), endWall(path, inP, false, dark));
       // the cut ends: where a fire trench's wall is opened for a communication trench, the earth either side
@@ -568,7 +579,45 @@ export function buildTrenches(scene, lines, opts = {}) {
       aboveG.push(faceWay(bank, 4, 1, new THREE.Vector3(0, 1, 0)));
     }
   }
+  // Water standing on the floors. A trench was a drain for the ground round it: in wet weather water ran in
+  // and lay on the floor in its low stretches, over the duckboards, knee-deep where the sumps had failed; in
+  // summer its floor dried out but for the lowest places (the duckboards were laid to keep men out of it,
+  // NIOTW; docs/ground-notes.md, "Water in the trenches"). Drawn as a sheet along each floor, level across each
+  // dip in it: each point's height above the lowest floor within 15 m (in uv.y), the sheet raised there to
+  // that lowest floor plus how deep the water stands (uDepth: the season and the rain, the figures ASSUMED),
+  // and kept under the floor where the floor is higher. None in the dry hills, nor in the old lines' hollows.
+  const waterG = [];
+  if (!MAP.dry) for (const P of paths) {
+    if (P.C && P.C.old) continue;
+    const g = faceWay(strip(P.pts, [[-0.42, -1.95], [0.42, -1.95]]), 2, 0, new THREE.Vector3(0, 1, 0));
+    const pos = g.attributes.position, uv = g.attributes.uv, n = P.pts.length, y = new Float32Array(n), a = new Float32Array(n);
+    for (let i = 0; i < n; i++) { y[i] = (pos.getY(2 * i) + pos.getY(2 * i + 1)) / 2; a[i] = uv.getX(2 * i) * 1.8; }
+    for (let i = 0, lo = 0, hi = 0; i < n; i++) {
+      let m = y[i];
+      for (let j = i; j >= 0 && a[i] - a[j] < 15; j--) m = Math.min(m, y[j]);
+      for (let j = i; j < n && a[j] - a[i] < 15; j++) m = Math.min(m, y[j]);
+      for (const k of [2 * i, 2 * i + 1]) { pos.setY(k, y[i]); uv.setY(k, y[i] - m); }
+    }
+    waterG.push(g);
+  }
+  const DEPTH = { value: 0 }, SEASON = MAP.summer ? -0.04 : 0.05;
+  const waterMat = waterMaterial(new THREE.MeshStandardMaterial({ color: 0x2a2820, roughness: 0.1, metalness: 0.15, side: THREE.DoubleSide,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc }));
+  const wPrev = waterMat.onBeforeCompile;
+  waterMat.onBeforeCompile = (sh, r) => {
+    wPrev(sh, r);
+    sh.uniforms.uDepth = DEPTH;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uDepth;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += uDepth > uv.y ? uDepth - uv.y : -0.05;');
+  };
   const group = new THREE.Group();
+  if (waterG.length) {
+    const wm = new THREE.Mesh(mergeAll(waterG), waterMat);
+    wm.renderOrder = ORDER.inside + 0.5; wm.matrixAutoUpdate = false; wm.receiveShadow = true; wm.name = 'water in the trenches';
+    wm.onBeforeRender = () => { DEPTH.value = Math.max(0, SEASON + 0.22 * soil.rain()); };
+    wm.frustumCulled = false;
+    group.add(wm);
+  }
   const add = (byMat, mats, order, cast, receive, tag = {}) => {
     for (const [mi, list] of byMat) {
       const geo = mergeAll(list);
@@ -635,6 +684,22 @@ export function dcol(g, c) {
 //   redoubt, outpost: the open front's works, lighter
 //   old: an old line, given up long ago (src/oldline.js): shallow, its sides fallen in, grassed over; wF, wB:
 //     how far its opening reaches in front and behind (m), wider than a trench in use, its sides slumped
+// How each bay's walls were faced, the materials (insideMats) 0 sandbags, 1 bare earth, 3 corrugated iron,
+// 4 hurdles (wattle), 5 planks; [front wall, back wall] each a choice (repeats weight it), and the chance of
+// duckboards on its floor (else trodden earth). A line was revetted with what came up the communication
+// trench that week, so no two bays quite alike (NIOTW p. 28: hurdles). The Germans faced and floored theirs
+// as a rule; the French with fascines and wattle where they could, but often bare, with logs or nothing
+// underfoot (Musée de l'Armée, the Aisne trench model of 1915). The proportions ASSUMED:
+// docs/trench-notes.md, "Each bay faced as it came".
+export const WALLS = {
+  front: [[0, 0, 0, 4], [3, 3, 4, 5, 1], 0.85],
+  support: [[4, 4, 1, 0], [4, 1, 3], 0.7],
+  reserve: [[4, 1, 1], [1, 1, 4], 0.4],
+  gfront: [[5, 5, 4], [5, 5, 1], 0.9],
+  gsupport: [[5, 4], [4, 5, 1], 0.8],
+  gsecond: [[5, 5, 4], [5, 4], 0.9],
+  fr: [[4, 4, 1, 1, 0], [1, 1, 4, 3], 0.4],
+};
 export const CHAR = {
   front: { wallF: 0, wallB: 3, parFace: 'bags', parK: 1.0, pdoK: 1.8, jitter: 0.35, damage: 0.12, repair: 0.3 },
   support: { wallF: 4, wallB: 4, parFace: 'spoil', parK: 0.8, pdoK: 1.2, jitter: 0.25, damage: 0.07, repair: 0.12 },

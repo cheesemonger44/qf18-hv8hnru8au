@@ -341,3 +341,28 @@ Wikipedia, "Caquot kite balloon" and "Kite balloon".
   drawn (src/ops.js). No lines are drawn from the command post to the guns: here the orders pass by voice,
   as the detachments' drill does (src/crew.js).
 
+
+## Water in the shell holes and the trenches (src/craters.js, src/trenches.js; 15 Dec 2026)
+
+- **Shell holes.** Which old craters hold water is no longer chance alone. Each has a need for water: lower
+  for one lying below the ground 40 m round it (up to 6 m below: the low ground drains into it), lower for
+  an old, puddled bowl, higher for a fresh one in broken ground. It fills when the season and the rain
+  outrun that need: the season 0.3 on the spring and autumn maps, 0.05 in summer, none in the dry hills;
+  the rain adds up to 0.5 as the weather's wetness rises (src/soil.js). The pool's level rises up the bowl
+  as it fills. On Verdun in summer about 12% hold water in fair weather and 50% in rain; on the downs 33%
+  and about 70%. The forts' ditches and the mines' craters, which always held water, still do. All the
+  weights **ASSUMED**: the photographs show the low-lying shell holes brimming in autumn and most dry in
+  summer, and no more than that.
+- **Trench floors.** A sheet of water along each floor, level across each dip: at each point, its height
+  above the lowest floor within 15 m; the water stands to that lowest floor plus a depth of 5 cm on the
+  wet maps (none in summer) and up to 22 cm more in rain. So the low stretches flood first, over the
+  duckboards, as the photographs and NIOTW's sumps and boards say they did. Depths **ASSUMED**. None in
+  the dry hills, nor in the old lines' grassed hollows.
+
+## The guns' own wear (src/grime.js; 15 Dec 2026)
+
+Each gun's muzzle and the last 0.55 m of its barrel are dulled to soot black, fading back from the muzzle
+(the blast of every round; the photographs of guns long in action show the muzzle ends dark). Each wheel's
+tyre and felloe carry dried mud, patchy round the rim, from the outer 40% of its radius. Both **ASSUMED**
+in extent and colour. Worked out per pixel from where it lies on the part, so a long barrel with only
+two rings of points still shades smoothly. Oil at the slides was left out: too small to see.
