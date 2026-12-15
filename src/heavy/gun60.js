@@ -414,12 +414,13 @@ export function buildGun60(m) {
   const capsR = new THREE.Group(); capsR.visible = false; recoil.add(capsR);
   const internals = new THREE.Group(); internals.visible = false; elev.add(internals);
 
-  // the profile: [radius, distance from the muzzle] (H60-1909 Plate I; research-60pdr.md "The gun")
+  // the profile: [radius, distance from the muzzle] (H60-1909 Plate I; research-60pdr.md "The gun"); its inside
+  // wall just clear of the bottoms of the grooves and of the chamber's lining, or it would hide them
   const L = H60.length, d = (fromBreech) => L - fromBreech;
   const prof = [
     [3.4, L], [7.6, L], [7.95, L - 0.35], [7.95, d(9.1)], [7.375, d(9.1)], [7.375, d(19.4)],
-    [5.2, d(121.55)], [4.3, d(121.55)], [3.7, d(158.0)], [3.95, 8.5], [4.2, 5], [4.275, 0.8], [4.1, 0], [2.5, 0],
-    [2.5, d(SCREW + CH + 0.8)], [2.65, d(SCREW + CH)], [3.0, d(SCREW)], [3.4, d(SCREW) + 0.05], [3.4, L],
+    [5.2, d(121.55)], [4.3, d(121.55)], [3.7, d(158.0)], [3.95, 8.5], [4.2, 5], [4.275, 0.8], [4.1, 0], [2.58, 0],
+    [2.58, d(SCREW + CH + 0.8)], [2.73, d(SCREW + CH)], [3.08, d(SCREW)], [3.46, d(SCREW) + 0.05], [3.46, L],
   ];
   const barrel = mesh(latheZ(prof.map(([r, dd]) => [r * IN, (zM + dd) * IN]), 56), cPaint, recoil, [0, by * IN, 0]);
   barrel.name = 'barrel60';
@@ -429,7 +430,7 @@ export function buildGun60(m) {
   {
     // the bore: 24 grooves, 0.05 in deep, one turn in 30 calibres; the chamber, 6 in at its largest
     const boreLen = L - SCREW - CH - 0.8;
-    const bore = buildBore({ ...m, boreSteel: cBore }, { length: boreLen * IN, radius: 2.5 * IN, depth: 0.05 * IN, grooves: 24, turns: boreLen / 150 });
+    const bore = buildBore({ ...m, boreSteel: cBore }, { length: boreLen * IN, radius: 2.5 * IN, depth: 0.05 * IN, grooves: 24, shade: 0.35, turns: boreLen / 150 });
     bore.position.set(0, by * IN, (zM + boreLen) * IN);
     recoil.add(bore);
     mesh(latheZ([[3.0, d(SCREW)], [2.65, d(SCREW + CH)], [2.52, d(SCREW + CH + 0.8)]].map(([r, dd]) => [r * IN, (zM + dd) * IN]), 40), cInside, recoil, [0, by * IN, 0], null, { cast: false });

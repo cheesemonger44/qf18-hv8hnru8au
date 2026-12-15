@@ -25,7 +25,7 @@
 // drops below the breech), and the pointeur's seat on the left (a photograph of 1915–16 shows a man seated there).
 import * as THREE from 'three';
 import { mesh, latheZ, cylX, cylZ, buildWheel, placeBetween } from '../gun.js';
-import { buildBore } from '../optics.js';
+import { buildBore, opticMaterials } from '../optics.js';
 import { camoPaint } from '../textures.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -151,13 +151,13 @@ export function buildRim155(m) {
   const zB = B.breechD, zM = B.breechD - B.length, zc = (d) => zB - d;
   const clip = [], cut = [new THREE.Plane(V(-1, 0, 0), 0)], cutW = [new THREE.Plane()];
   const CR = (mat) => { const c = mat.clone(); c.side = THREE.DoubleSide; c.clipShadows = true; clip.push(c); return c; };
-  const cP = CR(P), cBore = CR(m.boreSteel || m.steel); cBore.name = 'bore';
+  const cP = CR(P), cBore = CR(opticMaterials(m).boreSteel); cBore.name = 'bore';
   // the barrel: the de Bange 155 C's, hooped, swelling at the muzzle; within it the screw's seat, the chamber for
   // the case and the shell's base, the forcing cone and the bore
   const prof = [
     [0.19, zB], [0.2, zB - 0.015], [0.2, zc(0.12)], [0.205, zc(0.13)], [0.205, zc(0.2)], [0.2, zc(0.21)], [0.2, zc(0.6)], [0.183, zc(0.64)],
     [0.18, zc(1.05)], [0.163, zc(1.09)], [0.148, zc(2.16)], [0.163, zc(2.2)], [0.163, zc(2.36)], [0.152, zM],
-    [B.bore, zM], [B.bore, zc(0.4)], [0.0795, zc(0.36)], [0.0795, zc(0.32)], [0.084, zc(0.305)], [0.084, zc(B.screw)], [0.091, zc(B.screw)], [0.091, zB], [0.19, zB],
+    [B.bore + 0.002, zM], [B.bore + 0.002, zc(0.4)], [0.0795, zc(0.36)], [0.0795, zc(0.32)], [0.084, zc(0.305)], [0.084, zc(B.screw)], [0.091, zc(B.screw)], [0.091, zB], [0.19, zB],
   ];
   mesh(latheZ(prof, 56), cP, recoil).name = 'barrelRim';
   // the screw's seat: threads in two quarters, the other two smooth
@@ -166,8 +166,11 @@ export function buildRim155(m) {
   for (const k of [0, 2]) quarter(teeth(zB - 0.004, zc(B.screw) + 0.004, 0.091, 0.0865, 12), k, cP, recoil);
   {
     const boreLen = B.length - 0.4;
-    const bore = buildBore({ ...m, boreSteel: cBore }, { length: boreLen, radius: B.bore, depth: 0.0012, grooves: 48, turns: boreLen / 4.5 });
+    const bore = buildBore({ ...m, boreSteel: cBore }, { length: boreLen, radius: B.bore, depth: 0.0012, grooves: 48, shade: 0.45, turns: boreLen / 4.5 });
     bore.position.set(0, 0, zM + boreLen); recoil.add(bore);
+    // the chamber, the step for the case's mouth and the forcing cone: bare steel, not the barrel's paint
+    const e = 0.0015;
+    mesh(latheZ([[B.bore + 0.0013, zc(0.4)], [0.0795 - e, zc(0.36)], [0.0795 - e, zc(0.32)], [0.084 - e, zc(0.305)], [0.084 - e, zc(B.screw)]], 48), CR(m.boreSteel), recoil, null, null, { cast: false });
   }
   // the sleeve (manchon): bands round the barrel, webbed down to the brake's cylinder beneath (its form ASSUMED)
   for (const [d, r] of [[0.16, 0.207], [0.55, 0.205], [1.55, 0.17]]) {

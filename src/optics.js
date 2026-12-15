@@ -205,7 +205,10 @@ export function buildBacksight(m) {
 
 // ---------------- rifled bore ----------------
 // 18 grooves, right-hand twist, as a single mesh from the forcing cone to the muzzle along -Z.
-export function buildBore(m, { length = 1.93, radius = 0.0419, depth = 0.0011, grooves = 18, turns = 0.78 } = {}) {
+// shade: how much darker the grooves are than the lands, which the driving bands keep bright and the fouling
+// stays out of; for a wide bore whose shallower, narrower grooves would otherwise barely show (the material,
+// m.boreSteel, is then the bore's own: it is given a map of one land and groove, repeated round the bore)
+export function buildBore(m, { length = 1.93, radius = 0.0419, depth = 0.0011, grooves = 18, turns = 0.78, shade = 0 } = {}) {
   const per = 6;                      // vertices per land+groove period
   const around = grooves * per, along = 160;
   const profile = [0, 0, 0.35, 1, 1, 0.35]; // land, land, flank, groove, groove, flank
@@ -232,6 +235,11 @@ export function buildBore(m, { length = 1.93, radius = 0.0419, depth = 0.0011, g
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  if (shade) {
+    const tex = new THREE.DataTexture(new Uint8Array(profile.flatMap((p) => { const k = Math.round(255 * (1 - shade * p)); return [k, k, k, 255]; })), per, 1);
+    tex.wrapS = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.repeat.set(grooves, 1); tex.offset.set(0.5 / per, 0); tex.needsUpdate = true;
+    m.boreSteel.map = tex; m.boreSteel.needsUpdate = true;
+  }
   const g = new THREE.Group();
   add(g, geo, m.boreSteel, null, null, false);
   return g;

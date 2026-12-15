@@ -16,7 +16,7 @@
 // screw's length and the cingoli's plates (twelve a wheel, 0.42 × 0.30 m).
 import * as THREE from 'three';
 import { mesh, latheZ, cylX, cylZ, buildWheel } from '../gun.js';
-import { buildBore } from '../optics.js';
+import { buildBore, opticMaterials } from '../optics.js';
 import { frenchPaint } from '../textures.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -150,14 +150,14 @@ export function buildBange155(m) {
   // the cutaway: the barrel's right half away, to show the bore, the chamber and the screw
   const clip = [], cut = [new THREE.Plane(V(-1, 0, 0), 0)], cutW = [new THREE.Plane()];
   const CR = (mat) => { const c = mat.clone(); c.side = THREE.DoubleSide; c.clipShadows = true; clip.push(c); return c; };
-  const cP = CR(P), cBore = CR(m.boreSteel || m.steel); cBore.name = 'bore';
+  const cP = CR(P), cBore = CR(opticMaterials(m).boreSteel); cBore.name = 'bore';
   // the breech end: a raised rim round a shallow counterbore, in which the screw's collar sits (the
   // photograph of the 155 breech, Musée de l'Armée; the rim's size ASSUMED from it)
   const RIM = 0.055, CB = 0.17;
   const prof = [
     [CB, zB + RIM], [0.19, zB + RIM + 0.01], [0.213, zB + RIM], [0.222, zB + RIM - 0.02], [0.222, zc(0.09)], [0.22, zc(1.95)], [0.19, zc(1.95)], [0.185, zc(2.1)],
-    [0.14, zc(3.2)], [0.111, zc(4.02)], [0.121, zc(4.1)], [0.12, zM + 0.01], [0.112, zM], [B.bore, zM],
-    [B.bore, zc(B.screw + B.chamberL + 0.06)], [B.chamberR, zc(B.screw + B.chamberL)], [B.chamberR, zc(B.screw)], [0.095, zc(B.screw)], [0.095, zB], [CB, zB], [CB, zB + RIM],
+    [0.14, zc(3.2)], [0.111, zc(4.02)], [0.121, zc(4.1)], [0.12, zM + 0.01], [0.112, zM], [B.bore + 0.002, zM],   // (the inside wall clear of the grooves: buildBore)
+    [B.bore + 0.002, zc(B.screw + B.chamberL + 0.06)], [B.chamberR, zc(B.screw + B.chamberL)], [B.chamberR, zc(B.screw)], [0.095, zc(B.screw)], [0.095, zB], [CB, zB], [CB, zB + RIM],
   ];
   mesh(latheZ(prof, 56), cP, recoil).name = 'barrel155';
   // the interrupted screw's seat: threads in three sixths of the hole, the other three smooth, so that a
@@ -194,8 +194,11 @@ export function buildBange155(m) {
   for (const s of [-1, 1]) mesh(cylX(0.125, 0.014, 32), PB, recoil, [s * 0.222, 0, 0]);   // the trunnions' shoulders (rimbases), broad discs where they leave the barrel
   {
     const boreLen = B.length - B.screw - B.chamberL - 0.06;
-    const bore = buildBore({ ...m, boreSteel: cBore }, { length: boreLen, radius: B.bore, depth: 0.0012, grooves: 48, turns: boreLen / 4.5 });
+    const bore = buildBore({ ...m, boreSteel: cBore }, { length: boreLen, radius: B.bore, depth: 0.0012, grooves: 48, shade: 0.45, turns: boreLen / 4.5 });
     bore.position.set(0, 0, zM + boreLen); recoil.add(bore);
+    // the chamber and forcing cone: bare steel, not the paint of the barrel's outside
+    const e = 0.0015;
+    mesh(latheZ([[B.bore + 0.0013, zc(B.screw + B.chamberL + 0.06)], [B.chamberR - e, zc(B.screw + B.chamberL)], [B.chamberR - e, zc(B.screw)]], 48), CR(m.boreSteel), recoil, null, null, { cast: false });
   }
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0, zM); recoil.add(muzzle); gun.muzzle = muzzle;
   gun.boreEye = new THREE.Object3D(); gun.boreEye.position.set(0, 0, zB + 0.35); recoil.add(gun.boreEye);
