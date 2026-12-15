@@ -1,4 +1,5 @@
-// Where the whole map is shelled (MAP.harassed: Verdun, summer 1916): not only the belt either side of no man's
+// Where the whole map is shelled (MAP.harassed: Verdun, summer 1916, at full strength; the Somme farmland and
+// the downs more lightly, a number below 1 (HK)): not only the belt either side of no man's
 // land but everything within the enemy's reach, lightly, and more heavily round what his guns aimed at: the
 // batteries (counter-battery fire), the roads and the heads of the communication trenches, the dumps and the
 // camps, the observation posts and the ravines the reliefs and supplies came up by; the same on the enemy's side
@@ -10,7 +11,8 @@ import * as THREE from 'three';
 import { MAP } from './maps.js';
 import { BATTERIES, GUN_INTERVAL, GUNS_PER_BATTERY } from './positions.js';
 import { roadPlan, nearRoad } from './roadplan.js';
-import { HARASS_BOX, HOSTILE, CAMP, RAILHEAD, inWorks, nearTrench } from './front.js';
+import { HARASS_BOX, HOSTILE, CAMP, RAILHEAD, HK, inWorks, nearTrench } from './front.js';
+import { FARM } from './landscape.js';
 import { mulberry } from './util.js';
 
 const [X0, X1, Z0, Z1] = HARASS_BOX, CELL = 25, NX = Math.round((X1 - X0) / CELL), NZ = Math.round((Z1 - Z0) / CELL);
@@ -46,7 +48,7 @@ function build() {
     const dz = z < S0 ? S0 - z : z > S1 ? z - S1 : 0, near = Math.exp(-dz / 2500);
     let v = 0.3 * Math.exp(-dz / 800) + 0.07 * near;
     for (const [sx, sz, r, k] of spots) { const dx = (x - sx) / r, dy = (z - sz) / r, e = dx * dx + dy * dy; if (e < 9) v += k * (0.4 + 0.6 * near) * Math.exp(-e); }
-    grid[i + j * NX] = Math.min(1, v);
+    grid[i + j * NX] = Math.min(1, v * HK);
   }
 }
 
@@ -71,14 +73,16 @@ export function harassMap() {
 export function harassSpots(n) {
   if (!MAP.harassed) return [];
   const rand = mulberry(1608), out = [], guns = [];
+  n = Math.round(n * HK);
   for (const b of Object.values(BATTERIES)) for (let g = 0; g < GUNS_PER_BATTERY; g++) guns.push([b.x - g * GUN_INTERVAL, b.z]);
   const V = MAP.village, RV = MAP.valley;
   for (let tries = 0; out.length < n && tries < n * 60; tries++) {
     const x = X0 + 200 + rand() * (X1 - X0 - 400), z = Z0 + 600 + rand() * (Z1 - Z0 - 900), h = harassAt(x, z);
-    if (rand() > h * h * 2.2) continue;
+    if (rand() > h * h * 2.2 / (HK * HK)) continue;   // (fewer holes on a quieter front, n, each placed the same way)
     if (inWorks(x, z) || nearTrench(x, z, 10) || nearRoad(x, z) < 4) continue;
     if (guns.some(([gx, gz]) => Math.hypot(x - gx, z - gz) < 30)) continue;
     if (Math.abs(x - V.x) < 320 && Math.abs(z - V.z) < 160) continue;
+    if (Math.hypot(x - FARM.x, z - FARM.y) < 70) continue;
     if (RV && Math.abs(x - RV.x(z)) < RV.floor / 2 + 40) continue;
     out.push({ x, z, r: 1.6 + rand() * 2.2, age: 0.3 + rand() * 0.6 });
   }

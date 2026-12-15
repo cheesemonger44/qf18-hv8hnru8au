@@ -387,3 +387,16 @@ two rings of points still shades smoothly. Oil at the slides was left out: too s
   **ASSUMED**. The shell holes seeded about the position are kept off them (REAR). Not added: camouflage
   screens (the nets were taken out of the demonstration at the user's wish) and anything for the heavy
   batteries, which keep their own litter.
+
+## Harassing fire on the downs and the farmland (src/harass.js, src/front.js HK; 15 Dec 2026)
+
+- The shelling of the whole map built for Verdun (src/harass.js) now runs on the downs and the farmland too,
+  at a strength per map (MAP.harassed): Verdun 1, the downs 0.5, the farmland 0.35. Every front in 1916 had
+  harassing fire on the roads, crossroads, batteries and dumps behind the lines; Verdun's was exceptional.
+  The strengths are **ASSUMED**.
+- The strength scales the map of how heavily each place was shelled, the number of real shell holes dug by
+  it (700 at Verdun, 350 on the downs, 245 on the farmland, each placed the same way) and how far the shelled
+  belt's edges wander (0.85 and 0.7 of Verdun's).
+- The standing corn is thinned where the map is shelled (src/corn.js), so that it doesn't stand over the
+  painted shell holes; holes are kept off the farm as well as the village.
+- The dry hills are left as they were: that front was open, held by redoubts, and quieter behind.

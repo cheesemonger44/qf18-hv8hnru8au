@@ -28,7 +28,7 @@ import { soilAt, soil } from './soil.js';
 // The first OLD instances are the old craters of the shelled ground, placed once and kept (add with
 // { old: true }); the rest are the session's own, the oldest reused once there are more than that.
 // (old: the shelled belt's, the roads', the ground behind our line and the old no man's land of 1915)
-const OLD_N = MAP.holedFront ? 4000 : 3200, CAP_N = OLD_N + 900;   // (more where the front is held from shell holes: src/targets.js)
+const OLD_N = MAP.holedFront ? 4000 : MAP.harassed ? 3600 : 3200, CAP_N = OLD_N + 900;   // (more where the front is held from shell holes, src/targets.js, or the map shelled all over, src/harass.js)
 
 // chalk: the spoil of a mine crater, blown up from the chalk under the soil: white lumps, grey flints, a little earth
 function earthTexture(seed, repeat, chalk = false) {

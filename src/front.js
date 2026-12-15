@@ -133,8 +133,12 @@ const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i
   const a = h12(i, j) + (h12(i + 1, j) - h12(i, j)) * u, b = h12(i, j + 1) + (h12(i + 1, j + 1) - h12(i, j + 1)) * u; return a + (b - a) * v; };
 // the area the map of light shelling covers (src/harass.js): x0, x1, z0, z1
 export const HARASS_BOX = [-3400, 3400, -7000, 3700];
-export const EDGE = MAP.harassed ? (x, z) => (vn(x / 650 + 7, z / 650 + 7) - 0.5) * 520 + (vn(x / 210 + 3, z / 210 + 1) - 0.5) * 200 + (vn(x / 90, z / 90) - 0.5) * 60 : () => 0;
-const EDGE_GLSL = MAP.harassed ? '(vnS(p / 650.0 + 7.0) - 0.5) * 520.0 + (vnS(p / 210.0 + vec2(3.0, 1.0)) - 0.5) * 200.0 + (vnS(p / 90.0) - 0.5) * 60.0' : '0.0';
+// how hard the whole map is shelled (MAP.harassed: true or 1 at Verdun, less on a quieter front), and so how far
+// the belt's edges wander (EK)
+export const HK = MAP.harassed === true ? 1 : MAP.harassed || 0;
+const EK = HK ? Math.min(1, 0.35 + HK) : 0;
+export const EDGE = HK ? (x, z) => EK * ((vn(x / 650 + 7, z / 650 + 7) - 0.5) * 520 + (vn(x / 210 + 3, z / 210 + 1) - 0.5) * 200 + (vn(x / 90, z / 90) - 0.5) * 60) : () => 0;
+const EDGE_GLSL = HK ? `${EK.toFixed(3)} * ((vnS(p / 650.0 + 7.0) - 0.5) * 520.0 + (vnS(p / 210.0 + vec2(3.0, 1.0)) - 0.5) * 200.0 + (vnS(p / 90.0) - 0.5) * 60.0)` : '0.0';
 const BAND = MAP.harassed ? (x, z) => EDGE(x, z) + (vn(x / 48 + 2.3, z / 48 + 5.1) - 0.5) * 110 + (vn(x / 17 + 8.7, z / 17 + 1.9) - 0.5) * 40 : () => 0;
 const BAND_GLSL = MAP.harassed ? '(vnS(p / 48.0 + vec2(2.3, 5.1)) - 0.5) * 110.0 + (vnS(p / 17.0 + vec2(8.7, 1.9)) - 0.5) * 40.0' : '0.0';
 // the belt itself, 0 to 1 (as the ground shader's `band`, before the works mask and the front's ends)

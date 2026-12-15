@@ -16,6 +16,7 @@ import { MAP } from './maps.js';
 import { FIELD, CORN_R } from './landscape.js';
 import { H } from './ground.js';
 import { inWorks, ruinAt } from './front.js';
+import { harassAt } from './harass.js';
 import { nearRoad } from './roadplan.js';
 import { nearFootpath } from './footpaths.js';
 import { nearOldLine } from './oldline.js';
@@ -292,6 +293,7 @@ export function buildCorn(scene, fields, env) {
       if (F.edge < 0.9 && rand() < 0.6) continue;   // (thin at the edge of the strip)
       const ru = ruinAt(x, z);
       if (ru > 0.12 && rand() < ru * 3) continue;
+      const hv = harassAt(x, z); if (hv > 0.08 && rand() < hv * 2.5) continue;   // (flattened where shells have fallen: src/harass.js)
       if (inWorks(x, z) || nearRoad(x, z) < 1.2 || nearFootpath(x, z) < 0.9 || nearOldLine(x, z) < 10 || onEmplacement(x, z)) continue;
       const crop = F.g2 < 0.58 ? 0 : F.g2 < 0.78 ? 1 : 2, ripe = F.g3;
       // poppies and cornflowers: as the ground shader's (src/landscape.js), thickest at the edges and in patches

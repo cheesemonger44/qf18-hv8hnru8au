@@ -68,6 +68,7 @@ const plain = {
   camp: { x: 600, z: -5500 },
   railhead: { x: -250, z: -6600 },
   shelled: [-2010, -1440],
+  harassed: 0.35,   // (lightly shelled behind the lines, more round what the guns aimed at, the belt's edges ragged: src/harass.js; ASSUMED)
   hostile: { x: -650, z: -3972 },
   columnZ: -2470,
   village: { x: 120, z: -2860 },
@@ -141,11 +142,13 @@ const downs = {
   camp: { x: 600, z: -5250 },
   railhead: { x: -300, z: -6600 },
   shelled: [-1980, -1410],
+  harassed: 0.5,   // (shelled behind the lines, heavier than the farmland; the belt's edges ragged: src/harass.js; ASSUMED)
   hostile: { x: -700, z: -4080 },
   columnZ: -2420,
   village: { x: 300, z: -2960 },
   farm: { x: -560, z: -1230 },
-  reserveBack: 420,   // (on the valley's far slope, 460 yds behind the front line: src/front.js)
+  reserveBack: 420,   // (on the valley's far slope, 460 yds behind the front line: src/front.js; on the left, where the
+  // valley's floor lies further back, 500 m, so that it is on the slope and not at its foot: reserveZ, below)
   // The history of this ground (docs/battlefield-notes.md). In October 1914 the front set two miles and more
   // behind where it is now; the French offensives of May–June and September 1915 carried it forward to the
   // valley, and the British took it over in March 1916. So behind the guns lie the front lines of early 1915,
@@ -194,7 +197,9 @@ const downs = {
   ],
   // the ground: heights (m) along the line of fire, bent and varied across it
   profile: [[5000, 95], [3000, 80], [1500, 55], [800, 22], [300, 5], [0, 0], [-250, 1.5], [-420, 3], [-560, 3.5],
-    [-700, 0], [-850, -22], [-1000, -58], [-1180, -85], [-1300, -82], [-1450, -62], [-1700, -22], [-1900, 5],
+    // (the valley's floor at 1,180 m; the slope up to our front line steady past it, so that the support line,
+    // 160 m behind the front, lies on the slope 10 m above the floor and not in it: docs/battlefield-notes.md)
+    [-700, 0], [-850, -22], [-1000, -58], [-1180, -85], [-1300, -74], [-1450, -60], [-1700, -22], [-1900, 5],
     [-2200, 40], [-2550, 92], [-2950, 150], [-3250, 154], [-3550, 132], [-3900, 175], [-4300, 245], [-4800, 278],
     [-5600, 290], [-8000, 260], [-14000, 210]],
   // hills and folds: { x, z, h, r } (round), or along a line for the fold the track comes down
@@ -538,6 +543,12 @@ const ravineAt = (A, x) => {
 {
   const zs = verdun.zSupport, zg = verdun.zGerman, B = VR[0].pts;
   verdun.zSupport = Object.assign((x) => { const [zc, w] = ravineAt(B, x); return Math.min(zg(x) - 150, Math.max(zs(x), zc + 0.5 * w)); }, zs);
+}
+// the British reserve line on the downs: 420 m back, but on the left, where the valley's floor is 350–400 m
+// behind the front line, up to 80 m more, so that it stands on the far slope (ASSUMED: docs/battlefield-notes.md)
+{
+  const D = downs, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  D.reserveZ = (x) => D.zBritish(x) + 420 + 80 * sm(-2100, -1600, x) * (1 - sm(-900, -350, x));
 }
 // the French reserve line: not 420 m back, which is the nearer ravine's floor, but dug into the ravine's far
 // side, the reverse slope of the spur, out of the enemy's sight and below his flat-trajectory fire, where the

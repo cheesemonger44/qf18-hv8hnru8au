@@ -219,3 +219,22 @@ example only: ASSUMED); the puggaree's folds wound round the sloping foot of the
 over the brim (ASSUMED: no dimensions found). It sits low, the crown's foot about the brow, the brim at the
 eyes in front and at the nape behind, and tips half as far as a steel helmet would on the same man (ASSUMED:
 it sat deep and firm on the head).
+
+## The British lines on the downs checked against the ground (15 Dec 2026)
+
+Measured every 400 m along the front, as on Verdun (docs/verdun-notes.md):
+
+- **The support line** (160 m behind the front line) lay on the valley's floor along most of the front. A
+  trench there has no field of fire and gathers water. The valley's profile (src/maps.js) now falls steadily
+  past it to a floor at 1,180 m from the guns, so it lies 5–17 m above the floor, on the slope below the front
+  line.
+- **The reserve line** (420 m back) stood on the valley's far slope in the centre and on the right, as meant,
+  but at its foot on the left, where the floor lies 350–400 m behind the front line. There it now runs up to
+  500 m back (MAP.reserveZ), 10–16 m above the floor. The 1916 manual's 400–600 yds is kept.
+- **The front lines** were sound: ours on the slope rising towards the enemy, theirs above on the same slope,
+  as on the Somme before July 1916, where the Germans held the higher ground. The German support line is on
+  that forward slope too; that was still their practice before the Somme (they moved to reverse slopes after).
+- **The guns' fire** was checked for every battery against every target, with the H.E. trajectory solved to
+  the target's height over the real ground, on the downs and the dry hills: nothing grazes or strikes short.
+  The railhead is beyond the field guns' range on both, as intended.
+- The new heights and the reserve line's placing on the left are **ASSUMED**.
