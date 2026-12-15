@@ -9,6 +9,7 @@
 // Compass, as everywhere here: the guns face east (−z), so north is −x, south +x and west +z.
 import * as THREE from 'three';
 import { mulberry, sstep } from './util.js';
+import { LOW_UNIFORMS, LOW_GLSL, lowMistTau, setLowNoise } from './lowmist.js';
 
 const D2R = Math.PI / 180;
 
@@ -88,8 +89,9 @@ export function setUnlitLight(k) {
 //   FX.mist2: how patchy it is, 1 / the size of the patches, the height of the low ground it lies on
 //   FX.sun: the direction to the sun (or moon), and how brightly it shines through the mist
 //   FX.wx: how wet things are, how much snow lies on them, the time (s), how hard it is raining or snowing
+//   fxVal…: the mist lying in the low ground at dawn, on top of the weather's (src/lowmist.js)
 export const FX = { mist: new Float32Array(4), mist2: new Float32Array(4), sun: new Float32Array(4), wx: new Float32Array(4) };
-export const FX_UNIFORMS = { fxMist: { value: FX.mist }, fxMist2: { value: FX.mist2 }, fxSun: { value: FX.sun }, fxWx: { value: FX.wx } };
+export const FX_UNIFORMS = { fxMist: { value: FX.mist }, fxMist2: { value: FX.mist2 }, fxSun: { value: FX.sun }, fxWx: { value: FX.wx }, ...LOW_UNIFORMS };
 
 // value noise (also in JS below, to the same numbers, for the observers' lines of sight); guarded, as it is
 // in three's common chunk and again with the fog's (a shader may have either)
@@ -103,16 +105,18 @@ export const FX_NOISE_GLSL = /* glsl */`
 // The layer between the eye (cameraPosition) and a point w: its optical depth (the light from w reaching the
 // eye is exp(−that)), and its colour. The density falls off exponentially with height above the low ground,
 // so along a straight ray its integral is exact; its banks or showers (fxPatch) are taken at three points
-// along the ray, each weighed by how much of the layer lies there.
+// along the ray, each weighed by how much of the layer lies there. And the mist in the low ground with it.
 export const FX_MIST_GLSL = /* glsl */`
   uniform vec4 fxMist; uniform vec4 fxMist2; uniform vec4 fxSun;
+  ${LOW_GLSL}
   float fxPatch(vec2 xz) {
     vec2 q = (xz - fxMist.zw) * fxMist2.y;
     float n = 0.65 * fxNoise(q) + 0.35 * fxNoise(q * 2.7 + 5.2);
     return 1.0 + fxMist2.x * (1.7 * smoothstep(0.25, 0.75, n) - 0.85);   // (0.15 to 1.85 of the mean, if fully patchy)
   }
   float fxMistTau(vec3 w) {
-    if (fxMist.x <= 0.0) return 0.0;
+    float low = fxValTau(w);
+    if (fxMist.x <= 0.0) return low;
     vec3 ray = w - cameraPosition;
     float D = length(ray);
     float h0 = max((cameraPosition.y - fxMist2.z) / fxMist.y, -1.5), h1 = max((w.y - fxMist2.z) / fxMist.y, -1.5);
@@ -121,7 +125,7 @@ export const FX_MIST_GLSL = /* glsl */`
     float a0 = exp(-mix(h0, h1, 0.15)), a1 = exp(-mix(h0, h1, 0.5)), a2 = exp(-mix(h0, h1, 0.9));
     vec2 c = cameraPosition.xz, r = ray.xz;
     float n = (a0 * fxPatch(c + r * 0.15) + a1 * fxPatch(c + r * 0.5) + a2 * fxPatch(c + r * 0.9)) / max(a0 + a1 + a2, 1e-6);
-    return fxMist.x * D * mean * n;
+    return low + fxMist.x * D * mean * n;
   }
   // (lit by the sky, and looking towards the sun, by the sun shining through it: the mist glows round it)
   vec3 fxMistCol(vec3 fogCol, vec3 dir) {
@@ -151,14 +155,15 @@ const fxNoise = (x, y) => {
   const ab = a + (b - a) * fx, cd = c + (d - c) * fx;
   return ab + (cd - ab) * fy;
 };
+setLowNoise(fxNoise);
 export const fxPatch = (x, z) => {
   const qx = (x - FX.mist[2]) * FX.mist2[1], qz = (z - FX.mist[3]) * FX.mist2[1];
   const n = 0.65 * fxNoise(qx, qz) + 0.35 * fxNoise(qx * 2.7 + 5.2, qz * 2.7 + 5.2);
   return 1 + FX.mist2[0] * (1.7 * sstep(0.25, 0.75, n) - 0.85);
 };
 export function fxMistTau(a, b) {
-  const k = FX.mist[0], hs = FX.mist[1], ref = FX.mist2[2];
-  if (k <= 0) return 0;
+  const k = FX.mist[0], hs = FX.mist[1], ref = FX.mist2[2], low = lowMistTau(a, b);
+  if (k <= 0) return low;
   const D = a.distanceTo(b);
   const h0 = Math.max((a.y - ref) / hs, -1.5), h1 = Math.max((b.y - ref) / hs, -1.5);
   const dh = h1 - h0, e0 = Math.exp(-h0), e1 = Math.exp(-h1);
@@ -168,7 +173,7 @@ export function fxMistTau(a, b) {
     const w = Math.exp(-(h0 + (h1 - h0) * t));
     num += w * fxPatch(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t); den += w;
   }
-  return k * D * mean * num / Math.max(den, 1e-6);
+  return low + k * D * mean * num / Math.max(den, 1e-6);
 }
 
 // ---------------- the light for a sun position and weather ----------------

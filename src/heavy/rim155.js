@@ -112,8 +112,10 @@ export function buildRim155(m) {
   const trav = new THREE.Group(); trav.position.set(0, 0, B.trunZ); body.add(trav);
   const elev = new THREE.Group(); elev.position.set(0, B.trunY, 0); trav.add(elev);
   const CX = 0.21, CY0 = -0.33, CY1 = -0.04, CZ0 = -1.55, CZ1 = 0.42;
+  let cradleRight;   // (the right side is taken away in the cutaway, with the right half of the barrel and brake)
   for (const s of [-1, 1]) {
-    mesh(new THREE.BoxGeometry(0.025, CY1 - CY0, CZ1 - CZ0), P, elev, [s * CX, (CY0 + CY1) / 2, (CZ0 + CZ1) / 2]);
+    const side = mesh(new THREE.BoxGeometry(0.025, CY1 - CY0, CZ1 - CZ0), P, elev, [s * CX, (CY0 + CY1) / 2, (CZ0 + CZ1) / 2]);
+    if (s > 0) cradleRight = side;
     mesh(new THREE.BoxGeometry(0.05, 0.03, CZ1 - CZ0), PB, elev, [s * (CX - 0.01), CY1, (CZ0 + CZ1) / 2]);   // the guide on which the barrel's sleeve slides
     mesh(cylX(0.075, 0.12, 20), PB, elev, [s * (CX + 0.07), 0, 0]);   // the trunnion
   }
@@ -122,6 +124,11 @@ export function buildRim155(m) {
   // the lug at its front, the brake's piston rod made fast in it (the drawing)
   mesh(new THREE.BoxGeometry(0.16, 0.14, 0.14), PB, elev, [0, -0.2, CZ0 - 0.07]);
   mesh(cylX(0.035, 0.2, 14), m.darkSteel, elev, [0, -0.2, CZ0 - 0.09]);
+  // the piston rod, from the lug back into the recoiling cylinder, and its piston: still inside at the longest
+  // recoil (1.40 m), so the cylinder slides back over a rod that does not move (the piston's place ASSUMED)
+  const PIS_Z = 0.4;
+  mesh(cylZ(0.03, PIS_Z - CZ0, 10), m.steel, elev, [0, B.BY - 0.36, (CZ0 + PIS_Z) / 2]);
+  mesh(cylZ(0.085, 0.05, 20), m.steel, elev, [0, B.BY - 0.36, PIS_Z], null, { cast: false });
   // the arrêtoir: a catch on the cradle's rear that holds the breech's rods as the barrel runs out
   for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.05, 0.08, 0.1), m.darkSteel, elev, [s * 0.16, B.BY - 0.33, CZ1 + 0.02]);
 
@@ -167,10 +174,9 @@ export function buildRim155(m) {
     mesh(new THREE.TorusGeometry(r, 0.016, 6, 40), PB, recoil, [0, 0, zc(d)]);
     for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.03, 0.12, 0.07), PB, recoil, [s * 0.11, -0.23, zc(d)]);
   }
-  mesh(cylZ(0.095, 1.85, 24), P, recoil, [0, -0.36, zc(0.95)]);                    // the brake's cylinder
-  mesh(cylZ(0.1, 0.05, 24), PB, recoil, [0, -0.36, zc(0.04)]);                       // its rear cap
-  mesh(cylZ(0.03, 0.4, 10), m.steel, recoil, [0, -0.36, zc(1.85) - 0.2]);          // the piston rod's end
-  mesh(new THREE.BoxGeometry(0.42, 0.03, 1.8), PB, recoil, [0, -0.215, zc(1.0)]);   // the sleeve's slides on the guides
+  mesh(cylZ(0.095, 1.85, 24), cP, recoil, [0, -0.36, zc(0.95)]);                   // the brake's cylinder (opened by the cutaway)
+  mesh(cylZ(0.1, 0.05, 24), CR(PB), recoil, [0, -0.36, zc(0.04)]);                   // its rear cap
+  mesh(new THREE.BoxGeometry(0.42, 0.03, 1.8), PB, recoil, [0, -0.17, zc(1.0)]);    // the sleeve's slides, on the cradle's guides
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0, zM); recoil.add(muzzle); gun.muzzle = muzzle;
   gun.boreEye = new THREE.Object3D(); gun.boreEye.position.set(0, 0, zB + 0.35); recoil.add(gun.boreEye);
   // the quadrant's seat on the breech's top
@@ -309,7 +315,7 @@ export function buildRim155(m) {
   };
   gun.updateCut = () => { recoil.updateWorldMatrix(true, false); cutW[0].copy(cut[0]).applyMatrix4(recoil.matrixWorld); };
   gun.setCutaway = (on) => {
-    gun.cutaway = !!on;
+    gun.cutaway = !!on; cradleRight.visible = !gun.cutaway;
     for (const mt of clip) { mt.clippingPlanes = gun.cutaway ? cutW : null; mt.needsUpdate = true; }
     if (gun.cutaway) gun.updateCut();
   };
@@ -317,7 +323,7 @@ export function buildRim155(m) {
   gun.setTrav = (deg) => { gun.travDeg = THREE.MathUtils.clamp(deg, -B.trav, B.trav); gun.update(); };
   gun.setRecoil = (k) => { gun.recoilPos = k; gun.update(); };
   gun.setBreech = (k) => { gun.breechT = k; gun.update(); };
-  gun.keep = [eWheel, drum, cWheel, eqBody, eqRod, ...gun.wheels];
+  gun.keep = [eWheel, drum, cWheel, eqBody, eqRod, cradleRight, ...gun.wheels];
   gun.update();
   return gun;
 }

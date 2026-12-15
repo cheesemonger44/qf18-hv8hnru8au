@@ -35,16 +35,19 @@ B.axleY = B.wheelR + B.plate;
 // copper band near the base, the percussion fuze mle 1899/15 (a short cone, ASSUMED in its form). Drawn
 // like the British shells (src/heavy/gun60.js): the parallel body, then the head from the tangent point.
 // Base at z = 0, nose to −Z.
-export function buildShell155(m) {
+export function buildShell155(m, kind = 'he') {
   const g = new THREE.Group(), r = 0.0765, R = 0.31, rf = 0.028, L = 0.6;
   const head = Math.sqrt(R * R - (R - r + rf) ** 2), shoulder = L - head;
   const pts = [[0, 0], [r - 0.004, 0], [r - 0.001, -0.004], [r, -0.01], [r, -shoulder]];
   for (let i = 1; i <= 14; i++) { const dz = head * i / 14; pts.push([(r - R) + Math.sqrt(R * R - dz * dz), -(shoulder + dz)]); }
   pts.push([0, -L]);
-  mesh(latheZ(pts, 40), m.shellHE, g);
+  const body = mesh(latheZ(pts, 40), m.shellHE, g);
   mesh(latheZ([[rf, -L], [rf + 0.001, -L - 0.008], [rf - 0.004, -L - 0.03], [0.012, -L - 0.052], [0, -L - 0.056]], 24), m.brass, g);
   mesh(cylZ(0.0785, 0.03, 40), m.copper, g, [0, 0, -0.05]);
-  g.userData.setKind = () => {};
+  // the obus spécial n° 5: the body green with one white band (docs/fr75-notes.md, "Gas shell"; the band's place ASSUMED)
+  const band = mesh(cylZ(r + 0.0012, 0.03, 40), m.whiteBand || m.shellHE, g, [0, 0, -shoulder * 0.62]);
+  g.userData.setKind = (k) => { body.material = k === 'gas' ? (m.shellGasFr || m.shellHE) : m.shellHE; band.visible = k === 'gas'; };
+  g.userData.setKind(kind);
   return g;
 }
 // The charge: Poudre B, 3.2 kg, in a cloth bag 127 mm across and 610 mm long, the regulation bag's size

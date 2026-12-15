@@ -23,7 +23,7 @@ import { BATTERIES } from './positions.js';
 import { lcg } from './util.js';
 
 const IN = 0.0254;
-function caneTexture() {
+export function caneTexture() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 256;
   const g = c.getContext('2d');
   g.fillStyle = '#b39462'; g.fillRect(0, 0, 64, 256);

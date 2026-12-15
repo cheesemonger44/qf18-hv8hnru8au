@@ -44,18 +44,36 @@ manœuvre des batteries armées du matériel de 155 L mle 1877–1914* (Ministè
 cited in secondary sources but has not been found, so **all of it is ASSUMED**: the number of men, by the
 60-pounder's ten; the duties, by what the gun asks:
 
-- Chef de pièce: commands ("1re pièce !", "Chargez !", "En batterie !", "Feu !"); uncaps the fuze.
-- Servant 1: the breech screw, the friction tube and the tire-feu; fires; steadies the right wheel at the
-  spokes as the piece rolls back down its ramp into battery.
-- Pointeur: lays with the hausse, from an iron step bracketed out from the right cheek (the breech stands
-  1.95 m up; the step is ASSUMED), and the elevating handwheel; steadies the left wheel.
-- Servant 2: loads and rams, standing on the trail behind the breech; guides the trail with a handspike
-  as the piece runs up.
-- Servants 3 and 5: bring the shell and the rammer (2.4 m); heave the trail across with handspikes for the
-  relaying. Servant 4 brings the charge; Servant 6 issues the charges; Servants 7 and 8 fuze the shell.
+- Chef de pièce: commands ("1re pièce !", "Chargez !", "En batterie !", "Feu !") from the left of the piece,
+  forward of the shell-bearers' way up the trail; uncaps the fuze.
+- Servant 1: the breech screw, the friction tube and the tire-feu; fires; at the right wheel's spokes as the
+  piece is run down its ramps into battery.
+- Pointeur: lays with the hausse, standing on an iron step bracketed out from the right cheek (the breech
+  stands 1.95 m up; the step is ASSUMED, 0.62 m up); pushes at the right wheel's tyre for the run-up.
+- Servant 2: the elevating handwheel (outside the right cheek); then climbs onto the trail behind the breech,
+  standing on its top, about 0.85 m up, and from there takes the shell, places it, rams it (his hands well
+  along the 2.4-m rammer, so that he stays on the trail) and puts in the charge; guides the trail's end with a
+  handspike from behind as the piece runs up.
+- Servants 3 and 5: the 43-kg shell carried by the two of them between them, crosswise, and lifted up to
+  Servant 2 on the trail; the one who did not take it from the stack first pushes at the left wheel for the
+  run-up, and afterwards brings the rammer and helps at its middle. Both heave the trail across with
+  handspikes for the relaying, the handspikes' feet against the trail's end.
+- Servant 4 brings the charge; Servant 6 issues the charges; Servants 7 and 8 fuze the shell, Servant 8
+  leaving the fuzes to push at the left wheel's tyre for the run-up.
+
+A source for the handspikes, the trail shifted round "using wooden poles for leverage", and for the
+handwheels on the carriage: an enthusiast's description of the gun (militaria.british-classic-motorcycles.co.uk,
+"Canon de 155 L Mle 1877", unsourced, read 2026). The handspikes here are 1.8 m (**ASSUMED**), lying either
+side of the trail when nobody has them. Everything else in this list is **ASSUMED**: two men at each wheel
+for 6½ tonnes; the two-man carry of the shell (as the Rimailho's pourvoyeurs, whose drill gives two); Servant 2
+on the trail's top to load a breech at 1.95 m. No photograph of a 155 L being loaded has been found to
+check it against. The men walk up onto the trail and the step (each man's floor follows what is under his
+feet: the trail's top between the cheeks, the step, else the ground; src/heavy/crew60.js, `boardAt`).
+Before the first round nobody runs the piece up or heaves the trail across: it has not run back.
 
 Their dress is the 75's detachment's (docs/uniform-notes-french.md); the chef de pièce's leggings and spurs
-are a field battery's, carried over.
+are a field battery's, carried over. Servant 8 has no galons (the British No. 10 he is built from is a
+bombardier).
 
 ## Assumed
 
@@ -70,5 +88,6 @@ are a field battery's, carried over.
 
 ## Not yet
 
-- Its own tour; the Compare page; shrapnel (obus à balles mle 1879) and the 1915 cast-steel shell.
+- Its own tour; the Compare page; shrapnel (obus à balles mle 1879) and the 1915 cast-steel shell. (Gas shell, the *obus
+  spécial n° 5*, is modelled for the later part of 1916: `docs/fr75-notes.md`, "Gas shell".)
 - The Rimailho 155 CTR mle 1904.

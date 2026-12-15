@@ -855,7 +855,7 @@ export function buildSpring(radius, wire, turns, mat) {
 }
 
 // ---------------- Ammunition laid out beside the gun ----------------
-export function buildAmmoPoint(m, tex) {
+export function buildAmmoPoint(m, tex, label = [{ text: '18 PR  Q.F.', size: 28 }, { text: '4 ROUNDS', size: 22 }, { text: 'SHRAPNEL', size: 22 }]) {
   const g = new THREE.Group();
   // tarpaulin
   const tarpGeo = new THREE.PlaneGeometry(1.35, 1.0, 24, 18).rotateX(-Math.PI / 2);
@@ -879,7 +879,7 @@ export function buildAmmoPoint(m, tex) {
   mesh(new THREE.BoxGeometry(W, H, th), m.crate, box, [0, H / 2, -D / 2 + th / 2]);
   mesh(new THREE.BoxGeometry(th, H, D), m.crate, box, [W / 2 - th / 2, H / 2, 0]);
   mesh(new THREE.BoxGeometry(th, H, D), m.crate, box, [-W / 2 + th / 2, H / 2, 0]);
-  const lidTex = tex.stencil([{ text: '18 PR  Q.F.', size: 28 }, { text: '4 ROUNDS', size: 22 }, { text: 'SHRAPNEL', size: 22 }], 256, 160, '#9a8360');
+  const lidTex = tex.stencil(label, 256, 160, '#9a8360');
   const lid = mesh(new THREE.BoxGeometry(W, th, D), [m.crate, m.crate, new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.9 }), m.crate, m.crate, m.crate], box);
   lid.position.set(0, 0.02, -D / 2 - 0.36);
   lid.rotation.set(-0.05, 0, 0);

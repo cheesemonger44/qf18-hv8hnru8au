@@ -41,7 +41,7 @@ export class Particles {
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       defines: additive ? { ADDITIVE: '' } : {},
       uniforms: {
-        fxMist: FX_UNIFORMS.fxMist, fxMist2: FX_UNIFORMS.fxMist2, fxSun: FX_UNIFORMS.fxSun,
+        ...FX_UNIFORMS,   // (the weather's layer and the mist in the low ground: src/sky.js)
         map: { value: texture },
         fogColor: { value: fog ? fog.color : new THREE.Color() },
         fogDensity: { value: fog ? fog.density : 0 },

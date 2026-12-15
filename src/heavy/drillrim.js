@@ -74,7 +74,7 @@ export class DrillRim {
     const t = this.cycle, cyc = t < T.done;
     if (t >= T.issue[0] && cyc && !this.took) {
       this.took = true; this.stackFrom = p.takeShell ? p.takeShell() : null;
-      this.loadedKind = 'he'; this.shell.userData.setKind(this.loadedKind);
+      this.loadedKind = p.bat && p.bat.ammo === 'gas' ? 'gas' : 'he'; this.shell.userData.setKind(this.loadedKind);   // (the nature ordered)
       this.loadedCharge = p.bat ? p.bat.charge : 1;
     }
     const say = (key, role, text, at) => { if (t >= at && !this.said.has(key)) { this.said.add(key); this.say(role, text); } };

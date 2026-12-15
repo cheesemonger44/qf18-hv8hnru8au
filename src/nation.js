@@ -17,7 +17,7 @@
 //   piece     what a gun is called in its battery ("No. 2 gun", "2e pièce"); badge: the short mark on the panel
 //   fire      the fire button's words for a battery ("Fire A Battery", "Fire the 1re batterie")
 //   qe        the elevation readout's name and its explanation
-//   corr      what the corrections of the moment were made from
+//   corr      what the corrections of the moment were called (docs/weather-notes.md)
 import { MAP } from './maps.js';
 
 const ord = (n) => (n === 1 ? '1re' : `${n}e`);   // (French ordinals: 1re, 2e, 3e)
@@ -36,7 +36,7 @@ const british = {
   badge: (bty, no) => `${bty}${no}`,
   fire: (name) => `Fire ${name}`,
   qe: ['Q.E.', 'Quadrant elevation: the elevation for the range, as your gun is laid (with the wind allowance), not counting the angle of sight'],
-  corr: 'from the weather reports, as batteries did from about 1917',
+  corr: 'Corrections of the moment',
   imperialTip: 'Yards, feet, feet per second and miles an hour, as the Royal Artillery used',
 };
 
@@ -56,7 +56,7 @@ const french = {
   badge: (bty, no) => ord(no),
   fire: (name) => `Fire the ${name}`,
   qe: ['Elev.', 'The elevation for the range, as your gun is laid (with the wind allowance), not counting the angle of sight (site)'],
-  corr: 'from the weather reports',
+  corr: 'Corrections du moment',
   imperialTip: 'Yards, feet, feet per second and miles an hour, as the British used',
 };
 

@@ -7,15 +7,15 @@
 //     the enemy it was built against. The one on the far ridge was taken in the first days, like Douaumont,
 //     and has been shelled by both sides since: its earth churned into overlapping shell holes. The one on the
 //     right, on the near ridge, is still held.
-//   · the town, some miles down the valley behind the guns: roofs, the cathedral's two towers and the walls
-//     of the citadel, out of sight from the guns, seen from the heights.
+//   · the town, some miles down the valley behind the guns, out of sight from the guns, seen from the heights:
+//     the cathedral, the citadel, the ramparts, the river between its quays, the roofs, shelled (src/town.js).
 // Sizes and places ASSUMED (no particular fort or view is drawn).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './maps.js';
 import { H } from './ground.js';
 import { waterMaterial } from './water.js';
 import { mulberry } from './util.js';
+import { buildTown } from './town.js';
 
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o });
 
@@ -49,6 +49,7 @@ function buildValley(RV) {
   for (const s of [-1, 1]) for (let z = -7000; z < 7000; z += 11 + rand() * 3) {
     const x = RV.x(z) + RV.canal + s * (RV.canalW / 2 + 7);
     if (rand() < 0.08) continue;   // (gaps where trees were felled or shelled)
+    if (MAP.town && Math.abs(z - MAP.town.z) < 640) continue;   // (none in the town: its quays, src/town.js)
     pts.push([x, z, 0.8 + 0.4 * rand()]);
   }
   const crown = new THREE.SphereGeometry(1, 8, 6).scale(2.4, 11, 2.4).translate(0, 15, 0);
@@ -94,46 +95,13 @@ function buildFort(group, f, rand, spots) {
   }
 }
 
-// the town: a mass of roofs down the valley, the cathedral's two towers above them, the citadel's walls
-function buildTown(group, T, rand) {
-  const houses = [], C = new THREE.Color();
-  const box = (w, h, d, x, z, ry, c) => {
-    const y = H(x, z);
-    const b = new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), r = new THREE.CylinderGeometry(0.01, w * 0.72, h * 0.45, 4, 1).rotateY(Math.PI / 4).scale(1, 1, d / w).translate(0, h + h * 0.22, 0);
-    for (const [geo, col] of [[b, c], [r, 0x6e4a3a]]) {
-      geo.rotateY(ry).translate(x, y, z); geo.deleteAttribute('uv');
-      const n = geo.attributes.position.count, cs = new Float32Array(n * 3); C.set(col);
-      for (let i = 0; i < n; i++) cs.set([C.r, C.g, C.b], i * 3);
-      geo.setAttribute('color', new THREE.BufferAttribute(cs, 3)); houses.push(geo.index ? geo.toNonIndexed() : geo);
-    }
-  };
-  for (let i = 0; i < 520; i++) {
-    const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * 520;
-    const x = T.x + Math.cos(a) * d * 0.7, z = T.z + Math.sin(a) * d, RV = MAP.valley;
-    if (RV && (Math.abs(x - RV.x(z) - RV.river) < RV.riverW / 2 + 14 || Math.abs(x - RV.x(z) - RV.canal) < RV.canalW / 2 + 12)) continue;   // (the quays)
-    box(7 + rand() * 7, 7 + rand() * 6, 9 + rand() * 6, x, z, Math.round(rand() * 4) * (Math.PI / 2) + 0.1, rand() < 0.5 ? 0xbdb3a0 : 0xa89f8e);
-  }
-  const geo = mergeGeometries(houses);
-  group.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })));
-  const stone = mat(0xb8ae9a);
-  const cy = H(T.x, T.z - 120);
-  const nave = new THREE.Mesh(new THREE.BoxGeometry(24, 26, 95), stone); nave.position.set(T.x + 40, cy + 13, T.z - 120); group.add(nave);
-  for (const s of [-1, 1]) {
-    const tw = new THREE.Mesh(new THREE.BoxGeometry(11, 48, 11), stone); tw.position.set(T.x + 40 + s * 9, cy + 24, T.z - 175); group.add(tw);
-    const sp = new THREE.Mesh(new THREE.ConeGeometry(7.5, 10, 4).rotateY(Math.PI / 4), mat(0x4e5250)); sp.position.set(T.x + 40 + s * 9, cy + 53, T.z - 175); group.add(sp);
-  }
-  // the citadel's walls, on the rise at the town's edge
-  const wall = new THREE.Mesh(new THREE.TorusGeometry(160, 6, 4, 5).rotateX(Math.PI / 2).scale(1, 2.2, 1), stone);
-  wall.position.set(T.x + 260, H(T.x + 260, T.z - 260) + 4, T.z - 260); group.add(wall);
-}
-
 export function buildVerdun(scene) {
-  const out = { craterSpots: [], group: new THREE.Group() };
+  const out = { craterSpots: [], group: new THREE.Group(), plumes: [] };
   if (MAP.id !== 'verdun') return out;
   const rand = mulberry(1916);
   scene.add(out.group);
   if (MAP.valley) out.group.add(buildValley(MAP.valley));
   for (const f of MAP.forts || []) buildFort(out.group, f, rand, out.craterSpots);
-  if (MAP.town) buildTown(out.group, MAP.town, rand);
+  if (MAP.town) out.plumes = buildTown(out.group, rand, strip).plumes;   // (houses burning: smoke, src/main.js)
   return out;
 }

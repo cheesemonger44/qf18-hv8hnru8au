@@ -8,8 +8,10 @@
 //   · recesses in the side walls for ready-use ammunition
 //   · between the guns, a sandbagged dug-out for each detachment and a small ammunition store
 //   · duckboards behind the guns to the command post
-//   · the ground worn bare round each gun (dust in summer, mud in spring), a heap of empty cases, and the
-//     craters of the enemy's counter-battery fire about the position
+//   · the ground worn bare round each gun (dust in summer, mud in spring), and the craters of the enemy's
+//     counter-battery fire about the position (the empty cases and their baskets or boxes: src/empties.js)
+//   · the parapet's inner face sandbagged, bag by bag, settled and weathered (src/sandbags.js); the earth
+//     behind them grown over
 //   · aiming posts: two posts for each gun, one beyond the other, red and white, which the layer used to
 //     lay for line and to relay on after each round, the gun shifting as it fired
 // The earthworks are fixed to the ground; the gun turns inside them.
@@ -20,6 +22,7 @@ import { MAP } from './maps.js';
 
 import { strip, faceWay, merge, mergeAll, sandbagTexture, spoilTexture, duckboardTexture } from './trenches.js';
 import { mulberry } from './util.js';
+import { bagLayer } from './sandbags.js';
 
 // every gun's place, and the line its battery is laid on (0: straight ahead, −z)
 export const GUN_SPOTS = Object.entries(BATTERIES).flatMap(([b, bat]) => Array.from({ length: GUNS_PER_BATTERY }, (_, i) => ({ b, no: i + 1, x: bat.x - i * GUN_INTERVAL, z: bat.z, how: bat.type === 'how45' })));
@@ -125,7 +128,7 @@ export function buildEmplacements(scene) {
 
   const worn = new THREE.MeshStandardMaterial({ map: wornTexture(summer), transparent: true, depthWrite: false, roughness: summer ? 1 : 0.75, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const wornGeo = [];
-  const caseSpots = [];
+  const layers = {};
   for (const s of GUN_SPOTS) {
     const gy = H(s.x, s.z);
     // the parapet: round the front in an arc, then straight back along each side, lower towards the back
@@ -133,21 +136,31 @@ export function buildEmplacements(scene) {
     path.push([s.x - R * Math.sin(ARC), s.z + BACK]);
     for (let i = 0; i <= 14; i++) { const a = -ARC + (2 * ARC) * i / 14; path.push([s.x + R * Math.sin(a), s.z - R * Math.cos(a)]); }
     path.push([s.x + R * Math.sin(ARC), s.z + BACK]);
-    // (offsets to the outside are negative, the path running round from the left)
-    const prof = [[0, 0], [-0.1, 0.78], [-0.45, 0.95], [-1.2, 0.7], [-2.1, 0.22], [-2.7, 0]];
+    // (offsets to the outside are negative, the path running round from the left; the earth's face set back
+    // behind the sandbags, whose inner face is on the line: src/sandbags.js)
+    const prof = [[-0.14, 0], [-0.24, 0.74], [-0.5, 0.88], [-1.2, 0.68], [-2.1, 0.22], [-2.7, 0]];
     const hScale = (i) => (i === 0 || i === path.length - 1 ? 0.55 : 1);
     const par = strip(path, prof, { mats: [0, 0, 1, 1, 1], lift: MAP.flat ? 0.005 : 0.03, jitter: 0.12, rand, hScale, uLen: 1.8 });
     geos.push(faceWay(par, prof.length, 2, new THREE.Vector3(0, 1, 0)));
+    // the sandbags on its inner face (the ends left short of the recesses' back), and grass on the earth
+    // behind, an old position's, thicker towards the outer foot
+    const bags = (layers[s.b] ||= bagLayer(4100 + s.b.charCodeAt(0)));
+    bags.wall(path, [s.x, s.z], 0.8, { gaps: [-1, 1].flatMap((sd) => [-0.3, 0.9].map((dz) => [s.x + sd * R * Math.sin(ARC), s.z + dz, 0.45, 0.52])) });
+    for (let k = 0; k < 26; k++) {
+      const i = Math.floor(bags.random() * (path.length - 1)), t = bags.random(), px = path[i][0] + (path[i + 1][0] - path[i][0]) * t, pz = path[i][1] + (path[i + 1][1] - path[i][1]) * t;
+      const ox = px - s.x, oz = pz - s.z, ol = Math.hypot(ox, oz), d = 0.55 + Math.sqrt(bags.random()) * 2.0, x = px + ox / ol * d, z = pz + oz / ol * d;
+      let y = 0; for (let j = 1; j < prof.length; j++) if (-prof[j][0] >= d) { const [a0, h0] = prof[j - 1], [a1, h1] = prof[j], f = (d + a0) / (a0 - a1); y = h0 + (h1 - h0) * f; break; }
+      bags.tuft(x, z, 0.14 + bags.random() * 0.16, H(x, z) + y - 0.02);
+    }
     // recesses in the side walls, with boxes of rounds in them
     for (const sd of [-1, 1]) for (const dz of [-0.3, 0.9]) {
-      const x = s.x + sd * (R * Math.sin(ARC) - 0.02), z = s.z + dz;
+      const x = s.x + sd * (R * Math.sin(ARC) + 0.14), z = s.z + dz;
       boxAt(0.05, 0.45, 0.8, x, gy + 0.32, z, DARK);
-      boxAt(0.3, 0.22, 0.62, x - sd * 0.18, gy + 0.11, z, CRATE);
+      boxAt(0.3, 0.22, 0.62, x - sd * 0.34, gy + 0.11, z, CRATE);
     }
     // the platform: planks laid across under the wheels
     for (let i = 0; i < 9; i++) boxAt(3.6, 0.05, 0.27, s.x, gy + 0.012, s.z - 1.1 + i * 0.3 + (rand() - 0.5) * 0.02, PLANK.clone().multiplyScalar(0.85 + rand() * 0.3), (rand() - 0.5) * 0.015);
-    // the empty cases, thrown in a heap at the left rear, and a broken box or two
-    caseSpots.push({ x: s.x - 2.9, z: s.z + 2.6, how: s.how });
+    // a broken box or two (the empty cases' heap and the empties: src/empties.js)
     boxAt(0.55, 0.28, 0.4, s.x - 3.5, gy + 0.14, s.z + 3.6, CRATE, 0.4);
     boxAt(0.55, 0.06, 0.4, s.x - 2.4, gy + 0.03, s.z + 3.9, CRATE, -0.7);
     // the worn ground
@@ -185,23 +198,7 @@ export function buildEmplacements(scene) {
   { const m = new THREE.Mesh(mergeAll(plainG), plain); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); }
   { const m = new THREE.Mesh(mergeAll(wornGeo), worn); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); }
 
-  // the heaps of empty cases: brass, lying every which way
-  {
-    const brass = new THREE.MeshStandardMaterial({ color: 0x9a7a3a, metalness: 0.85, roughness: 0.4 });
-    const per = 28, im = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8), brass, caseSpots.length * per);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    let k = 0;
-    for (const c of caseSpots) for (let i = 0; i < per; i++) {
-      const a = rand() * 6.28, d = Math.pow(rand(), 0.7) * 0.9, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d * 0.7;
-      const r = c.how ? 0.064 : 0.045, len = c.how ? 0.09 : 0.3;
-      q.setFromEuler(e.set(Math.PI / 2 + (rand() - 0.5) * 0.4, rand() * 6.28, 0, 'YXZ'));
-      m4.compose(new THREE.Vector3(x, H(x, z) + r + Math.max(0, 0.9 - d) * 0.12 * rand(), z), q, new THREE.Vector3(r, len, r));
-      im.setMatrixAt(k++, m4);
-    }
-    im.castShadow = true; im.receiveShadow = true;
-    group.add(im);
-  }
-
+  for (const l of Object.values(layers)) l.finish(group);
   scene.add(group);
 
 

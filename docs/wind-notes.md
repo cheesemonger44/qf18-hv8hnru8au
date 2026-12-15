@@ -106,6 +106,41 @@ seconds long, and the gusts move them by several dB. (All ASSUMED.)
   where you are, as if carried along with it.
 - **Season and weather on the leaves:** rain on the leaves, and bare trees in winter, are not sounded apart.
 
+## The delay of sound (src/audio.js, `#far`, `#arrivals`, `#shellVoices`)
+
+Work of 14 Dec 2026. Light arrives at once, sound at its own speed, wherever the camera is. A gun's report
+or a burst far off does not sound when it happens: it waits while its wave spreads out at c metres a second
+(scaled with the slow motion and the fast forward), and is built and timed on the AudioContext's clock to
+the moment the wave reaches the camera as it is then, so a cut to an observation post or to the target after
+the gun has fired still hears the report when it should (and a wave that has already gone past where the
+camera jumps to is not heard). At most 64 sounds wait at once, the farthest giving way; nothing beyond 30 km
+is kept. Near sounds (the drill, the breech, the telephone) are placed with the same delay as before.
+
+Checked on the downs (14 Dec, 41°F, c = 334 m/s, timings in simulation seconds from the debug hooks): from the
+Crest OP, A1's report 460 m off came 1.38 s after it fired, and its burst on the target 1,447 m off 4.36 s after
+it burst; at the battery, a burst 1,950 m off 5.85 s after; from the target view, the shell's crack, the burst
+169 m off 0.54 s after, then the gun's report from 1,781 m, 5.34 s after it fired (the shell took 4.5 s). Each
+within a frame (1/30 s) of distance ÷ c.
+
+A shell faster than sound drags a cone-shaped shock wave behind it, of half-angle asin(1/M); a listener a
+distance b from its path hears the crack b·√(M² − 1)/v after the shell is nearest (v its speed, M = v/c), the
+shock weakening roughly as b^−¾ (**ASSUMED**, the far-field fall of an N-wave). It is heard within 300 m of
+the path, as the shell goes by or, if it bursts while still coming, from the path behind it. Wherever the shell
+is still faster than sound (an 18-pr's at 2,000 yds lands at about 356 m/s), this crack comes before the gun's
+report, which is still on its way: so from the Crest OP the shell passing overhead cracked 0.35 s before A1's
+report arrived, and at the target the crack came about a second before it: the separation Bragg's sections had
+to make before they could time a report (SOUNDRANGE). The shells' rush and whine in flight are still heard as
+the shell is now, not as it was a moment ago: within 700 m, where the voices are heard, that is under 2 s out.
+
+| Key | Source | What it gave |
+|---|---|---|
+| SOUND | The speed of sound in dry air, c ≈ 331.3 + 0.606 θ m/s (θ in °C), from c = √(γRT) with γ = 1.4 (Wikipedia, [Speed of sound](https://en.wikipedia.org/wiki/Speed_of_sound)) | 331 m/s at 0°C, 343 m/s at 20°C; here taken from the map's air temperature (src/air.js `AIR.tempF`, the slider in Time & weather). Humidity (under 0.5% more) and the wind (which carries the sound with it) are left out: **ASSUMED** small beside the distances. |
+| SOUNDRANGE | Wikipedia, [Artillery sound ranging](https://en.wikipedia.org/wiki/Artillery_sound_ranging); and, not read here, W. L. Bragg, A. H. Dowson and H. H. Hemming, *Artillery Survey in the First World War* (Field Survey Association, 1971) | The French first fielded sound ranging, Lucien Bull and Charles Nordmann recording microphones on film with a string galvanometer. Bragg was put to it for the British in mid-1915; the first British crews took a bearing on a gun's flash (flash-spotting) and timed the gap between flash and bang for its range. A gun's report had to be told from the crack of its shell; Tucker's hot-wire microphone (mid-1916), deaf to the high crack and alive to the low report, did it. The times a report reached a line of microphones gave bearings whose crossing found the gun, from 1917 to within 25–50 m. The Germans timed by stopwatch at three posts. |
+
+The sentence in the fire mission (src/firemission.js, *Ranging*) says only what is above: the burst is seen at
+once and heard seconds later, and the enemy's guns were found by timing their reports and taking bearings on
+their flashes.
+
 ## The free camera (src/main.js)
 
 - **Field glasses (`G`).** ×6 to begin with, as the observers' glasses elsewhere in the demonstration: the

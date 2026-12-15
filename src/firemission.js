@@ -66,7 +66,7 @@ export function fireMissionSteps({ BATTERIES, how }) {
       run: async (d) => {
         st.lo = null; st.hi = null;
         let r = st.yds, n = 0, msg = '';
-        await d.say(`No. 1 fires. The shell takes about <b>${d.tof()} seconds</b> to get there. Back at the observation post, the major watches for the burst.`);
+        await d.say(`No. 1 fires. The shell takes about <b>${d.tof()} seconds</b> to get there. Back at the observation post, the major watches for the burst. He will see it at once and hear it only seconds later, sound taking about ${RANGE.unit === 'yd' ? 'five seconds to the mile' : 'three seconds to the kilometre'}: by timing a gun’s report at a line of microphones, and taking bearings on its flash, each side found the other’s batteries.`);
         d.labels([]);
         await d.batteryView(1.2);
         let first = true;

@@ -101,7 +101,15 @@ export function ballisticsFor(spec) {
     const f = py / (py - y || 1);
     return { x: px + (x - px) * f, z: pz + (z - pz) * f, t };
   };
-  const b = { trajectory, table, qeToYards, yardsToQE, rangeMax, chargeFor, fly };
+  // What a day's wind (m/s, x and z), air (density against the table's standard) and charge (its muzzle
+  // velocity factor) do to a round laid by the table: metres over (+) or short, right (+) or left, and the
+  // range. Reversed, these are the corrections of the moment (src/main.js, syncMoment).
+  const dayEffect = (qe, ci, line, wx, wz, rho, mvF, nature) => {
+    const T = fly(qe, ci, line, 1, 0, 0, 0.02, 1, nature), A = fly(qe, ci, line, mvF, wx, wz, 0.02, rho, nature);
+    const fx = -Math.sin(line), fz = -Math.cos(line), dx = A.x - T.x, dz = A.z - T.z;
+    return { over: dx * fx + dz * fz, right: -dx * fz + dz * fx, range: Math.hypot(T.x, T.z) };
+  };
+  const b = { trajectory, table, qeToYards, yardsToQE, rangeMax, chargeFor, fly, dayEffect };
   cache.set(spec, b);
   return b;
 }

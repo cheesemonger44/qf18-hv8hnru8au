@@ -136,7 +136,7 @@ export class DetRim {
           const at = from.clone().lerp(to, walk);
           this.stand(a, at.x, at.z + 0.42, at.x - 1, at.z + 0.42); this.stand(b, at.x, at.z - 0.12, at.x - 1, at.z - 0.12);
           a.lean = b.lean = 0.12 + 0.3 * (1 - lift);
-          const mid = this.W(at.x - 0.38, 0.55 + 0.4 * lift, at.z + 0.15);
+          const mid = this.W(at.x - 0.45, 0.55 + 0.4 * lift, at.z + 0.15);   // (held out from the body, clear of their arms)
           const pose = d.carryPose || { p: new THREE.Vector3(), q: new THREE.Quaternion() };
           pose.p.copy(mid);
           pose.q.copy(tp.q).slerp(new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), V(0, 1, 0)), (1 - lift) * 0.999);
@@ -169,7 +169,12 @@ export class DetRim {
         this.stand(m, nl.x + 0.42, nl.z + 0.15, nl.x, nl.z); m.kneel = null; m.lean = 0.45;
         this.hands(m, nose.clone().add(V(0.03, 0.02, 0)), nose.clone().add(V(-0.03, -0.04, 0.02)), 0.8);
         look(m, nose); m.task = 'screws the fuze into the shell';
-      } else { look(m, cyc ? breech : m.idleLook([breech, ahead])); m.task = 'at the shell stack: fuzes'; }
+      } else {
+        // down on a knee at the stack, screwing the fuze into the next shell (as the 60-pounder's No. 9)
+        const st = d.stackFrom ? this.L(d.stackFrom) : STACKRIM, key = this.W(st.x + 0.08, 0.62 + Math.sin(this.t * 5) * 0.02, st.z - 0.05);
+        this.stand(m, st.x + 0.5, st.z - 0.2, st.x, st.z, 'R'); m.lean = 0.35;
+        this.hands(m, key, this.W(st.x + 0.12, 0.56, st.z + 0.03)); look(m, key); m.task = 'at the shell stack: fuzes the next shell';
+      }
     }
     // ---------------- the auxiliaires: the cases ----------------
     {
@@ -177,7 +182,7 @@ export class DetRim {
       this.stand(m9, ...POSTS.no9); this.stand(m8, ...POSTS.no8);
       if (cyc && inWin(T.cIssue, c)) {
         const cp = d.case.localToWorld(V(0, 0, -0.08));
-        this.stand(m9, BOXRIM.x - 0.35, BOXRIM.z + 0.35, BOXRIM.x, BOXRIM.z); m9.lean = 0.5;
+        this.stand(m9, BOXRIM.x - 0.35, BOXRIM.z + 0.35, BOXRIM.x, BOXRIM.z, 'R'); m9.lean = 0.3;   // (down on a knee to the open box)
         this.hands(m9, cp.clone().add(V(0.05, 0, 0)), cp.clone().add(V(-0.05, 0, 0)), 0.8);
         look(m9, cp); m9.task = 'takes a case from the box';
         this.stand(m8, BOXRIM.x + 0.45, BOXRIM.z - 0.1, BOXRIM.x, BOXRIM.z); look(m8, cp); m8.task = 'takes the case';

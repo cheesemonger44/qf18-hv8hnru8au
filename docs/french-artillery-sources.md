@@ -153,7 +153,7 @@ Fixed rounds, brass case, Poudre B (*BSP* in strips) with a black-powder primer 
 | Obus à balles à charge arrière mle 1897 | 7.25 kg | 241 balls | 0.69 kg | 530–535 m/s | FS-75; FS-ART |
 | Obus explosif mle 1915 (FN, GN) | 5.16 kg | 0.74 kg | 0.665 kg | as mle 1900 | FS-75 |
 | Empty case | 1.2 kg | | | | FS-75 |
-| Gas shell 1916 | **NOT FOUND** in a primary source (see "Not found") | | | | |
+| Obus spécial n° 5 (gas) | The H.E. shell with phosgene and tin tetrachloride (collongite), a 25 g burster; from February 1916 at Verdun (or December 1915). Modern histories and a specialist site, no period notice: `docs/fr75-notes.md`, "Gas shell" | | | | |
 
 Fuzes:
 - **Double-effect (time and percussion) fuze 22/31 mle 1897** for the shrapnel, set by the débouchoir
@@ -316,8 +316,9 @@ Barrel 3.25 m, 1,200 kg, breech mechanism 34.5 kg; carriage mle 1878 1,550 kg; i
 - Recoil and run-out times for any of the three guns.
 - The 75's range table figures (RT-1917 exists; read its page images) and the trajectories of the
   obus explosif mle 1900 by range.
-- The 1916 gas shells: the phosgene shell (*obus spécial n° 5*, "collongite") and the *n° 4* (vincennite),
-  their first use and whether at Verdun in 1916. Only Wikipedia's "after 1916 the 75 carried gas shells".
+- The 1916 gas shells: found in modern histories (`docs/fr75-notes.md`, "Gas shell"), but not in a period
+  notice: the *Conférence sur les obus spéciaux* (Ministère de l'Armement, 1917), the marking instruction
+  and its date, the shells' markings in 1916, and whether the *n° 4* was fired at Verdun in February 1916.
 - The service of the piece step by step (the French drill), beyond the vocabulary's list of posts and
   commands.
 - Battery establishment in men, horses and vehicles; the groupe's.

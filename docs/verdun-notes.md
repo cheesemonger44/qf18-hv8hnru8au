@@ -18,7 +18,7 @@ forts' churned ground).
 | 3,350 m | **The lost fort** on the far crest: a pentagonal mound over concrete in a dry ditch, turrets and observation cupolas, the barracks' front to the gorge (the side towards us), the whole churned into shell holes. A target: work for heavy howitzers; the 75s search its approaches | like Douaumont, taken in February 1916 and retaken in October |
 | Right, on the near ridge | **The fort still held**, its armoured observation post the OP for 3e batterie | like Souville, the high-water mark of the German advance in July 1916 |
 | Left | The ridge falls 105 m to the valley of the Meuse: the river, the canal beside it lined with poplars, the railway along the foot of the valley side | the right-bank heights stand above the Meuse valley |
-| Behind, down the valley | **The town**: roofs, the cathedral's two towers, the citadel's walls, 6 km behind the guns; not seen from them | |
+| Behind, down the valley | **The town** (`src/town.js`): the cathedral and the bishop's palace on the valley side, the citadel, the bastioned ramparts, close-packed roofs down to the Meuse and across it, the Chaussée gate, shelled; 6 km behind the guns, not seen from them | like Verdun in the summer of 1916 (below, "The town") |
 | The rear | "The road up from the town", the dump at the end of the 60 cm railway, the wagon lines, the dressing station (poste de secours), the narrow-gauge yard | everything came up the one road from Bar-le-Duc, the Voie Sacrée, by lorry, and by the metre-gauge Meusien railway beside it |
 
 The distances suit the 75: the lost fort at 3,350 m, the hostile battery at about 4,100 m, inside the
@@ -43,7 +43,7 @@ be checked before any figure from them goes into the map:
 - Where the woods stand (`woodZones`), and their names left off.
 - The forts' roads' courses.
 - The forts' size (150 m and 120 m to the ditch), shape and fittings; the number of shell holes on them.
-- The town's size and place; its buildings are blocks, to be seen from far off only.
+- The town's size and place, and the sizes and places of its buildings (below, "The town"); its houses are blocks, to be seen from far off only.
 - A fourth battery of 75s where the British maps have their howitzers, until the French howitzers are built.
 - The rear (dump, wagon lines, camp, yard) is laid out as on the chalk downs map.
 
@@ -223,3 +223,143 @@ line), which the observation posts must see. Measured after the change: the guns
 - WP-FLEURY: <https://en.wikipedia.org/wiki/Fleury-devant-Douaumont>
 - MENTALFLOSS-FLEURY: "The Tide Turns at Verdun" (secondary):
   <https://www.mentalfloss.com/article/84927/wwi-centennial-tide-turns-verdun>
+
+## Mist in the low ground
+
+`src/lowmist.js` (added to the weather's layer in `src/sky.js`, driven from `src/environment.js`). On a still,
+clear night the ground cools, the chilled air drains downhill and collects in the valley and the ravines, and
+it mists over there. At dawn the Meuse valley and the ravines lie under it while the ridges, the forts and the
+guns on the plateau stand above. The observers on the heights could not see the fall of shot in the ravines
+beneath them. The mist is thickest about sunrise. It thins and lifts as the sun warms the ground, and it is
+gone by the middle of the morning.
+
+### What the sources say
+
+- Radiation fog forms by surface cooling after sunset "in clear and calm conditions". It is commonest "in
+  valleys where cold air flows in and collects". Moderate to strong wind prevents it, and it is "thickest
+  shortly after sunrise" before the sun's warmth clears it. It can lie several hundred feet deep, and ground
+  fog only tens of centimetres (WP-FOG).
+- The Meuse holds such inversions: in December 1930, fog and a local temperature inversion in the Meuse valley
+  in Belgium held the smoke of the works along it for five days (WP-MEUSE-1930).
+- On the Somme on 1 July 1916, observation at dawn was hampered by patches of mist, and a river mist lay in
+  the valleys (WP-SOMME-D1; read in the fetch tool's summary, not checked word for word).
+- That the French attack of 24 October 1916 on Douaumont went in through thick fog is well known, but it was
+  not found in the page read for this pass and should be checked (e.g. MICHELIN-1919).
+
+### How it is drawn
+
+The mist is a fog relative to the ground under it, not sprites. A texture with one texel per 25 m holds two
+values. The first is the floor the mist lies on: the height of the stream bed or closed hollow that the ground
+there drains to. The second is how deep it can lie there, which is half the valley's depth below its lower
+rim, less 10 m. The shader integrates the density along each line of sight over four stretches, so the guns'
+observers (`env.opticalDepth`) lose what lies in it exactly as it is drawn. Smoke and bursts are veiled only
+by the part of the line of sight that runs through the mist, so a burst's cloud shows above the top.
+
+### ASSUMED
+
+- How deep: at most 60 m, which half-fills the Meuse valley (about 50 m on its floor). The ravines fill to
+  about 20–35 m and the shallow troughs of the plateau not at all. The density profile is thick at the bottom
+  with a fairly sharp top. At its thickest you see about 100 m at the bottom (density 0.03/m).
+- The amount: by the night's sky (clear 1, fair 0.8, overcast 0.25, rain 0.3, snow 0.15, the Mist weather 1.6).
+  By the season, from the long damp nights of October–November (1) to high summer (0.45–0.55), and dry
+  country × 0.35. A reported wind of about 2 m/s (4–5 mph) starts to thin it, and by 6½ m/s (15 mph) it is
+  gone: with the weathers' usual winds it is thick on a clear morning and thin on a fair one. Warm air, above
+  60°F, also thins it.
+- When: it forms from dusk and is thickest about sunrise. It thins, lifts off the ground and breaks into
+  patches as the sun climbs from 5° up, and is gone with the sun 26–36° up (about 9 o'clock on a summer
+  morning here; in late autumn, when the sun climbs less, by the time it is most of the way to noon's height).
+  Under the Mist weather it never quite clears.
+- Its patches drift at 0.6 of the surface wind's speed.
+
+### Sources
+
+- WP-FOG: <https://en.wikipedia.org/wiki/Fog> (radiation fog)
+- WP-MEUSE-1930: <https://en.wikipedia.org/wiki/1930_Meuse_Valley_fog>
+- WP-SOMME-D1: <https://en.wikipedia.org/wiki/First_day_on_the_Somme>
+
+## The town
+
+`src/town.js`, called from `src/verdun.js`. It stands where it always stood: down the valley behind the guns,
+centred about `MAP.town`, across the river and the canal, with the upper town on the valley side to the west.
+It is seen from the balloon, the heights and the free camera, never from the guns. It is built like Verdun in
+the summer of 1916, but it is not a plan of Verdun.
+
+### What the sources say
+
+- **Layout** (MICHELIN-1919, "A Visit to the City of Verdun"):
+  - The cathedral, the bishop's palace and the citadel are in the upper town. From the Place Chevert, "on the
+    right bank of the Meuse", there is a fine view of all three.
+  - The citadel's glacis "passes underneath the terraces of the Bishop's Palace". The citadel stands on the
+    site of St Vanne's abbey, on its hill.
+  - The Chaussée gate stands at the end of the Rue Chaussée, where the Chaussée bridge crosses the Meuse.
+    Leaving the town eastwards, you cross the Meuse and then the fortified enclosure.
+  - Three bridges are named: St Croix, Chaussée and Minimes.
+  - The lower town is "crowded with picturesque old streets and narrow bridges over the winding canals".
+  - The guide's photograph from a cathedral tower shows the Meuse, the Chaussée gate and, beyond them, a "Line
+    of trees marking the ramparts".
+- **The cathedral** (MICHELIN-1919):
+  - Romanesque, with two transepts and two apses. Its four towers with spires were lost after the fire of 1755,
+    and "Only the two western towers were replaced by the present large ones".
+  - The great choir ends in a polygonal apse. It is photographed "from the banks of the Meuse".
+  - It "did not greatly suffer" in 1916. It was badly damaged in April–May 1917, when the roof was destroyed.
+  - ENWP-CATHEDRAL gives it as about 94 m long, with a nave 12.4 m wide vaulted at 18.5 m.
+- **The bishop's palace**: built 1725–55 to plans by Robert de Cotte. It "has two terraces and a garden,
+  with a view over the whole town" (MICHELIN-1919). Its stone wings stand round a horseshoe court, and its
+  straight back front looks over the garden. It was a hospital in 1916 and was heavily damaged
+  (FRWP-PALAIS).
+- **The citadel**: the first was begun in 1552, and the second was Vauban's (1670–82). Of the abbey only "a
+  square Roman Tower of the 11th century remains". The guide has photographs of "The Citadel and St. Vanne
+  Tower, with wireless antenna" and "The Citadel buildings after the bombardments of 1916". It was "often a
+  target for the German heavy guns" (MICHELIN-1919). The underground citadel was dug in 1886–93 (FRWP-CITADELLE).
+- **The Chaussée gate**: built about 1380. "Its architecture recalls that of the Bastille", and the
+  bombardments did not damage it beyond shell splinters on its pediment (MICHELIN-1919). It has two round
+  towers 20 m high, crowned with crenellations and machicolations, joined by a portico (FRWP-CHAUSSEE).
+- **Shelling**: the systematic shelling began in February 1916, and the last residents were evacuated on the
+  25th (MICHELIN-1919). The guide's cover reads "VERDUN BURNING IN 1916 DURING BOMBARDMENT WITH INCENDIARY
+  SHELLS". Its 1916 photographs show ruins in the Rues Mazel, Châtel and St Esprit, below the cathedral, and
+  the Rue des Gros-Degrés "suffered greatly". After the war a quarter of the town was entirely destroyed and
+  half badly damaged (FRWP-VERDUN). That was by 1918; summer 1916 was earlier and less.
+
+### How it is drawn
+
+- **The ground**: past the close-in 10 m grid the ground is the coarse 200 m mesh (`buildTerrain`,
+  `src/ground.js`). The town is set on that mesh's surface, not on `H`, so nothing floats or sinks. The
+  coarse mesh cannot show the river's 70 m bed, so the river and canal in the town are drawn at the floor's
+  level between stone quays, held up by sluices where the ramparts cross them. A paved ground (streets and
+  courts) covers the inside of the walls, with a dark ditch outside them.
+- **The houses**: about 3,000, in blocks 30–70 m across between streets 5–10 m wide. Each block is turned a
+  little off the next, so the streets wander. Houses are 5½–9½ m wide and 8–15 m high (two to four storeys)
+  round the blocks' edges, with outbuildings in the courts. They climb the valley side in the upper town,
+  their downhill walls taller. Most roofs are of low-pitched red tile, as in Lorraine, and about a fifth are
+  of slate, the larger buildings among them.
+- **The monuments**: the cathedral on a terrace above the lower town, its great choir towards the river and
+  its two west towers 52 m above the terrace (ASSUMED), with belfry openings and low slate caps. The palace
+  beside it, with its terraces stepping down towards the river. The citadel's bastioned walls on the hill
+  to the south-west, with four barracks (one burnt out), St Vanne's tower and the wireless mast. The Chaussée
+  gate on the river, three bridges, three other churches, and three gates in the ramparts.
+- **The damage**: about one roof in twelve broken in, one house in thirty burnt out to its walls and a few
+  heaped as rubble. Three times as many are damaged in the old streets below the cathedral. One wing of the
+  palace has a broken roof. With "War elsewhere" on, smoke goes up from up to three burnt-out houses there
+  (the plumes of `fx.setPlumes`). No smoke rises from the chimneys: the town was empty.
+- **The cost**: about 70,000 triangles in four draw calls: the town, its ground, the trees (instanced) and
+  the small things (chimneys, parapets, merlons and the mast), which are drawn only within 2.5 km (a
+  `THREE.LOD`). This replaces about 520 houses in boxes, a nave, two towers and a ring of wall.
+
+### ASSUMED
+
+- Everything's size and place. The walled town is about 1.1 km across, as Verdun's was. The real upper town
+  stands about 30 m above the river. Here the valley side is steeper, so the cathedral terrace is about 15 m
+  up and the citadel 25–55 m.
+- The towers' height and caps, the palace's size, the citadel's barracks, the other churches' places, the
+  faubourg outside the east gate, the rates of damage, and where the damage is worst.
+- The canal through the town is the map's own canal, standing in for Verdun's arms of the Meuse.
+
+### Sources
+
+- MICHELIN-1919 (above): "A Visit to the City of Verdun" and the list of photographs, read in the Project
+  Gutenberg plain text.
+- ENWP-CATHEDRAL: <https://en.wikipedia.org/wiki/Verdun_Cathedral>
+- FRWP-PALAIS: <https://fr.wikipedia.org/wiki/Centre_mondial_de_la_paix> (the bishop's palace)
+- FRWP-CITADELLE: <https://fr.wikipedia.org/wiki/Citadelle_souterraine_de_Verdun>
+- FRWP-CHAUSSEE: <https://fr.wikipedia.org/wiki/Porte_Chauss%C3%A9e>
+- FRWP-VERDUN: <https://fr.wikipedia.org/wiki/Verdun>

@@ -329,6 +329,11 @@ export function buildMaterials() {
   // gas (the howitzer's chemical shell): grey, with a green band for a lethal filling and the red ring of a filled shell
   m.shellGas = new THREE.MeshStandardMaterial({ color: 0xc4c5bc, metalness: 0.2, roughness: 0.6, map: paintedMetal([138, 140, 134], 256, 10).map });
   m.greenBand = new THREE.MeshStandardMaterial({ color: 0x2f5a2c, roughness: 0.6 });
+  // the French special shell (obus spécial): painted green, with one white band for a non-persistent toxic
+  // such as the n° 5's phosgene (the marking notice quoted by guerredesgaz.fr; for 1916 ASSUMED:
+  // docs/fr75-notes.md, "Gas shell")
+  m.shellGasFr = new THREE.MeshStandardMaterial({ color: 0x55703f, metalness: 0.2, roughness: 0.6, map: shellPaint.map });
+  m.whiteBand = new THREE.MeshStandardMaterial({ color: 0xe6e4da, roughness: 0.6 });
   m.ghost = new THREE.MeshStandardMaterial({ color: 0x9aa58a, metalness: 0.2, roughness: 0.6, transparent: true, opacity: 0.18, depthWrite: false });
   m.spring = new THREE.MeshStandardMaterial({ color: 0x8c8a82, metalness: 0.9, roughness: 0.3 });
   m.oil = new THREE.MeshStandardMaterial({ color: 0x6a4a18, metalness: 0.1, roughness: 0.15, transparent: true, opacity: 0.55 });

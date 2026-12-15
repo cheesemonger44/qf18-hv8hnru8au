@@ -57,7 +57,7 @@ import { buildStoves } from './stoves.js';
 import { buildOldLine, OLD_NML, OLD_X0, OLD_X1, nearOldLine } from './oldline.js';
 import { MINES } from './mines.js';
 import { nearRoad } from './roadplan.js';
-import { AIR, setAir, weatherAir } from './air.js';
+import { AIR, STD, setAir, weatherAir } from './air.js';
 import { buildFirePlan, COLOURS as FP_COLOURS } from './fireplan.js';
 import { buildWear } from './wear.js';
 import { buildBalloons } from './balloons.js';
@@ -213,6 +213,7 @@ class LabelLayer {
     q$('[data-start="lay"] b').textContent = 'The 75 and how it is laid';
     q$('[data-start="lay"] small').textContent = 'At one 75: its long recoil, the spades, the sights and the range drum, the breech and the fuze setter, step by step.';
     q$('[data-start="barrage"] small').textContent = 'Three batteries of 75s lay a curtain of shrapnel and lift it forward, a hundred metres at a time, ahead of the infantry.';
+    $('ammo-gas').title = 'Obus spécial n° 5: phosgene with tin tetrachloride (collongite), fired by the 75s from February 1916; a small burster, percussion fuze';
   }
   for (const b of ['A', 'B', 'C', 'D']) {
     const B = BATTERIES[b], e = q$(`[data-pickbty="${b}"]`);
@@ -226,7 +227,7 @@ class LabelLayer {
   q$('#barrage-sec h3 small').textContent = ['A', 'B', 'C'].map((b) => BATTERIES[b].mark).join(', ').replace(/, (\S+)$/, ' and $1') + (fr ? ' batteries' : ' Batteries');
   q$('#barrage-sec .scope-note').innerHTML = `At zero the ${fr ? '75s' : '18-pounders'}' shrapnel comes down on the enemy's front trench, then lifts and creeps forward to a timetable. The infantry follow close behind it, and are into each trench before the defenders are up out of their dug-outs. Each gun fires on its own lane. (Or choose <b>The attack</b> above: the barrage, with the howitzers and heavies on their own tasks.)`;
   document.querySelectorAll('[data-lift]').forEach((b) => { b.textContent = `${b.dataset.lift} ${RANGE.abbr}`; });
-  $('k-qe').textContent = NATION.qe[0]; $('k-qe-tip').title = NATION.qe[1];
+  $('k-qe').textContent = NATION.qe[0]; $('k-qe-tip').title = NATION.qe[1]; $('btn-correct').textContent = NATION.corr;
   $('units-imperial').title = NATION.imperialTip;
   sel.addEventListener('change', () => {
     const url = new URL(location.href);
@@ -646,6 +647,7 @@ async function main() {
   // battery orders: range, angle of sight, deflection, ammunition, (howitzers) charge, and the line
   // the trails are laid on (bearing, radians; 0 = straight ahead, −z)
   const typeOf = (b) => BATTERIES[b].type;
+  const hasGas = (b) => (specs[typeOf(b)].natures || []).includes('gas');   // (whether its pieces fire gas shell)
   const balOf = (b) => ballisticsFor(specs[typeOf(b)]);
   const orders = {};
   for (const b of BATTERY_IDS) {
@@ -910,14 +912,14 @@ async function main() {
       }
     }
     // (with the howitzers on gas, the shrapnel or H.E. shown is the 18-prs' firing alongside them)
-    const shown = o.ammo === 'gas' ? (orders[unitBats().find((b) => typeOf(b) !== 'how45')] || o).ammo : o.ammo;
+    const shown = o.ammo === 'gas' ? (orders[unitBats().find((b) => orders[b].ammo !== 'gas')] || o).ammo : o.ammo;
     $('ammo-shrapnel').classList.toggle('on', shown === 'shrapnel');
     $('ammo-he').classList.toggle('on', shown === 'he');
-    const withHow = unitBats().some((b) => typeOf(b) === 'how45');
-    // gas shell: the howitzers' alone
-    $('ammo-gas').hidden = !withHow;
-    $('ammo-seg').classList.toggle('with-gas', withHow);
-    $('ammo-gas').classList.toggle('on', unitBats().some((b) => typeOf(b) === 'how45' && orders[b].ammo === 'gas'));
+    const withHow = unitBats().some((b) => typeOf(b) === 'how45'), withGas = unitBats().some(hasGas);
+    // gas shell: among the British field pieces the howitzers' alone; the French 75 had its own (obus spécial n° 5)
+    $('ammo-gas').hidden = !withGas;
+    $('ammo-seg').classList.toggle('with-gas', withGas);
+    $('ammo-gas').classList.toggle('on', unitBats().some((b) => hasGas(b) && orders[b].ammo === 'gas'));
     $('charge-seg').hidden = !withHow; $('charge-row').hidden = !withHow;
     document.querySelectorAll('#charge-seg button').forEach((b) => b.classList.toggle('on', withHow && +b.dataset.charge === orders.D.charge));
     // who fires, and what that means
@@ -941,6 +943,7 @@ async function main() {
       : bats.length === 4 ? `Fire the ${NATION.field.group}` : `Fire ${bats.map((b) => BATTERIES[b].mark).join(', ')}`;
     refreshBigLabels();
     if (HV) syncHeavy();
+    syncMoment();
     syncArm();
     syncPick();
     refreshStatus();
@@ -997,7 +1000,7 @@ async function main() {
         if (how) o.charge = bb.chargeFor(o.yds, o.ammo);
       }
     }
-    if (patch.ammo && (patch.ammo !== 'gas' || how)) o.ammo = patch.ammo;   // the 18-prs have no gas shell
+    if (patch.ammo && (patch.ammo !== 'gas' || hasGas(b))) o.ammo = patch.ammo;   // the 18-prs have no gas shell
     if (patch.aos !== undefined) o.aos = patch.aos;
     if (patch.defl !== undefined) o.defl = THREE.MathUtils.clamp(patch.defl, -S.travMax, S.travMax);
     if (patch.charge !== undefined && how) o.charge = patch.charge;
@@ -1281,7 +1284,7 @@ async function main() {
       let why = sightLine(op.eye, seen, env.opticalDepth, env.sky.haze);
       // in dry country, the dust of the bombardment hanging over the target (effects.js)
       if (!why && fx.dustAt) { const D = fx.dustAt(bp.x, bp.z), t = THREE.MathUtils.clamp((D - 3) / 6, 0, 1); if (Math.random() < t * t * (3 - 2 * t)) why = 'dust'; }
-      const rec = { id: p.id, b: p.battery, kind, along, lineDeg, up, why, wx: state.weather, barrage: inBarrage, night: env.sky.L.day < 0.25 };
+      const rec = { id: p.id, b: p.battery, kind, along, lineDeg, up, why, wx: env.mistLow > 0.05 && !['rain', 'snow'].includes(state.weather) ? 'mist' : state.weather, barrage: inBarrage, night: env.sky.L.day < 0.25 };
       op.log.unshift(rec);
       if (op.log.length > 7) op.log.pop();
       const w = obsWait.find((x) => x.p === p && x.op === op);
@@ -1902,7 +1905,7 @@ async function main() {
   // weather reports (Corrections of the moment). Cold, still air also holds the smoke low and long.
   const CLIMATE = MAP.climate || (MAP.summer ? { tempF: 63, swing: 9 } : { tempF: 44, swing: 7 });
   const fmtTemp = (f) => (units.metric ? `${Math.round((f - 32) * 5 / 9)}°C` : `${Math.round(f)}°F`);
-  const fmtBaro = (inHg) => (units.metric ? `${Math.round(inHg * 33.8639)} mb` : `${inHg.toFixed(2)} in`);
+  const fmtBaro = (inHg) => (!units.metric ? `${inHg.toFixed(2)} in` : NATION.id === 'french' ? `${Math.round(inHg * 25.4)} mm` : `${Math.round(inHg * 33.8639)} mb`);   // (the French barometer in millimetres)
   const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
   const airState = { manual: false, tempKey: null };
   const airNote = () => {
@@ -1916,6 +1919,7 @@ async function main() {
     $('air-note').innerHTML = `The air is ${dens === 0 ? 'at the standard density' : `${Math.abs(dens)}% ${dens > 0 ? 'denser' : 'thinner'} than standard`}, and the charges ${Math.abs(dmv) < 1 ? 'burn as standard' : `give ${fmtSpeed(Math.abs(dmv))} ${dmv < 0 ? 'less' : 'more'}`}. `
       + `Uncorrected, for the air alone, a round from ${P.id} at ${fmtYds(yds)} would fall <span>${Math.abs(d) < 12 ? 'about right' : `${fmtYds(Math.abs(d)).replace(/^0 /, '')} ${d < 0 ? 'short' : 'over'}`}</span>`
       + `${cond.correct ? '; the guns are laid to allow for it.' : '. <b>Corrections are off</b>: the guns are laid by the table as it stands.'}`;
+    syncMoment();
   };
   const syncAirUI = () => {
     $('sl-temp').value = String(AIR.tempF); $('v-temp').textContent = fmtTemp(AIR.tempF);
@@ -2041,7 +2045,7 @@ async function main() {
   };
   const setWar = (on) => {
     state.war = on;
-    fx.setPlumes(on ? PLUMES : []);
+    fx.setPlumes(on ? [...PLUMES, ...verdun.plumes] : []);   // (and the town burning: src/town.js)
     $('btn-war').classList.toggle('on', on);
     try { localStorage.setItem('qf.war', on ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
   };
@@ -2420,6 +2424,8 @@ async function main() {
   };
   // (whichever the piece you are with)
   const HVIEWS = new Proxy({}, { get: (_, k) => (HV && { gun60: HVIEWS60, bange155: HVIEWS155, rim155: HVIEWS_RIM }[HV.type] || HVIEWS6)[k] });
+  // the 155s' gas shell (docs/fr75-notes.md, "Gas shell")
+  const GAS155 = 'Obus spécial n° 5: phosgene with tin tetrachloride (collongite) in the steel shell, a small burster, percussion fuze. For the 155s from the second half of 1916';
   // what the page says of each kind of heavy piece
   const HUI = {
     how6: {
@@ -2443,7 +2449,7 @@ async function main() {
       t1: 'Canon de 155 L mle 1877 (de Bange)', t2: (no) => `on affût de siège et place mle 1877, wheel belts · ${NATION.piece(no)}, batterie de 155 L, ${NATION.heavy.arm}`,
       doc: (no) => `155 L de Bange · ${NATION.piece(no)}`, pick: () => '155 L de Bange', bore: 'Down the bore of the 155 L, from behind the open screw',
       reach: 'the 155 L', hint: 'A gun of 1877 with no recoil mechanism: the whole piece runs back on firing and is run up and relaid every round, about one a minute. Laid from the battery’s centre, its four guns parallel.',
-      ammo: [['he', 'Obus allongé', 'Obus allongé mle 1890, 43 kg, 10.3 kg of melinite, percussion fuze mle 1899/15']],
+      ammo: [['he', 'Obus allongé', 'Obus allongé mle 1890, 43 kg, 10.3 kg of melinite, percussion fuze mle 1899/15'], ['gas', 'Obus n° 5', GAS155]],
       charges: ['Normale', 'Renforcée'], chargeTip: 'Normal charge, 3.2 kg of Poudre B (470 m/s, 9,000 m); the stronger charge of 1915 (561 m/s, 11,900 m). Laid on a target, the battery takes the normal charge if it reaches, unless you choose one.',
       rangeMax: 11900,
     },
@@ -2451,7 +2457,7 @@ async function main() {
       t1: 'Obusier de 155 C mle 1904 TR (Rimailho)', t2: (no) => `quick-firing, on its wheels · ${NATION.piece(no)}, batterie de 155 C, ${NATION.heavy.arm}`,
       doc: (no) => `155 C Rimailho · ${NATION.piece(no)}`, pick: () => '155 C Rimailho', bore: 'Down the bore of the Rimailho, from behind the open screw',
       reach: 'the Rimailho', hint: 'The first quick-firing heavy howitzer: a recoil brake, a breech that opens itself as the barrel runs out, five or six rounds a minute. Meant for trenches and shelters, at short range. Laid from the battery\u2019s centre, its four howitzers parallel.',
-      ammo: [['he', 'Obus allongé', 'Obus allongé mle 1890, 43 kg, 10.3 kg of melinite, percussion fuze']],
+      ammo: [['he', 'Obus allongé', 'Obus allongé mle 1890, 43 kg, 10.3 kg of melinite, percussion fuze'], ['gas', 'Obus n° 5', GAS155]],
       charges: ['Réduite', 'Normale'], chargeTip: 'The charge in its brass case: 0.9 kg of Poudre B (263 m/s, assumed), or 1.1 kg (291 m/s, 6,280 m). The full charge broke breeches and rods, and was avoided: in practice the range was about 4,000 m. Laid on a target, the battery takes the reduced charge if it reaches, unless you choose one.',
       rangeMax: 6280,
     },
@@ -2483,6 +2489,45 @@ async function main() {
     }
     return null;
   };
+  // The corrections of the moment for the orders shown (docs/weather-notes.md): what the last weather
+  // report's wind and air do to a round laid by the range table, reversed, in the army's own terms: the
+  // British a range in yards and a switch in minutes, the French metres and millièmes (1/6400 of a circle,
+  // AF-1918 par. 15). Laid without them (Weather › Air and wind), the rounds fall off by as much.
+  function syncMoment() {
+    const el = $(HV ? 'hv-corr' : 'corr-note');
+    if (!el || !P) return;
+    let bal, qe, ci, line, nat;
+    if (HV) { bal = hbat.B; qe = hbat.qe0 ?? hbat.qe; ci = hbat.charge; line = hbat.line0 || 0; nat = hbat.ammo; }
+    else {
+      const b = leadBattery(), o = orders[b];
+      bal = balOf(b); ci = typeOf(b) === 'how45' ? o.charge : 0; nat = o.ammo;
+      qe = bal.yardsToQE(o.yds, ci, nat) + (o.aos || 0); line = (o.bearing || 0) - (o.defl || 0) * Math.PI / 180;
+    }
+    const w = cond.reported, RA = cond.airReported, e = bal.dayEffect(qe, ci, line, w.x, w.z, RA.rho, RA.mvF, nat);
+    const fr = NATION.id === 'french', num = (v) => Math.round(v).toLocaleString(NATION.locale);
+    const ang = (deg) => {   // (deg: + right)
+      const m = fr ? Math.round(Math.abs(deg) * 6400 / 360) : Math.round(Math.abs(deg) * 12) * 5;
+      return !m ? '' : `${fr ? `${m} millième${m > 1 ? 's' : ''}` : m < 60 ? `${m}′` : fmtAngle(deg, 5, ' ')} ${deg > 0 ? 'right' : 'left'}`;
+    };
+    const over = Math.round(e.over * PER_M / 25) * 25, right = e.right / Math.max(1, e.range) * 180 / Math.PI;
+    const ms = Math.hypot(w.x, w.z), from = (Math.atan2(w.z, w.x) * 180 / Math.PI + 360) % 360;
+    const pt = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(from / 22.5) % 16];
+    const t = AIR.tempF, C = Math.round((t - 32) * 5 / 9);
+    const wx = ms < 0.5 ? 'no wind' : `the wind ${fr ? `${Math.round(ms)} m/s` : fmtWind(ms / 0.447)} from the ${pt}`;
+    const air = fr ? `${C}°C, ${Math.round(AIR.inHg * 25.4)} mm (a litre of air ${num(STD.litre * RA.rho)} mg)`
+      : units.metric ? `${C}°C, ${Math.round(AIR.inHg * 33.8639)} mb` : `${Math.round(t)}°F, ${AIR.inHg.toFixed(2)} in`;
+    const name = NATION.corr;
+    if (cond.correct) {
+      const c = [over ? `${over < 0 ? '+' : '−'}${num(Math.abs(over))} ${RANGE.abbr}` : '', ang(-right)].filter(Boolean).join(', ') || 'nil';
+      el.innerHTML = `${name}: <span>${c}</span>, for ${wx}, ${air}`;
+    } else {
+      const f = [over ? `${num(Math.abs(over))} ${RANGE.abbr} ${over > 0 ? 'over' : 'short'}` : '', ang(right)].filter(Boolean).join(', ');
+      el.innerHTML = `${name} not applied: laid by the table alone, the rounds fall ${f ? `about <span>${f}</span>` : 'about where the table puts them'} (${wx}, ${air})`;
+    }
+    el.classList.toggle('warn', !cond.correct && !!(over || ang(right)));
+    el.title = fr ? 'From the météo, every four hours from the army’s and corps’ meteorological stations: the ballistic wind, and the temperature and barometer as the weight of a litre of air, against the range table’s 15°C, 750 mm (1,208 mg) and no wind; the powder taken at the air’s temperature. The battery adds them to the range (metres) and the deflection (millièmes) it is ordered.'
+      : 'From the meteor telegram (the wind and temperature aloft) and the battery’s own barometer, against the range table’s standard day: 60°F, 30 in, no wind; the cordite taken at the air’s temperature. The battery adds them to the range and line it is ordered.';
+  }
   function syncHeavy() {
     const b = hbat, t = b.target, fmt = (x) => Math.round(x / 25 * 25).toLocaleString(NATION.locale), TY = b.TY, U = hui();
     const cname = U.charges[b.charge] || String(b.charge + 1);
@@ -2501,7 +2546,7 @@ async function main() {
     $('hv-qe').innerHTML = `${b.qe.toFixed(1)}°<small>${chW(cname)}</small>`;
     $('hv-tof').textContent = b.fuzeT ? `${b.tof.toFixed(1)} s, fuze` : `${b.tof.toFixed(0)} s`;
     $('hv-note').textContent = b.rangeYds > b.maxYds ? `Out of range: ${U.reach} reaches about ${fmt(b.maxYds)} ${RANGE.abbr} with its full charge.`
-      : `${t.id ? `Laid on the ${t.name.toLowerCase()}` : 'Laid by range and line'}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} ${RANGE.abbr} inside its reach. ` + (cond.correct ? 'Corrected for the wind and the air.' : 'Corrections off: laid by the table alone.');
+      : `${t.id ? `Laid on the ${t.name.toLowerCase()}` : 'Laid by range and line'}, ${Math.round(b.rangeYds / 25) * 25 > 0 ? fmt(Math.round((b.maxYds - b.rangeYds) / 25) * 25) : 0} ${RANGE.abbr} inside its reach.`;   // (the corrections of the moment: syncMoment)
     document.querySelectorAll('[data-hinterval]').forEach((e) => e.classList.toggle('on', +e.dataset.hinterval === state.hInterval));
     document.querySelectorAll('[data-hammo]').forEach((e) => e.classList.toggle('on', e.dataset.hammo === (hbat.ammo || 'he')));
     document.querySelectorAll('[data-hcharge]').forEach((e) => e.classList.toggle('on', e.dataset.hcharge === 'auto' ? hbat.chargeFixed == null : +e.dataset.hcharge === hbat.charge && hbat.chargeFixed != null));
@@ -2597,7 +2642,7 @@ async function main() {
   }
   // ---------------- the fire plan (src/fireplan.js): every battery, its own target and rate ----------------
   {
-    const NAT = { qf18: [['shrapnel', 'Shrapnel'], ['he', 'H.E.']], fr75: [['shrapnel', 'Shrapnel'], ['he', 'H.E.']], how45: [['shrapnel', 'Shrapnel'], ['he', 'H.E.'], ['gas', 'Gas']] };
+    const NAT = { qf18: [['shrapnel', 'Shrapnel'], ['he', 'H.E.']], fr75: [['shrapnel', 'Shrapnel'], ['he', 'H.E.'], ['gas', 'Gas']], how45: [['shrapnel', 'Shrapnel'], ['he', 'H.E.'], ['gas', 'Gas']] };
     const field = BATTERY_IDS.map((b) => ({
       id: b, short: BATTERIES[b].mark, chip: BATTERIES[b].mark[0], name: BATTERIES[b].name.replace(' (Howitzer)', ''), sub: BATTERIES[b].sub, kind: typeOf(b) === 'how45' ? 'how45' : 'field',
       pieces: brigade.of(b), centre: layout.centres[b], natures: NAT[typeOf(b)],
@@ -3670,7 +3715,7 @@ async function main() {
     shells.wind.copy(wind.aloft);
     WIND.copy(wind.surface);
     cond.reportT += dt;
-    if (cond.reportT > 150) { cond.reportT = 0; cond.reported.copy(wind.aloft); brigade.relayAll(); if (heavies) heavies.relay(); }
+    if (cond.reportT > 150) { cond.reportT = 0; cond.reported.copy(wind.aloft); brigade.relayAll(); if (heavies) heavies.relay(); syncMoment(); }
     // the sun's shadow map covers a few metres round whatever you are looking at
     const sf = state.camMode === 'orbit' ? controls.target
       : state.camMode === 'free' ? tmpV.set(0, 0, -12).applyQuaternion(camera.quaternion).add(camera.position).setY(0).clone()

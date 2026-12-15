@@ -122,3 +122,50 @@ simply overlapped, parapet over trench.
 - **Not done**: a junction is modelled as an opening in the fire trench's wall with flat ends; the fillet of
   earth where two sloping walls meet is not shaped, and a hairline gap can show at its corners close to.
 
+
+## The wire redrawn (14 Dec 2026)
+
+The user found the German wire "too black, thick and artificial", and disliked how it rendered in. What was
+wrong: every strand beyond 50 m was a one-pixel line at 80% opacity in near-black, so a belt 30 yds deep, seen
+edge-on, became a solid black stripe at any range; the strands shimmered as the camera moved; the far "haze"
+was switched on and off whole 300 m chunks at a time at 800 m, and the close-up wire appeared over the lines
+at 50 m, so belts popped in. The pickets were near-black too.
+
+### Sources
+
+| Key | Source | What it gave |
+|---|---|---|
+| MASEFIELD | John Masefield, *The Old Front Line* (Macmillan, 1917), pp. 87–88, as quoted in Wikipedia, [Barbed wire](https://en.wikipedia.org/wiki/Barbed_wire) (WWI section). Read second-hand; the book itself not read here. | The enemy wire "deep, thick, and securely staked with iron supports"; a "thick web, about four feet high and from thirty to forty feet across"; the supports "either crossed like the letter X, or upright, with loops to take the wire and shaped at one end like corkscrews"; the wire as thick as "two twisted rope yarns", "some sixteen barbs to the foot"; ours galvanised and grey, theirs "not being galvanized, rusted to a black color, and shows up black at a great distance". |
+| WIKI-SCREW | Wikipedia, [Screw picket](https://en.wikipedia.org/wiki/Screw_picket) | Screw pickets introduced about 1915 in place of timber posts, screwed in silently, with eyes for the wire (secondary, uncited for the date). |
+
+Also NIOTW and WYNNE (above). Not found: a German regulation of 1916 on the wire, or IWM photograph captions
+(the IWM site refused automated reading).
+
+### What changed (src/wire.js only)
+
+- **Colour.** Theirs is now a dark rust brown-grey close to, ours zinc grey as before; pickets weathered timber
+  and rusted iron, no longer near-black. Masefield's "black at a great distance" is kept as the belt seen as a
+  mass far off (a darker band than the ground), not as the colour of each strand. That rust reads brown close to
+  is ASSUMED (the colour of rusted iron), as are all the shades.
+- **Fineness.** A strand is drawn at its true size where it is bigger than a pixel, and beyond that a pixel
+  wide but only as dark as the share of the pixel it would cover (lifted a little to the power ¾, as the eye
+  sees faint lines). Strand over strand, a belt builds up into a see-through brownish haze instead of a stripe,
+  and nothing thin shimmers. Since a real belt held many more wires than are drawn ("double and triple
+  thickness"), each line stands for more as the strands merge: 9 mm close to, up to 3 cm where a pixel is
+  22 cm across (ASSUMED, matched by eye). Pickets are widened and faded the same way.
+- **No popping.** Close-up wire (5 mm twisted strand with barbs) gives way to lines between 12 and 20 m, the
+  two matched so the change cannot be seen; lines and pickets fade out between 560 and 790 m while the far band
+  (now faint, 45% at most, rust brown) fades in between 260 and 620 m; chunks are built before they show. These
+  distances are as the naked eye sees: through field glasses (the OPs' ×6) the wire stays wire six times as
+  far, and chunks in view are built that much farther out. Chunks the camera lands among (within 250 m) are
+  built at once.
+- **Shape.** Theirs on round iron screw pickets and, one in four (ASSUMED share), pairs of stakes crossed like
+  an X (MASEFIELD); six wires along each row (was four) and over twice as much loose wire thrown over ("double
+  and triple thickness", WYNNE), in loops of every size; strands sag and kink irregularly, more where cut. Cut
+  stretches are torn by one or two bursts each, 3 to 6 m across (ASSUMED), pickets gone or flat at the centre
+  and leaning round it, so a shelled belt shows holes, not an even thinning.
+- **Cost.** Lines and pickets are still one merged mesh each per 300 m chunk; the close-up wire is built only
+  within 45 m (was 50 m plus) and casts no shadow (a 5 mm strand's shadow only flickered in the shadow map).
+
+The wire-cutting score of the fire plan (src/fireplan.js) is unchanged: the wire's cut state is drawn, not
+changed by fire.

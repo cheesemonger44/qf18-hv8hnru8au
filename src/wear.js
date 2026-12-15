@@ -5,10 +5,12 @@
 //     photographs of the time they were one of the two signs that a battery was in action (the other, its
 //     tracks): "Another indication is the blast marks in front of the gun muzzles" (Ives, Airplane
 //     Photography, 1920, on reading the photographs of 1917–18; docs/ground-notes.md). Here each gun has
-//     been in action some days (its marks already half made) and they darken as it fires. Their size and
-//     shape are ASSUMED: no source measures one.
+//     been in action some days (its old mark already made, weathered) and a fresh one, sootier, builds up
+//     over it as it fires, the grass blown flatter and scoured away close in (wearAt): faster for a bigger
+//     gun and a heavier charge. The howitzers', fired high over the parapet, are shorter, wider and burnt
+//     hardest close in. Their size, shape and how fast they build are ASSUMED: no source measures one.
 //   · Footpaths. Men walk the shortest way, not the way the duckboards go: from each gun pit to its
-//     detachment's dug-out and to the ammunition store, from the dump by the wagons' track to the stores
+//     detachment's dug-out and to the ammunition store, from pit to pit, from the guns to the command post, from the dump by the wagons' track to the stores
 //     (the rounds were carried up by hand, at night), from the command post back to the track, and out to
 //     the latrine. Worn through the grass to bare earth where most used, faint where least. A position could
 //     not be hidden "without the position being given away in the air photograph by tracks and gun pits"
@@ -24,6 +26,7 @@ import { H } from './ground.js';
 import { MAP } from './maps.js';
 import { BATTERIES, GUN_INTERVAL, GUNS_PER_BATTERY } from './positions.js';
 import { lcg } from './util.js';
+import { buildEmpties } from './empties.js';
 
 const PX = 8;                                  // texels to the metre
 const AREAS = [], FANS = [];
@@ -38,26 +41,28 @@ export function wearAt(x, z) {
     const dx = x - a.ox, dz = z - a.oz, u = dx * a.c - dz * a.s, w = dx * a.s + dz * a.c;
     if (u < a.u0 || u >= a.u1 || w < a.w0 || w >= a.w1) continue;
     const i = Math.floor((u - a.u0) * PX), j = Math.floor((w - a.w0) * PX);
-    path = Math.max(path, a.mask[j * a.W + i] / 255);
+    path = Math.max(path, Math.min(1, a.mask[j * a.W + i] / 170));
   }
   for (const f of FANS) {
     const dx = x - f.x, dz = z - f.z, r = Math.hypot(dx, dz);
     if (r > f.L || r < 0.3) continue;
-    const off = Math.abs(Math.atan2(dx * f.fz - dz * f.fx, dx * f.fx + dz * f.fz));   // off the line of fire
-    blast = Math.max(blast, (1 - smooth(f.half * 0.6, f.half, off)) * (1 - smooth(f.L * 0.55, f.L, r)));
+    const off = Math.abs(Math.atan2(dx * f.fz - dz * f.fx, dx * f.fx + dz * f.fz)), across = 1 - smooth(f.half * 0.6, f.half, off);   // off the line of fire
+    blast = Math.max(blast, across * (1 - smooth(f.L * 0.55, f.L, r)) * (0.6 + 0.4 * f.k));
+    path = Math.max(path, across * (1 - smooth(f.L * f.core * 0.6, f.L * f.core, r)) * (0.8 + 0.2 * f.k));   // (scoured bare close in)
   }
   return { path, blast };
 }
 
 // the blast mark's texture, in (across the fan, out from the muzzle): soot and bare earth close in, the
 // grass beaten flat and bleached further out, in streaks along the rays of the blast
-function fanTexture() {
+// (fresh: the soot of the latest rounds, blacker and closer in, over the old mark)
+function fanTexture(fresh = false) {
   const W = 128, Hh = 256;
   const c = document.createElement('canvas'); c.width = W; c.height = Hh;
-  const g = c.getContext('2d'), rand = lcg(4471);
+  const g = c.getContext('2d'), rand = lcg(fresh ? 4473 : 4471);
   // scorched and scoured close in; beyond it the grass beaten flat and bleached; neither even
-  const scorch = MAP.dry ? [92, 80, 62] : MAP.summer ? [62, 52, 38] : [40, 33, 26];
-  const pale = MAP.dry ? [120, 106, 82] : MAP.summer ? [100, 92, 60] : [80, 72, 52];
+  const scorch = fresh ? [24, 21, 19] : MAP.dry ? [92, 80, 62] : MAP.summer ? [62, 52, 38] : [40, 33, 26];
+  const pale = fresh ? (MAP.dry ? [150, 132, 100] : MAP.summer ? [132, 118, 72] : [104, 94, 62]) : MAP.dry ? [120, 106, 82] : MAP.summer ? [100, 92, 60] : [80, 72, 52];
   // value noise on a coarse grid, smoothly interpolated (blotches a metre or two across)
   const noise = (gw, gh, seed) => {
     const r = lcg(seed), v = Array.from({ length: (gw + 1) * (gh + 1) }, r);
@@ -67,7 +72,7 @@ function fanTexture() {
       return (at(i, j) * (1 - sx) + at(i + 1, j) * sx) * (1 - sy) + (at(i, j + 1) * (1 - sx) + at(i + 1, j + 1) * sx) * sy;
     };
   };
-  const blot = noise(6, 14, 91), fine = noise(24, 48, 92), reach = noise(12, 1, 93);
+  const blot = noise(6, 14, fresh ? 95 : 91), fine = noise(24, 48, 92), reach = noise(12, 1, fresh ? 96 : 93);
   const streak = new Float32Array(W);
   for (let i = 0; i < W; i++) streak[i] = 0.55 + 0.45 * rand();
   for (let k = 0; k < 2; k++) for (let i = 1; i < W - 1; i++) streak[i] = (streak[i - 1] + streak[i] * 2 + streak[i + 1]) / 4;
@@ -76,12 +81,12 @@ function fanTexture() {
     const u = x / (W - 1), v = y / (Hh - 1);                       // across, out
     const end = 0.55 + 0.45 * reach(u, 0);                         // (each ray reaches its own distance)
     const edge = smooth(0, 0.35, u) * smooth(0, 0.35, 1 - u) * (1 - smooth(end * 0.6, end, v));
-    const soot = (1 - smooth(0.3, 0.75, v)) * (0.6 + 0.6 * blot(u, v));
+    const soot = (1 - smooth(fresh ? 0.18 : 0.3, fresh ? 0.55 : 0.75, v)) * (0.6 + 0.6 * blot(u, v));
     const k = Math.min(1, soot), n = 0.8 + 0.4 * fine(u, v);
     const o = (y * W + x) * 4;
     for (let ch = 0; ch < 3; ch++) d[o + ch] = (pale[ch] * (1 - k) + scorch[ch] * k) * n;
     const a = edge * streak[x] * (0.35 + 0.65 * blot(u, v * 1.3)) * (0.5 + 0.5 * k) * (0.75 + 0.5 * fine(u, v));
-    d[o + 3] = Math.min(255, a * 290);
+    d[o + 3] = Math.min(255, a * (fresh ? 560 : 480));
   }
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -116,10 +121,10 @@ export function buildWear(scene, { brigade, heavies, craters }) {
           const u = ua + (ub - ua) * f + nu * wob, w = wa + (wb - wa) * f + nw * wob;
           const [x, y] = toPx(u, w);
           // the trodden edge, and the bare earth down the middle
-          g.fillStyle = `rgba(${earth[0]},${earth[1]},${earth[2]},${0.05 * use})`;
+          g.fillStyle = `rgba(${earth[0]},${earth[1]},${earth[2]},${0.07 * use})`;
           g.beginPath(); g.ellipse(x, y, wd * 1.4 * PX, wd * 1.1 * PX, rand() * 3, 0, 6.3); g.fill();
           const kk = 0.8 + 0.35 * rand();
-          g.fillStyle = `rgba(${earth[0] * kk | 0},${earth[1] * kk | 0},${earth[2] * kk | 0},${0.22 * use})`;
+          g.fillStyle = `rgba(${earth[0] * kk | 0},${earth[1] * kk | 0},${earth[2] * kk | 0},${0.32 * use})`;
           g.beginPath(); g.ellipse(x + (rand() - 0.5) * 2, y + (rand() - 0.5) * 2, wd * 0.5 * PX * (0.7 + 0.5 * rand()), wd * 0.35 * PX, rand() * 3, 0, 6.3); g.fill();
         }
         along += L;
@@ -166,7 +171,10 @@ export function buildWear(scene, { brigade, heavies, craters }) {
       paths.push({ pts: [[gx + 0.3, 4.0], [gx - I / 2 - 0.5, 4.3]], k: 1 });                                      // to the dug-out
       if (n < GUNS_PER_BATTERY) paths.push({ pts: [[gx - 0.6, 4.2], [gx - I / 2 + 1.5, 7.0], [gx - I / 2 - 0.36, 8.7]], k: 0.9 });   // to the store
       paths.push({ pts: [[gx + 0.8, 4.4], [gx + 2.6, 8.8]], k: 0.5, wd: 0.55 });                                // a short cut to the walk
+      if (n < GUNS_PER_BATTERY) paths.push({ pts: [[gx - 1.5, 4.6], [gx - I / 2, 5.6], [gx - I + 1.5, 4.6]], k: 0.6, wd: 0.6 });   // to the next pit
     }
+    // from the right of the line to the command post
+    paths.push({ pts: [[1.6, 4.4], [9, 6.5], [17, 11.5], [24.5, 15]], k: 0.75 });
     // beside the duckboards (men step off them to pass)
     const x0 = -(GUNS_PER_BATTERY - 1) * I - 3;
     paths.push({ pts: [[x0, 10.5], [-I, 10.6], [I * 0.5, 10.4], [22, 10.5]], k: 0.35, wd: 0.5 });
@@ -195,6 +203,7 @@ export function buildWear(scene, { brigade, heavies, craters }) {
     const umin = Math.min(...us), umax = Math.max(...us);
     const paths = [];
     for (const u of us) paths.push({ pts: [[u, 4.5], [u + 1.5, 10]], k: 0.9 });
+    for (let i = 0; i + 1 < us.length; i++) paths.push({ pts: [[us[i] - 2.5, 5], [(us[i] + us[i + 1]) / 2, 6.5], [us[i + 1] + 2.5, 5]], k: 0.55, wd: 0.6 });   // pit to pit
     paths.push({ pts: [[umin - 4, 10.5], [(umin + umax) / 2, 11], [umax + 4, 10.5]], k: 0.8, wd: 0.8 });
     paths.push({ pts: [dump, [dump[0] - 4, (dump[1] + 11) / 2], [(umin + umax) / 2 + 3, 11]], k: 1.1, wd: 0.9 });
     const lat = [umin - 16, 32];
@@ -206,13 +215,16 @@ export function buildWear(scene, { brigade, heavies, craters }) {
   // ---- the blast marks, a fan to each gun ----
   // L: how far the mark reaches from the muzzle; half: its half-angle (ASSUMED: the 60-pounder's long
   // reach is its heavy charge low over the ground; the howitzers', fired high, the shortest)
-  const SIZE = { qf18: [15, 0.5], how45: [10, 0.6], how6: [14, 0.6], gun60: [24, 0.42], bange155: [27, 0.42], rim155: [15.5, 0.55] };
-  const fanTex = fanTexture();
-  const fanGeo = (L, half) => {
+  // core: the share of it scoured bare (more as the rounds are fired); burn: how hard the soot lies close in
+  // (the howitzers' blast, fired high, strikes the ground short and steep); rate: the rounds that bring the
+  // fresh mark most of the way (the heavier the charge, the fewer)
+  const SIZE = { qf18: [15, 0.5, 0.35, 1, 70], fr75: [15, 0.5, 0.35, 1, 70], how45: [9, 0.62, 0.5, 1.5, 60], how6: [12, 0.62, 0.5, 1.5, 30], gun60: [24, 0.42, 0.3, 1, 30], bange155: [27, 0.42, 0.3, 1, 30], rim155: [13, 0.6, 0.5, 1.5, 35] };
+  const fanTex = fanTexture(), freshTex = fanTexture(true);
+  const fanGeo = (L, half, burn) => {
     const NA = 10, NR = 8, v = [], uvs = [], idx = [];
     for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) {
       const a = -half + (2 * half * i) / NA, r = 0.4 + (L - 0.4) * (j / NR);
-      v.push(Math.sin(a) * r, 0, -Math.cos(a) * r); uvs.push(i / NA, 1 - j / NR);
+      v.push(Math.sin(a) * r, 0, -Math.cos(a) * r); uvs.push(i / NA, 1 - Math.pow(j / NR, burn));
     }
     for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b2 = a + NA + 1; idx.push(a, a + 1, b2, a + 1, b2 + 1, b2); }
     const g = new THREE.BufferGeometry();
@@ -221,18 +233,18 @@ export function buildWear(scene, { brigade, heavies, craters }) {
   };
   const byId = new Map();
   const _m = new THREE.Vector3();
-  const addFan = (id, type, mx, mz, yaw) => {
-    const [L, half] = SIZE[type] || SIZE.qf18;
-    const geo = fanGeo(L, half), pos = geo.attributes.position, c = Math.cos(yaw), s = Math.sin(yaw);
+  const addFan = (id, type, mx, mz, yaw, piece) => {
+    const [L, half, core, burn, rate] = SIZE[type] || SIZE.qf18;
+    const geo = fanGeo(L, half, 1 / burn), pos = geo.attributes.position, c = Math.cos(yaw), s = Math.sin(yaw);
     for (let i = 0; i < pos.count; i++) {
       const lx = pos.getX(i), lz = pos.getZ(i), x = mx + lx * c + lz * s, z = mz - lx * s + lz * c;
       pos.setXYZ(i, x, H(x, z) + 0.045, z);
     }
     geo.computeVertexNormals();
-    const mat = decalMat(fanTex, { opacity: 0.6 });
-    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.renderOrder = 1; m.matrixAutoUpdate = false;
-    group.add(m);
-    const f = { id, x: mx, z: mz, fx: -s, fz: -c, L, half, mat, n: 0 };
+    // the old mark, and the fresh one over it, which builds up as the gun fires
+    const mat = decalMat(fanTex, { opacity: 0.85 }), fresh = decalMat(freshTex, { opacity: 0 });
+    for (const [mm, o] of [[mat, 1], [fresh, 2]]) { const m = new THREE.Mesh(geo, mm); m.receiveShadow = true; m.renderOrder = o; m.matrixAutoUpdate = false; group.add(m); }
+    const f = { id, x: mx, z: mz, fx: -s, fz: -c, L, half, core, rate, mat, fresh, piece, n: 0, k: 0 };
     FANS.push(f); byId.set(id, f);
   };
   scene.updateMatrixWorld(true);
@@ -240,21 +252,30 @@ export function buildWear(scene, { brigade, heavies, craters }) {
   // degrees either side of it, and the mark is the sum of all its rounds)
   for (const p of brigade ? brigade.pieces : []) {
     p.gun.muzzle.getWorldPosition(_m);
-    addFan(p.id, p.type, p.x, p.z - Math.max(1.2, Math.hypot(_m.x - p.x, _m.z - p.z)), 0);
+    addFan(p.id, p.type, p.x, p.z - Math.max(1.2, Math.hypot(_m.x - p.x, _m.z - p.z)), 0, p);
   }
   for (const p of heavies ? heavies.pieces : []) {
     p.gun.muzzle.getWorldPosition(_m);
     const d = Math.max(1.2, Math.hypot(_m.x - p.x, _m.z - p.z));
-    addFan(p.id, p.type, p.x - Math.sin(p.yaw) * d, p.z - Math.cos(p.yaw) * d, p.yaw);
+    addFan(p.id, p.type, p.x - Math.sin(p.yaw) * d, p.z - Math.cos(p.yaw) * d, p.yaw, p);
   }
+  const empties = buildEmpties(group, { brigade, heavies });   // the fired cases and the packing, heaped by each gun (src/empties.js)
 
-  return {
+  const api = {
     group,
     latrines: AREAS.map((a) => a.latrine).filter(Boolean),
-    // a gun has fired: its mark a little darker (half there already; most of the way after a day's firing)
+    // a gun has fired: its fresh mark a little darker, the more for a heavier charge (the 4.5-in's charges
+    // 1–5: src/piece.js); its case and packing on the heaps
     fired(id) {
+      empties.fired(id);
       const f = byId.get(id); if (!f) return;
-      f.n++; f.mat.opacity = 0.6 + 0.4 * (1 - Math.exp(-f.n / 50));
+      const p = f.piece, w = p && p.type === 'how45' ? 0.4 + 0.6 * ((p.charge ?? 4) + 1) / 5 : 1;
+      f.n += w; f.k = 1 - Math.exp(-f.n / f.rate);
+      f.fresh.opacity = 0.9 * f.k; f.mat.opacity = 0.85 + 0.15 * f.k;
     },
+    marks: (id) => { const f = byId.get(id); return f && { n: f.n, k: f.k }; },
+    empties,
   };
+  group.userData.api = api;   // (for the console: scene.getObjectByName('wear').userData.api)
+  return api;
 }

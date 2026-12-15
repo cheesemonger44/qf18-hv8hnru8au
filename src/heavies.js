@@ -34,6 +34,7 @@ import { buildRim155, R155, recoilLengthRim } from './heavy/rim155.js';
 import { DrillRim } from './heavy/drillrim.js';
 import { DetRim, NAMESRIM, STACKRIM, BOXRIM } from './heavy/crewrim.js';
 import { mulberry, freeRecoil, recoilCycle, rollWheels } from './util.js';
+import { bagLayer } from './sandbags.js';
 
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
 // The 6-in H.E. burst and crater against the 4.5-in's (4.3 lb of amatol: a crater about 3 m across and
@@ -162,6 +163,9 @@ export const RIM_SPEC = {
   law: law60, muzzleH: R155.trunY, calibH: R155.trunY, elevMax: R155.elevMax, tableStep: 0.05,
 };
 
+// The 155s' gas shell, the obus spécial n° 5 (phosgene), from the second half of 1916 (docs/fr75-notes.md,
+// "Gas shell"): its puff and crater as the 6-in's, a shell of much the same weight (ASSUMED)
+const GAS155 = { size: 1.42, crater: { r: 0.78, d: 0.26 } };
 // The kinds of heavy piece: what differs between them, for the battery, the firing and the position.
 export const TYPES = {
   how6: {
@@ -202,7 +206,7 @@ export const TYPES = {
   },
   bange155: {
     id: 'bange155', prefix: 'L', unit: 'Batterie de 155 L', unitLc: 'batterie de 155 L', short: '155 L', mark: 'L', tag: '155 L', piece: 'gun', pieces: 'guns',
-    build: buildBange155, shell: buildShell155, spec: BANGE_SPEC, full: 1, Drill: Drill60, drillCfg: DRILL155, crewCfg: CREW155, natures: ['he'],
+    build: buildBange155, shell: buildShell155, spec: BANGE_SPEC, full: 1, Drill: Drill60, drillCfg: DRILL155, crewCfg: CREW155, natures: ['he', 'gas'],
     // what runs back: the whole piece on its wheel belts, 6,500 kg (W-155L); the 43-kg shell; the stronger
     // charge's Poudre B (3.2 kg for 470 m/s, FS-155L, so about 4.6 kg for 561: ASSUMED in proportion to the
     // square of the velocity). It runs back about 1.25 m at the full charge (ASSUMED: the 1883 brake allowed
@@ -212,7 +216,8 @@ export const TYPES = {
     // the 1890 shell's 10.3 kg of melinite (picric acid, which the British called lyddite): its burst and crater
     // scaled from the 6-in's (5.1 kg) by the cube root (ASSUMED, as the 6-in's)
     burst: 2.5, crater: { r: 2.65, d: 1.65 }, report: 'bange155', bang: 'he6', blast: 1.7, balls: 0, fill: 'lyddite',
-    label: () => 'Obus allongé, 43 kg',
+    label: (k) => (k === 'gas' ? 'Obus spécial n° 5' : 'Obus allongé, 43 kg'),
+    gas: GAS155,
     spade: { y: 0, z: B155.trailZ }, wheelX: [-B155.track / 2, B155.track / 2],
     // (the aiming point: a picket 20 to 40 m off to the left front, ASSUMED as the 60-pr's)
     posts: { ang: 20, d: [20, 40] },
@@ -220,14 +225,15 @@ export const TYPES = {
   },
   rim155: {
     id: 'rim155', prefix: 'R', unit: 'Batterie de 155 C', unitLc: 'batterie de 155 C', short: '155 C', mark: 'R', tag: '155 C', piece: 'howitzer', pieces: 'howitzers',
-    build: buildRim155, shell: buildShell155, spec: RIM_SPEC, full: 1, Drill: DrillRim, Det: DetRim, names: NAMESRIM, words: CREW155.words, natures: ['he'],
+    build: buildRim155, shell: buildShell155, spec: RIM_SPEC, full: 1, Drill: DrillRim, Det: DetRim, names: NAMESRIM, words: CREW155.words, natures: ['he', 'gas'],
     // the recoil, 1.40 m level to 0.90 m at 41°, the brake changing it with the elevation (FS-RIM: taken as
     // straight in between). What recoils: the barrel with its brake and sleeve, 1,175 kg (FS-RIM); the 43-kg
     // shell; the 1.1-kg charge
     recoil: (deg) => recoilLengthRim(deg), shortFirst: [1, 1], lift: 0.4, mass: { kg: 1175, shell: 43, cord: 1.1 },
     scatter: { elev: 0.06, line: 0.045 },   // (ASSUMED, as the de Bange's: no French zones found)
     burst: 2.5, crater: { r: 2.65, d: 1.65 }, report: 'rim155', bang: 'he6', blast: 1.3, balls: 0, fill: 'lyddite',
-    label: () => 'Obus allongé, 43 kg',
+    label: (k) => (k === 'gas' ? 'Obus spécial n° 5' : 'Obus allongé, 43 kg'),
+    gas: GAS155,
     spade: { y: 0, z: R155.trailZ }, wheelX: [-R155.track / 2, R155.track / 2],
     posts: { ang: 20, d: [20, 40] },
     elevMax: R155.elevMax, depMax: R155.depMax,
@@ -531,7 +537,7 @@ function buildPosition(scene, m, pieces, rand, TY) {
   const sand = sandbagTexture(51), spoil = spoilTexture(52, true);
   for (const t of [sand, spoil]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const mats = [lit(sand, 0xc8c0b0, off), lit(spoil, MAP.summer ? 0xb8ae9a : 0x948a7a, off)];
-  const geos = [], plainG = [];
+  const geos = [], plainG = [], bags = bagLayer(5200 + TY.id.length * 31 + Math.round(pieces[0].x));   // (the sandbags, bag by bag: src/sandbags.js)
   const col = (r, g, b) => new THREE.Color(r, g, b);
   const PLANK = col(0.2, 0.15, 0.1), BAULK = col(0.13, 0.1, 0.07), CRATE = col(0.24, 0.18, 0.11), DARK = col(0.02, 0.018, 0.015);
   const boxAt = (w, h, d, x, y, z, c, ry = 0, rx = 0) => {
@@ -565,10 +571,12 @@ function buildPosition(scene, m, pieces, rand, TY) {
       const a = -1.95 + (3.9 * i) / 16;
       path.push(W(Math.sin(a) * 4.6, -Math.cos(a) * 4.6 - 0.6));
     }
-    const prof = [[0, 0], [-0.08, 0.72], [-0.5, 0.82], [-1.1, 0.55], [-1.8, 0.15], [-2.2, 0]];
+    const prof = [[-0.14, 0], [-0.22, 0.68], [-0.5, 0.78], [-1.1, 0.55], [-1.8, 0.15], [-2.2, 0]];
     const hScale = (i) => (i < 2 || i > 14 ? 0.55 : 1);
     const par = strip(path, prof, { mats: [0, 0, 1, 1, 1], lift: 0.005, jitter: 0.1, rand, hScale, uLen: 1.8 });
     geos.push(faceWay(par, prof.length, 2, new THREE.Vector3(0, 1, 0)));
+    bags.wall(path.slice(1, -1), [x, z], 0.72);
+    bags.wall([path[0], path[1]], [x, z], 0.42).wall([path[15], path[16]], [x, z], 0.42);
     // planks under each wheel, the middle left open: at high elevation the cradle's end and the recoiling
     // breech come down between the trail's brackets nearly to the ground (ASSUMED: the handbook does not
     // describe a platform); and baulks under the trail
@@ -714,10 +722,7 @@ function buildPosition(scene, m, pieces, rand, TY) {
     }
     // the trail's groove, ploughed by its running back
     { const [px, pz] = W(0, TY.spade.z + 0.65); boxAt(0.42, 0.03, 1.4, px, gy + 0.005, pz, DARK.clone().lerp(BAULK, 0.6), -yaw); }
-    for (let k = 0; k < 15; k++) for (let row = 0; row < 2; row++) {
-      const a = -1.2 + (k + row * 0.5) * 0.17, [px, pz] = W(Math.sin(a) * 3.6, -Math.cos(a) * 3.6 + 0.4);
-      boxAt(0.6, 0.17, 0.32, px, gy + 0.085 + row * 0.17, pz, col(0.085, 0.07, 0.045).multiplyScalar(0.8 + rand() * 0.35), -yaw + a + (rand() - 0.5) * 0.15);
-    }
+    bags.wall(Array.from({ length: 13 }, (_, k) => { const a = -1.2 + k * 0.205; return W(Math.sin(a) * 3.6, -Math.cos(a) * 3.6 + 0.4); }), W(0, 0.4), 0.34, { free: true });
     for (let i = 0; i < 16; i++) {
       const row = Math.floor(i / 8), k = i % 8;
       const [px, pz] = W(-1.7 - k * 0.17 - (row % 2) * 0.08, 2.4 + row * 0.18);
@@ -750,10 +755,7 @@ function buildPosition(scene, m, pieces, rand, TY) {
       boxAt(0.42, 0.06, 0.24, px, gy + 0.03, pz, PLANK.clone().multiplyScalar(0.8 + rand() * 0.35), -yaw + Math.PI / 2 + (rand() - 0.5) * 0.04);
     }
     { const [px, pz] = W(0, TY.spade.z - 0.1); boxAt(0.9, 0.14, 0.24, px, gy + 0.05, pz, BAULK, -yaw); }
-    for (let k = 0; k < 15; k++) for (let row = 0; row < 3; row++) {
-      const a = -1.25 + (k + row * 0.5) * 0.175, [px, pz] = W(Math.sin(a) * 3.3, -Math.cos(a) * 3.3 + 0.5);
-      boxAt(0.6, 0.17, 0.32, px, gy + 0.085 + row * 0.17, pz, col(0.085, 0.07, 0.045).multiplyScalar(0.8 + rand() * 0.35), -yaw + a + (rand() - 0.5) * 0.15);
-    }
+    bags.wall(Array.from({ length: 13 }, (_, k) => { const a = -1.25 + k * 0.214; return W(Math.sin(a) * 3.3, -Math.cos(a) * 3.3 + 0.5); }), W(0, 0.5), 0.51, { free: true });
     const top = 3.3, U0 = -2.9, U1 = 2.9, F = -2.4, Bk = 2.0;
     for (const [u, w] of [[U0, F], [U1, F], [U0, Bk], [U1, Bk]]) { const [px, pz] = W(u, w); boxAt(0.12, top, 0.12, px, gy + top / 2, pz, STAKE); }
     for (const [u0, w0, u1, w1] of [[U0, F, U1, F], [U0, Bk, U1, Bk], [U0, F, U0, Bk], [U1, F, U1, Bk]]) {
@@ -818,6 +820,7 @@ function buildPosition(scene, m, pieces, rand, TY) {
     group.add(pm);
   }
   shells.flush();
+  bags.finish(group);
   scene.add(group);
   group.userData.shellRack = shells;
   return group;

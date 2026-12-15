@@ -13,6 +13,8 @@ import { nearFootpath } from './footpaths.js';
 import { WATER_GLSL, WATER_UNIFORMS, updateWater } from './water.js';
 import { WEATHER, lightFor, dirFrom, buildNight, buildPrecip, FX, FX_UNIFORMS, FX_NOISE_GLSL, FX_MIST_GLSL, fxPatch, fxMistTau, setUnlitLight } from './sky.js';
 import { mulberry } from './util.js';
+import { lowMistNow, lowMistDrift, lowMistUp } from './lowmist.js';
+import { AIR } from './air.js';
 
 // where the sun starts (degrees; azimuth from north, clockwise), until env.setSky places it for the time of day
 export const SUN_ELEVATION = 19;
@@ -566,7 +568,7 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     return cov;
   };
   env.rainNow = 0;
-  let lastT = null;
+  let lastT = null, windLow = Math.hypot(WIND.x, WIND.z);
   env.update = (t, blast, camera, px = 1) => {
     // the mist's banks and the showers drifting with the wind
     const dt = lastT === null ? 0 : THREE.MathUtils.clamp(t - lastT, 0, 1);
@@ -576,7 +578,12 @@ export function buildEnvironment(renderer, scene, tex, opts = {}) {
     FX.wx[2] = t;
     // how thick it is where you stand: the sky veiled by it overhead, and how hard it rains or snows
     const here = Ly ? fxPatch(cp.x, cp.z) : 1;
-    const up = Ly ? Ly.k * Ly.hs * Math.exp(-Math.max((cp.y - FOG_REF) / Ly.hs, -1.5)) * here : 0;
+    // the mist in the low ground at dawn (src/lowmist.js), for the sun, the weather, the wind (steadied over
+    // some seconds, so it does not breathe with every gust) and the air; drifting on the wind
+    windLow += (Math.hypot(WIND.x, WIND.z) - windLow) * Math.min(1, dt / 6);
+    env.mistLow = lowMistNow({ elev: sk.elev, az: sk.az, weather: sk.weather, wind: windLow, tempF: AIR.tempF });
+    lowMistDrift(WIND.x, WIND.z, dt);
+    const up = (Ly ? Ly.k * Ly.hs * Math.exp(-Math.max((cp.y - FOG_REF) / Ly.hs, -1.5)) * here : 0) + lowMistUp(cp);
     skyLight.uMistUp.value = up;
     env.clouds.material.uniforms.uMistUp.value = up;
     FX.wx[3] = THREE.MathUtils.clamp(0.4 + 0.4 * here, 0.5, 1);

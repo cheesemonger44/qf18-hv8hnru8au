@@ -1,7 +1,8 @@
 // Sound, synthesised in the browser (nothing is loaded from files).
 //
-// Every sound is placed where it happens and heard from where the camera is: it arrives late by the
-// distance over the speed of sound (so a burst 2,000 yds off is seen six seconds before it is heard),
+// Every sound is placed where it happens and heard from where the camera is: light comes at once, sound at
+// its own speed (#far), so a burst 2,000 yds off is seen some five seconds before it is heard, a gun's
+// flash long before its report, and at the guns the far bursts come late,
 // it is quieter with distance, and the air takes the top off it, so far guns and bursts reach you as a
 // duller thud and a rumble. The guns and bursts stay plainly heard a mile or two off, as they were (see #place). Each goes through 3D panning and an outdoor echo: a few reflections off tree
 // lines and a long roll across the fields.
@@ -21,8 +22,13 @@
 // The AudioContext starts on the first click of "Sound".
 import { windUniforms } from './wind.js';
 import { NATION } from './nation.js';
+import { AIR } from './air.js';
 
-const C = 343;                 // speed of sound, m/s
+// The speed of sound in the air: 331.3 m/s at 0°C, and about 0.6 m/s more for each °C, from the map's
+// air (Time & weather): 330 m/s on a frosty morning, 343 at 20°C (docs/wind-notes.md, "The delay of sound")
+const soundSpeed = () => 331.3 + 0.606 * (AIR.tempF - 32) * 5 / 9;
+const LOOK = 0.2;     // a far sound is built this many seconds before it reaches the ears
+const PENDING = 64;   // and no more than this many wait on the way at once (the farthest give way)
 // The 6-in howitzer's loading drill (Audio.heavy): how loud each sound is close by (ref, in metres, as
 // #place takes it) and a level to balance it against the others (g), how far off it can still be heard,
 // how much of it goes to the echo, and roughly how long it lasts (for heavyDemo).
@@ -48,6 +54,7 @@ export class Audio {
     this.timeScale = 1;
     this.lis = { x: 0, y: 2, z: 0 }; this.lisVel = { x: 0, y: 0, z: 0 };
     this.voices = new Map();
+    this.c = soundSpeed(); this.due = [];
   }
 
   async enable() {
@@ -64,7 +71,7 @@ export class Audio {
     this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
     this.punch.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
     for (const v of this.voices.values()) this.#endVoice(v);
-    this.voices.clear();
+    this.voices.clear(); this.due.length = 0;
   }
 
   // ---------------- set-up ----------------
@@ -171,7 +178,7 @@ export class Audio {
     const ctx = this.ctx, L = this.lis;
     const dx = pos.x - L.x, dy = pos.y - L.y, dz = pos.z - L.z, d = Math.hypot(dx, dy, dz);
     if (d > maxD) return null;
-    const t = ctx.currentTime + 0.005 + d / C / Math.max(0.05, this.timeScale);
+    const t = this._at ?? ctx.currentTime + 0.005 + d / this.c / Math.max(0.05, this.timeScale);
     const input = ctx.createGain();
     const air = ctx.createBiquadFilter(); air.type = 'lowpass'; air.Q.value = 0.5;
     // (the air's absorption: over 2,000 yds about 7 dB off at 1 kHz, 18 dB at 2 kHz and far more above, by the
@@ -191,6 +198,38 @@ export class Audio {
   }
   // seconds of simulation as seconds of sound (slow motion stretches the gaps between parts of a sound)
   #s(sec) { return sec / Math.max(0.05, this.timeScale); }
+  // A loud sound far off waits for its wave to reach the ears: each frame the wave goes c·dt further out
+  // (#arrivals), and once it is due within LOOK the sound is built and timed on the AudioContext's clock
+  // to the moment it arrives where the camera is then (it may have moved, or cut to an OP, since). True if
+  // the sound waits (or is too far off to hear at all); play(p) builds it, at p, when it is due.
+  #far(pos, play, maxD = 30000) {
+    if (!this.enabled) return true;
+    if (this._at !== undefined) return false;   // (arriving now)
+    const L = this.lis, dist = (e) => Math.hypot(e.x - L.x, e.y - L.y, e.z - L.z), d = dist(pos);
+    if (d > maxD) return true;
+    if (d / this.c < LOOK * Math.max(0.05, this.timeScale)) return false;
+    if (this.due.length >= PENDING) {
+      let k = 0;
+      this.due.forEach((e, i) => { if (dist(e) > dist(this.due[k])) k = i; });
+      if (dist(this.due[k]) < d) return true;
+      this.due.splice(k, 1);
+    }
+    this.due.push({ x: pos.x, y: pos.y, z: pos.z, r: null, maxD, play });
+    return true;
+  }
+  #arrivals(dt) {
+    const L = this.lis, now = this.ctx.currentTime, v = this.c * Math.max(0.05, this.timeScale);
+    for (let i = this.due.length - 1; i >= 0; i--) {
+      const e = this.due[i];
+      e.r = e.r === null ? 0 : e.r + v * dt;   // (it set off during this frame)
+      const left = (Math.hypot(e.x - L.x, e.y - L.y, e.z - L.z) - e.r) / v;
+      if (left > LOOK && e.r < e.maxD) continue;
+      this.due.splice(i, 1);
+      if (left < -0.1 || e.r >= e.maxD) continue;   // (the wave went by while the camera jumped past it)
+      this._at = now + Math.max(0.005, left);
+      try { e.play(e); } finally { this._at = undefined; }
+    }
+  }
 
   // ---------------- building blocks ----------------
   #env(param, t, attack, peak, dur, curve = 'exp') {
@@ -303,7 +342,7 @@ export class Audio {
   // ---------------- the guns ----------------
   // The report, built from what sets one gun's sound apart from another's (sound design on those
   // principles, not a recording):
-  //   · the shell's own crack: a shock wave only if it leaves faster than sound (343 m/s): the 18-pr
+  //   · the shell's own crack: a shock wave only if it leaves faster than sound (343 m/s at 20°C): the 18-pr
   //     (492 m/s) and above all the 60-pr (634 m/s) crack sharply; the 6-in howitzer only faintly, at its full
   //     charge (378 m/s); the 4.5-in howitzer never (its full charge is subsonic). Stronger the faster, and
   //     longer for a bigger shell
@@ -314,12 +353,13 @@ export class Audio {
   //   · close by, the gun itself: recoiling, the buffer taking it up, running out (each its own: see below)
   // o.mv: the round's muzzle velocity (m/s); o.full: the full charge's (so a lower charge is a smaller blast)
   gun(pos, type = 'qf18', o = {}) {
+    if (this.#far(pos, (p) => this.gun(p, type, o))) return;
     // the full charge (lb of cordite) and muzzle velocity of each: the 6-in's 4 lb 11¾ oz (1919 handbook) and
     // the 60-pr's 9 lb 7 oz (1909 handbook); the 18-pr's and the 4.5-in's are not in the notes (ASSUMED about
     // 1¾ and 2 lb). A lower charge is taken as smaller in proportion to the square of its velocity.
     const G = { qf18: { lb: 1.7, mv: 492 }, how45: { lb: 2.0, mv: 305 }, how6: { lb: 4.73, mv: 378 }, gun60: { lb: 9.44, mv: 634 }, bange155: { lb: 10.1, mv: 561 }, rim155: { lb: 2.4, mv: 291 } }[type] || { lb: 1.7, mv: 492 };
     const mv = o.mv || G.mv, full = o.full || G.mv;
-    const m = G.lb / 1.7 * Math.min(1, (mv / full) ** 2), S = Math.cbrt(m), mach = mv / 343;
+    const m = G.lb / 1.7 * Math.min(1, (mv / full) ** 2), S = Math.cbrt(m), mach = mv / this.c;
     const heavy = S > 1.25;
     // (a heavy gun's report goes in past the compressor: see the set-up)
     const v = this.#place(pos, { ref: 5 * Math.pow(m, 0.5), wet: 0.5 + 0.12 * S, bus: heavy ? this.punch : null, loud: true });
@@ -741,6 +781,7 @@ export class Audio {
   // ---------------- bursts ----------------
   // kind: 'he45' (the howitzer's 35 lb shell), 'he18', 'shrapnel' (in the air), 'graze' or 'gas'
   burst(pos, kind) {
+    if (this.#far(pos, (p) => this.burst(p, kind))) return;
     const v = this.#place(pos, { ref: 8, wet: 0.65, loud: true });
     if (!v) return;
     const { input: o, t, d } = v;
@@ -778,7 +819,7 @@ export class Audio {
   // camera: the listener. opts: { dt (real seconds), timeScale, wind (src/wind.js), shells (src/effects.js) }
   update(camera, { dt = 1 / 60, timeScale = 1, wind, shells, rain, around } = {}) {
     if (!this.ctx) return;
-    this.timeScale = timeScale;
+    this.timeScale = timeScale; this.c = soundSpeed();
     const ctx = this.ctx, now = ctx.currentTime, L = ctx.listener, p = camera.position;
     const k = dt > 0 ? 1 / dt : 0;
     this.lisVel = { x: (p.x - this.lis.x) * k, y: (p.y - this.lis.y) * k, z: (p.z - this.lis.z) * k };
@@ -792,6 +833,7 @@ export class Audio {
     } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
     if (!this.enabled) return;
 
+    this.#arrivals(dt);
     if (wind) this.#wind(now, wind, around, camera);
     if (shells) this.#shellVoices(shells, wind);
     this.#rain(now, rain);
@@ -1112,10 +1154,11 @@ export class Audio {
 
   // Shells in flight. The rush of air round the shell, and the whine of the driving band and fuze, rise
   // with its speed through the air; Doppler raises them as it comes and drops them as it goes. While a
-  // shell is faster than sound and coming towards you there is nothing to hear; as it passes, its shock
-  // wave cracks.
+  // shell is faster than sound and coming towards you there is nothing to hear; as it passes, or bursts
+  // near you still that fast, its shock wave cracks (#boom), and at the target end of a fast gun's shot
+  // that crack comes before the gun's own report, which is still on its way.
   #shellVoices(shells, wind) {
-    const ctx = this.ctx, now = ctx.currentTime, L = this.lis, seen = new Set();
+    const ctx = this.ctx, now = ctx.currentTime, L = this.lis, seen = new Set(), C = this.c;
     for (const s of shells.list) {
       seen.add(s);
       const dx = L.x - s.pos.x, dy = L.y - s.pos.y, dz = L.z - s.pos.z, d = Math.hypot(dx, dy, dz) || 0.01;
@@ -1135,15 +1178,30 @@ export class Audio {
       v.air.frequency.setTargetAtTime(Math.max(300, Math.min(16000, 16000 / (1 + d / 60))), now, 0.05);
       v.pan.positionX.setValueAtTime(s.pos.x, now); v.pan.positionY.setValueAtTime(s.pos.y, now); v.pan.positionZ.setValueAtTime(s.pos.z, now);
       // the crack of a supersonic shell going by
-      if (v.lastD !== undefined && d > v.lastD && !v.cracked && speed > C && v.lastD < 150) {
-        v.cracked = true;
-        const c = this.#place(s.pos, { ref: 6, wet: 0.35 });
-        if (c) { this.#crack(c.input, ctx.currentTime + 0.002, 2.2 * Math.min(1, 25 / Math.max(v.lastD, 6)), 0.0016); this.#nz(c.input, ctx.currentTime + 0.002, { dur: 0.15, type: 'highpass', f0: 1500, peak: 0.5 * Math.min(1, 25 / Math.max(v.lastD, 6)) }); }
-      }
-      v.lastD = d;
+      // (not in its first half second: the gun's report has its crack)
+      if (v.lastD !== undefined && d > v.lastD && !v.cracked && s.t > 0.5) { v.cracked = true; this.#boom(s.pos, s.vel, speed); }
+      v.lastD = d; v.last = s.t > 0.5 && !v.cracked && { pos: s.pos.clone(), vel: s.vel.clone(), speed };
       if (d > 900) { this.#endVoice(v); this.voices.delete(s); }
     }
-    for (const [s, v] of this.voices) if (!seen.has(s)) { this.#endVoice(v); this.voices.delete(s); }
+    for (const [s, v] of this.voices) if (!seen.has(s)) { if (v.last) this.#boom(v.last.pos, v.last.vel, v.last.speed); this.#endVoice(v); this.voices.delete(s); }
+  }
+  // The crack of a shell's shock wave, where it reaches the ears. Faster than sound (Mach M), the shell
+  // trails a cone of half-angle asin(1/M); taking its path as straight over the last few hundred metres, a
+  // listener b off the path and s ahead of where the shell is now (p) lies behind the cone, and hears it,
+  // if s < b/√(M²−1), the wave having left the path q = b/√(M²−1) − s behind p. Just past the nearest point
+  // that is b·√(M²−1)/v from now; for a shell that bursts as it comes, a moment before the burst's own sound.
+  #boom(p, vel, speed) {
+    const C = this.c, M = speed / C, L = this.lis;
+    if (M <= 1.01) return;
+    const k = Math.sqrt(M * M - 1), V = Math.hypot(vel.x, vel.y, vel.z) || 1;
+    const X = { x: L.x - p.x, y: L.y - p.y, z: L.z - p.z }, s = (X.x * vel.x + X.y * vel.y + X.z * vel.z) / V;
+    const b = Math.max(6, Math.sqrt(Math.max(0, X.x * X.x + X.y * X.y + X.z * X.z - s * s)));
+    if (b > 300 || s >= b / k) return;
+    const q = b / k - s, g = Math.min(1, (25 / b) ** 0.75);   // (a shock weakens as b^-3/4: ASSUMED)
+    this._at = this.ctx.currentTime + 0.002 + this.#s(Math.max(0, Math.hypot(b, b / k) / C - q / speed));
+    const c = this.#place(p, { ref: 6, wet: 0.35 });
+    this._at = undefined;
+    if (c) { this.#crack(c.input, c.t, 2.2 * g, 0.0016); this.#nz(c.input, c.t, { dur: 0.15, type: 'highpass', f0: 1500, peak: 0.5 * g }); }
   }
   #startVoice() {
     const ctx = this.ctx;

@@ -454,9 +454,13 @@ export function buildGun60(m) {
     sh.lineTo(3, BUF.y + 2.9); sh.lineTo(7, SPR.y + 3.3); sh.quadraticCurveTo(11.2, SPR.y + 3.2, 10.2, SPR.y - 2.6); sh.lineTo(6, by + 6.2); sh.closePath();
     const g = new THREE.ExtrudeGeometry(sh, { depth: z1 - z0, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelSegments: 1, curveSegments: 8 });
     mesh(g.translate(0, 0, z0).scale(IN, IN, IN), cPaint, recoil);
-    // the rods, forward into the cylinders (long enough to stay in them at full recoil) and their nuts
-    for (const [x, y, r] of [[-SPR.x, SPR.y, 1.0], [SPR.x, SPR.y, 1.0], [0, BUF.y, 0.85]]) {
-      mesh(cylZ(r * IN, 70 * IN, 12), m.steel, recoil, [x * IN, y * IN, (z0 - 35) * IN]);
+    // the rods, forward through the cylinders to their heads, and their nuts: the running-out rods' heads at
+    // the springs' front ends, drawing them back against the cases' rear ends; the buffer's piston at the front
+    // of its cylinder, drawn back through the oil. Each stays inside at full recoil (55 in); the heads' sizes
+    // ASSUMED
+    for (const [x, y, r, zf, rh] of [[-SPR.x, SPR.y, 1.0, cz0 + 1.5, 3.6], [SPR.x, SPR.y, 1.0, cz0 + 1.5, 3.6], [0, BUF.y, 0.85, bz0 + 2.4, BUF.r - 0.3]]) {
+      mesh(cylZ(r * IN, (z0 - zf) * IN, 12), m.steel, recoil, [x * IN, y * IN, (z0 + zf) / 2 * IN]);
+      mesh(cylZ(rh * IN, 1.2 * IN, 20), m.steel, recoil, [x * IN, y * IN, (zf - 0.6) * IN]);
       mesh(cylZ((r + 0.7) * IN, 1.4 * IN, 6), m.darkSteel, recoil, [x * IN, y * IN, (z1 + 0.7) * IN]);
     }
   }
@@ -583,7 +587,7 @@ export function buildGun60(m) {
       const len = (cz1 - cz0 - 3) * IN;
       mesh(helix(3.4 * IN, 40, 0.32 * IN), steel, g, null, null, { cast: false });
       mesh(helix(2.2 * IN, 52, 0.24 * IN), steel, g, null, null, { cast: false });
-      g.scale.z = len; g.userData.len = len; springs.push(g);
+      g.scale.z = len; g.userData.len = len; g.userData.z0 = g.position.z; springs.push(g);
     }
   }
 
@@ -600,7 +604,7 @@ export function buildGun60(m) {
     rocking.rotation.x = -THREE.MathUtils.degToRad(gun.sightSet ?? gun.arcDeg ?? gun.qeDeg);
     trav.rotation.y = -THREE.MathUtils.degToRad(THREE.MathUtils.clamp(gun.travDeg, -travLim(), travLim()));
     recoil.position.z = gun.recoilPos * RECOIL60;
-    for (const g of springs) g.scale.z = g.userData.len - gun.recoilPos * RECOIL60;
+    for (const g of springs) { g.position.z = g.userData.z0 + gun.recoilPos * RECOIL60; g.scale.z = g.userData.len - gun.recoilPos * RECOIL60; }   // (pressed back from the front)
     const t = gun.breechT;
     lever.rotation.y = 0.9 * ss(t, 0, 0.25);
     screw.rotation.z = (Math.PI / 4) * ss(t, 0, 0.22);

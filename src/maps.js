@@ -394,6 +394,9 @@ const verdun = {
   name: 'Heights of the Meuse, summer 1916',
   sub: 'French 75s in a ravine above the Meuse, a fort lost on the ridge in front: Verdun, 1916',
   summer: true,
+  // (the batteries some 280 m up on the heights: the barometer about 25 mm below the sea's, at 0.09 mm a
+  // metre, AF-1918 App. 4; the weather's air otherwise the summer maps')
+  climate: { tempF: 63, swing: 9, inHg: -1 },
   flat: false,
   soil: 'limestone',   // (MICHELIN-1919: "the hard limestone plateau"; the spoil of shell holes pale)
   holedFront: true,   // (the front lines held from shell holes joined by scraps of trench: src/targets.js)

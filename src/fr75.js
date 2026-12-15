@@ -164,15 +164,24 @@ export function build75(m) {
 
   // ---- the cradle, on the trunnions; it carries the recoil system ----
   const elev = new THREE.Group(); elev.position.set(0, TRUN_Y, TRUN_Z); body.add(elev);
-  const cradleShape = new THREE.Shape();
-  cradleShape.moveTo(-0.11, -0.07); cradleShape.lineTo(0.11, -0.07); cradleShape.lineTo(0.11, -0.25);
-  cradleShape.absarc(0, -0.25, 0.11, 0, -Math.PI, true); cradleShape.lineTo(-0.11, -0.07);
-  const cradle = mesh(new THREE.ExtrudeGeometry(cradleShape, { depth: CR_Z1 - CR_Z0, bevelEnabled: false, curveSegments: 16 }), cradleMat, elev, [0, 0, CR_Z0]);
+  // in battery the gun lies on the cradle's top by its jacket (KELLY-1920 ch. VI): the top at the jacket's
+  // underside, stepped down behind the jacket for the locking and breech hoops (CR_ZS)
+  const CR_ZS = 0.29, CR_TOP = BY - 0.084;
+  const cradleAt = (top, z0, z1) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.11, top); sh.lineTo(0.11, top); sh.lineTo(0.11, -0.25);
+    sh.absarc(0, -0.25, 0.11, 0, -Math.PI, true); sh.lineTo(-0.11, top);
+    return mesh(new THREE.ExtrudeGeometry(sh, { depth: z1 - z0, bevelEnabled: false, curveSegments: 16 }), cradleMat, elev, [0, 0, z0]);
+  };
+  const cradle = cradleAt(CR_TOP, CR_Z0, CR_ZS), cradleRear = cradleAt(BY - 0.116, CR_ZS, CR_Z1);
   mesh(cylZ(0.12, 0.05), PB, elev, [0, -0.25, CR_Z0 - 0.025]);                                       // front cap of the cylinders
+  // the lower slides on the cradle's top, for the jacket rollers (just clear of them in battery: they come on
+  // to the slides as the gun starts back, KELLY-1920); the upper slides on two cheeks at the front, which
+  // the muzzle rollers run under late in the recoil
   for (const s of [-1, 1]) {
-    mesh(new THREE.BoxGeometry(0.03, 0.025, CR_Z1 - CR_Z0), m.steel, elev, [s * 0.095, -0.06, (CR_Z0 + CR_Z1) / 2]);   // lower slides
-    mesh(new THREE.BoxGeometry(0.03, 0.025, 0.5), m.steel, elev, [s * 0.095, 0.075, CR_Z0 + 0.25]);                  // upper slides
-    mesh(new THREE.BoxGeometry(0.02, 0.15, 0.5), PB, elev, [s * 0.11, 0.0, CR_Z0 + 0.25]);
+    mesh(new THREE.BoxGeometry(0.03, 0.02, CR_ZS - CR_Z0), m.steel, elev, [s * 0.095, CR_TOP + 0.01, (CR_Z0 + CR_ZS) / 2]);   // lower slides
+    mesh(new THREE.BoxGeometry(0.03, 0.025, 0.5), m.steel, elev, [s * 0.095, BY - 0.007 + 0.0125, CR_Z0 + 0.25]);           // upper slides
+    mesh(new THREE.BoxGeometry(0.02, 0.13, 0.5), PB, elev, [s * 0.115, CR_TOP + 0.065, CR_Z0 + 0.25]);
     mesh(cylX(0.04, 0.05), m.steel, elev, [s * 0.13, 0, 0]);                                         // trunnions
   }
   // the telescopic range screw, from the rocker's foot up to the cradle (updated each frame)
@@ -201,7 +210,7 @@ export function build75(m) {
   const capH = new THREE.Path(); capH.absarc(0, -BLOCK_DY, 0.0455, 0, Math.PI * 2, true); capS.holes.push(capH);   // (the chamber's mouth)
   mesh(new THREE.ShapeGeometry(capS, 36), barrelMat, gunG, [0, BLOCK_DY, BF - 0.001], [0, Math.PI, 0]);
   mesh(new THREE.RingGeometry(BLOCK_R + 0.001, BLOCK_R + 0.012, 36), barrelMat, gunG, [0, BLOCK_DY, BREECH_Z + 0.001]);
-  mesh(new THREE.BoxGeometry(0.05, 0.07, 0.12), barrelMat, gunG, [0, -0.15, 0.55]);                          // recoil lug for the piston rod
+  mesh(new THREE.BoxGeometry(0.05, 0.17, 0.12), barrelMat, gunG, [0, -0.185, 0.55]);                         // recoil lug under the breech hoop, down to the piston rod (KELLY-1920)
   for (const [z, r] of [[0.2, 0.084], [-0.4, 0.082], [MUZZLE_Z + 0.06, 0.072]]) for (const s of [-1, 1]) mesh(cylX(0.028, 0.03, 16), m.steel, gunG, [s * (r + 0.015), -0.035, z]);   // the rollers
   mesh(new THREE.BoxGeometry(0.012, 0.03, 0.02), m.steel, gunG, [0, 0.09, 0.25]);                            // front sight on the jacket
   // the chamber: the case's rim, its body and mouth, then the forcing cone into the rifling (facing inwards)
@@ -210,7 +219,7 @@ export function build75(m) {
   bore.position.z = BF - CH_L; gunG.add(bore);
   // the piston rod, fixed to the lug, and its piston in the upper cylinder
   const LUG_Z = 0.55, CYL_FRONT = CR_Z0 + 0.04, LOW_REAR = CR_Z1 - 0.04, PISTON_Z = CYL_FRONT + 0.08;
-  const rod = mesh(cylZ(0.012, LUG_Z - PISTON_Z, 10), m.steel, recoil, [0, -0.15, (LUG_Z + PISTON_Z) / 2]); rod.visible = false;
+  const rod = mesh(cylZ(0.012, LUG_Z - PISTON_Z, 10), m.steel, recoil, [0, -0.15, (LUG_Z + PISTON_Z) / 2]);   // (drawn out of the cradle's rear in recoil)
   const piston = mesh(cylZ(0.036, 0.05, 20), m.brass, recoil, [0, -0.15, PISTON_Z]); piston.visible = false;
   // the breech block: turned by its handle; the round passes through its hole when open
   const block = new THREE.Group(); block.position.set(0, BLOCK_DY, BF); gunG.add(block);
@@ -252,11 +261,11 @@ export function build75(m) {
     qeDeg: 3, qeTarget: 3, aosDeg: 0, aosTarget: 0, elevDeg: 3, travDeg: 0, travTarget: 0,
     yardsForQE: (qe) => qe * 700, recoilPos: 0, breechT: 0, jumpAngle: 0, leverPull: 0, strikerT: 0, cutPlane, cutaway: false,
   });
-  gun.cradleParts = [cradle];
+  gun.cradleParts = [cradle, cradleRear];
   gun.setCutaway = (on) => {
     gun.cutaway = on; shield.visible = !on;
     cradleMat.transparent = on; cradleMat.opacity = on ? 0.18 : 1; cradleMat.depthWrite = !on; cradleMat.needsUpdate = true;
-    internals.visible = rod.visible = piston.visible = on; cradle.castShadow = !on;
+    internals.visible = piston.visible = on; cradle.castShadow = cradleRear.castShadow = !on;
     for (const mt of clipMats) { mt.clippingPlanes = on ? [cutPlane] : null; mt.needsUpdate = true; }
   };
 
@@ -317,7 +326,55 @@ export function buildRound75(m, kind = 'shrapnel') {
   mesh(cylZ(0.0386, 0.012, 36), m.copper, shell, [0, 0, -0.345]);   // driving band
   mesh(latheZ([[0, -0.56], [0.024, -0.56], [0.022, -0.585], [0.013, -0.61], [0, -0.615]], 28), m.brass, fuze);
   const ring = mesh(latheZ([[0.0238, -0.566], [0.0252, -0.572], [0.0236, -0.578]], 28), m.brassDark || m.brass, fuze);
+  // the obus spécial n° 5 (phosgene): the H.E. shell's body painted green, one white band, the same
+  // percussion fuze (docs/fr75-notes.md, "Gas shell"; the band's place ASSUMED)
+  const band = mesh(cylZ(0.0378, 0.012, 36), m.whiteBand || m.shellBody, shell, [0, 0, -0.45]);
   g.userData = { caseG, shell, fuze, ring, kind };
-  g.userData.setKind = (k) => { g.userData.kind = k; body.material = k === 'he' ? m.shellHE : m.shellBody; };
+  g.userData.setKind = (k) => { g.userData.kind = k; body.material = k === 'he' ? m.shellHE : k === 'gas' ? (m.shellGasFr || m.shellHE) : m.shellBody; band.visible = k === 'gas'; };
+  g.userData.setKind(kind);
+  return g;
+}
+
+// The caisson tipped up on the gun's left as a shield, as the French drill had it (docs/fr75-drill.md, point 4:
+// ENG-1915 pp. 9–12; GONDRY-1918 pp. 46, 48; MUSEE-75): unhooked from its limber and turned up on its axle,
+// the armoured floor of its body towards the enemy, the doors at its back swung open, its 72 rounds lying flat
+// in two compartments, bases to the men behind it; the débouchoir on the partition between them. Its wheels
+// as the gun's. The body's size, the rounds' rows and the doors' swing ASSUMED from photographs.
+export function buildCaisson75(m) {
+  frenchPaint(m);
+  const g = new THREE.Group(), P = m.paint75, PL = m.plate75, MW = { ...m, wheel: m.wheel75, bronze: m.steel };
+  const W = 1.0, BH = 1.42, D = 0.6, Y0 = 0.06, T = 0.012, inner = new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.9 });
+  for (const s of [-1, 1]) { const w = buildWheel(MW, WHEEL_R); w.position.set(s * TRACK / 2, WHEEL_R, 0.05); if (s < 0) w.scale.x = -1; g.add(w); }
+  mesh(cylX(0.04, TRACK + 0.08), m.steel, g, [0, WHEEL_R, 0.05]);                                  // the axle
+  mesh(new THREE.BoxGeometry(W + 0.08, BH + 0.06, T * 2), PL, g, [0, Y0 + BH / 2, -D / 2]);          // the armoured floor, now its front
+  rivets(g, PL, Array.from({ length: 28 }, (_, i) => { const k = i % 14, s = i < 14 ? 1 : -1; return { p: new THREE.Vector3(s * (W / 2 + 0.02), Y0 + 0.06 + k * (BH - 0.12) / 13, -D / 2 - T), n: new THREE.Vector3(0, 0, -1) }; }));
+  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(T, BH, D), P, g, [s * (W / 2 - T / 2), Y0 + BH / 2, 0]);   // the sides
+  for (const y of [Y0 + T / 2, Y0 + BH - T / 2]) mesh(new THREE.BoxGeometry(W, T, D), P, g, [0, y, 0]);          // its ends
+  mesh(new THREE.BoxGeometry(W - 2 * T, BH - 2 * T, T), inner, g, [0, Y0 + BH / 2, -D / 2 + T]);                 // inside, dark
+  mesh(new THREE.BoxGeometry(0.07, BH - 2 * T, D - T), P, g, [0, Y0 + BH / 2, 0.005]);                           // the partition
+  // the rounds, in rows on their shelves, bases out; a few gone from the top rows of the left one
+  const shelf = new THREE.BoxGeometry(0.44, 0.008, D - 0.04), rows = 9, cols = 4, pitch = (BH - 0.14) / rows;
+  const base = new THREE.CylinderGeometry(0.044, 0.044, 0.05, 14).rotateX(Math.PI / 2), pts = [];
+  for (const s of [-1, 1]) for (let r = 0; r < rows; r++) {
+    const y = Y0 + 0.07 + r * pitch;
+    mesh(shelf, inner, g, [s * 0.255, y, 0], null, { cast: false });
+    for (let c = 0; c < cols; c++) if (!(s < 0 && r >= rows - 2 && c < 3)) pts.push([s * (0.085 + c * 0.1), y + 0.05, D / 2 - 0.06]);
+  }
+  const im = new THREE.InstancedMesh(base, m.brass, pts.length), M4 = new THREE.Matrix4();
+  pts.forEach((p, i) => im.setMatrixAt(i, M4.makeTranslation(p[0], p[1], p[2])));
+  g.add(im);
+  // the doors, hinged at the back of the sides and swung out past square to the sides
+  for (const s of [-1, 1]) {
+    const d = new THREE.Group(); d.position.set(s * W / 2, Y0 + BH / 2, D / 2); d.rotation.y = s * 1.7; g.add(d);
+    mesh(new THREE.BoxGeometry(W / 2, BH - 0.02, T), P, d, [-s * W / 4, 0, T / 2]);
+    for (const y of [-0.5, 0.5]) mesh(new THREE.BoxGeometry(0.06, 0.03, 0.02), m.darkSteel, d, [0, y, 0.01]);
+  }
+  // the débouchoir on the partition: its dial and cup on top, its lever (ENG-1915 pp. 10–11)
+  const db = new THREE.Group(); db.position.set(0, Y0 + 0.95, D / 2 + 0.07); g.add(db);
+  mesh(new THREE.BoxGeometry(0.13, 0.16, 0.12), m.darkSteel, db);
+  mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 24), m.brass, db, [0, 0.09, 0]);
+  mesh(cylZ(0.03, 0.05, 16), m.steel, db, [0, 0.02, 0.08]);
+  mesh(new THREE.BoxGeometry(0.02, 0.02, 0.24), m.steel, db, [0.075, 0.05, 0.08], [0.35, 0, 0]);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = o.castShadow !== false; o.receiveShadow = true; } });
   return g;
 }

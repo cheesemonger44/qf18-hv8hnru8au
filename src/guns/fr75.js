@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { aimingPostsStep, layingForLineStep } from '../tutorial.js';
 import { buildAmmoPoint } from '../gun.js';
-import { build75, buildRound75, BY, CHAMBER_Z, RECOIL_LENGTH } from '../fr75.js';
+import { build75, buildRound75, buildCaisson75, BY, CHAMBER_Z, RECOIL_LENGTH } from '../fr75.js';
 import { toRange } from '../units.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -17,8 +17,17 @@ export default {
   loaderSub: 'French field artillery · 1916',
 
   build: (m) => build75(m),
-  buildAmmoPoint,                    // (the British ammunition point for now: the caisson comes with the crews)
+  // the ready-use rounds on the ground at the gun's right, as the 18-pr's (the drill takes them from there), and
+  // the caisson tipped up on its left as a shield (src/fr75.js; docs/fr75-drill.md, point 4)
+  buildAmmoPoint: (m, tex) => {
+    const ap = buildAmmoPoint(m, tex, [{ text: 'CARTOUCHES', size: 24 }, { text: 'DE 75', size: 30 }, { text: 'OBUS A BALLES', size: 20 }]);
+    const c = buildCaisson75(m); c.position.set(-2.6, 0, 0.3); c.rotation.y = 0.12; ap.group.add(c);
+    return ap;
+  },
   loading: 'fixed',                  // shell and brass case in one round (FS-75)
+  // the obus spécial n° 5 (phosgene with tin tetrachloride, "collongite"), fired by the 75s at Verdun from
+  // February 1916 (docs/fr75-notes.md, "Gas shell"); flown as the H.E. shell, whose body it was
+  natures: ['shrapnel', 'he', 'gas'],
   buildRound: buildRound75,
   projectile: (m, kind) => { const sh = buildRound75(m, kind).userData.shell; sh.position.z = 0.32; return sh; },
   BY, CHAMBER_Z,
@@ -35,7 +44,10 @@ export default {
   recoilMass: { kg: 490, shell: 7.24, cord: 0.69 },
   shrapnel: { balls: 290, size: 0.95 },   // 290 balls of 12 g (FS-75)
   dispersion: { mv: 0.003, elev: 0.008, line: 0.035 },   // ASSUMED as the 18-pr's: no French figure found
-  crater: { he: { r: 0.95, d: 0.48 }, graze: { r: 0.36, d: 0.1 } },   // ASSUMED, scaled from the 18-pr by the filling
+  crater: { he: { r: 0.95, d: 0.48 }, gas: { r: 0.4, d: 0.12 }, graze: { r: 0.36, d: 0.1 } },   // ASSUMED, scaled from the 18-pr by the filling
+  // the gas shell's puff and cloud against the 4.5-in's, by the cube root of the shell's weight (5.3 kg against
+  // 15.9: ASSUMED; the 75's held about half a litre, guerredesgaz.fr)
+  gasBurst: 0.7,
 
   // elevation −10° to +19° (HOA-1920 p. 83; FS-75 gives −11° to +18°); traverse 3° each way
   elevMin: -10, elevMax: 19, travMax: 3,
@@ -75,7 +87,7 @@ export default {
     recuperator: ['Recuperator', 'air at 150 kg/cm² behind a floating diaphragm'],
     firingPin: ['Hammer', 'struck by the lanyard'],
   },
-  ammoLabel: ['Fixed ammunition', '7.24 kg shrapnel · 5.3 kg H.E. · brass case', [1.85, 0.3, 1.9]],
+  ammoLabel: ['Fixed ammunition', '7.24 kg shrapnel · 5.3 kg H.E. · special (gas) shell · brass case', [1.85, 0.3, 1.9]],
 
   viewNames: { drum: 'Range drum', sight: 'Collimator' },
   views: {
@@ -97,7 +109,7 @@ export default {
     bore: { eye: (g) => g.boreEye, aim: (g) => g.boreAim, fov: 24, near: 0.004, note: 'Down the bore from the open breech' },
   },
 
-  loadCaption: (ammo, fuze) => (ammo === 'he' ? 'Obus explosif, fusée instantanée — Chargez !' : `Obus à balles, débouchoir ${fuze} — Chargez !`),
+  loadCaption: (ammo, fuze) => (ammo === 'he' ? 'Obus explosif, fusée instantanée — Chargez !' : ammo === 'gas' ? 'Obus spécial n° 5, fusée instantanée — Chargez !' : `Obus à balles, débouchoir ${fuze} — Chargez !`),
 
   // The tour: the gun's mechanism (its detachment comes later)
   steps: ({ fireWithCam }) => [

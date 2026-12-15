@@ -261,6 +261,7 @@ button.link:hover { background: none; text-decoration-color: var(--accent-ink); 
 #elev-note span { color: var(--warn); }
 .readout b.warn { color: var(--warn); }
 #range-note.warn span { color: var(--warn); }
+#corr-note.warn span, #hv-corr.warn span { color: var(--warn); }
 .row { display: flex; align-items: center; gap: 8px; }
 .chk { display: flex; align-items: center; gap: 8px; color: var(--ink-dim); cursor: pointer; user-select: none; }
 .chk input { accent-color: var(--accent); }
@@ -496,7 +497,7 @@ body.clean #title, body.clean #dock, body.clean #panel, body.clean #firebar, bod
   #dock button { padding: 6px 8px; font-size: 13px; }
   #dock button kbd { display: none; }
   #firebar { left: 8px; right: 8px; width: auto; bottom: 56px; flex-direction: row; flex-wrap: wrap; padding: 6px; }
-  #firebar .scope { flex: 1 1 100%; }
+  #firebar .scope, #firebar .yg-bats, #firebar .yg-guns { flex: 1 1 100%; }   /* (six batteries at Verdun need the whole row) */
   #firebar button.fire { flex: 1; }
   #firebar .firebar-opts { flex-direction: column; gap: 2px; }
   #panel { left: 8px; right: 8px; width: auto; transform: none; bottom: 160px; max-height: calc(100% - 220px); }

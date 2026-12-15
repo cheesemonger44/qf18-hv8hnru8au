@@ -23,6 +23,7 @@ Keys are those of [french-artillery-sources.md](french-artillery-sources.md); th
 | Recoil | 1.40 m level, 0.90 m at the greatest elevation, the brake changing it by itself; taken as straight in between | FS-RIM (the straight line ASSUMED) |
 | Breech | A screw with two threaded and two plain sectors in a carrier (*volet*) on two parallel rods (*tiges*). On recoil the rods go back with the barrel; a catch (*arrêtoir*) holds them as it runs out, a rack and pinion turn the screw a quarter, and the barrel goes on into battery, leaving the screw and the spent case behind with the loading tray (*planchette*) between. Closed by a handwheel driving a rack on the right rod: the case, hooked on the screw's face, pushes the shell into the bore, and the end of the travel screws it home | FS-RIM (the *cours* and its breech plan) |
 | Cradle | A long box under the barrel enclosing the brake's cylinder, a lug at its front | PH-RIM |
+| Brake | The cylinder recoils with the barrel (in the sleeve); its piston rod is made fast in the cradle's front lug and does not move, so the cylinder slides back over it. The sleeve's slides ride on the guides along the top of the cradle's sides | PH-RIM (the *cours*'s drawing); FS-RIM (all 1,175 kg recoils) |
 | Elevation | A great toothed arc on the right of the cradle, its pinion turned by a bronze handwheel beside the range drum; 0° to +41° | PH-RIM; W-RIM (fr.wikipedia gives +43°) |
 | Equilibrator | Compressed air, under the cradle | FS-RIM |
 | Sight | Independent of the gun (*hausse indépendante*), correcting for drift; on the left, the pointeur seated at it | FS-RIM; PH-RIM ("Un Rimailho en action") |
@@ -41,6 +42,10 @@ Keys are those of [french-artillery-sources.md](french-artillery-sources.md); th
 - **The drawing to scale.** None found: the wheels (1.5 m), the barrel's outline, the cradle's and the trail's
   sections, the trunnions 0.18 m behind the axle, the bore 0.16 m above them, the arc's radius (0.6 m), the
   sight's bracket and the seat.
+- **The brake's piston** 0.4 m behind the trunnions, so it is still in the cylinder at the longest recoil
+  (1.40 m); the rod's thickness. (Until 14 Dec 2026 the rod's end was drawn on the recoiling parts, 5 cm short
+  of the lug, so it ran back with the barrel and nothing tied the brake to the cradle; and the sleeve's slides
+  sat 1.5 cm down inside the guides.)
 - **How far the rods are held back** (0.88 m, a little under the shortest recoil, so the catch takes them at
   every elevation), and the tray: where it goes when the breech is closed (it drops below and is hidden).
 - **The case**: its length (0.17 m) and form.
@@ -50,6 +55,14 @@ Keys are those of [french-artillery-sources.md](french-artillery-sources.md); th
   and run-out 1.9 s, then the spent case off and thrown clear, a fuzed shell brought by the two pourvoyeurs and
   laid on the tray, a fresh case hooked on, the breech closed by the tireur at its handwheel, the line checked
   at the sight: about 11.5 s a round. Fired by a lanyard (*tire-feu*), as the 75: not found for this piece.
+  Between rounds the artificier kneels at the stack fuzing the next shell; the auxiliaire who issues the cases
+  goes down on a knee to the open box; the pourvoyeurs hold the shell out from their bodies. An enthusiast's
+  description of the piece (militaria.british-classic-motorcycles.co.uk, "Canon de 155 C Mle 1904 TR",
+  unsourced, read 2026) agrees with what is built in the parts it covers: two men laying, the one on the left
+  at the sight for line, the one on the right for the elevation; the shell laid on the loading tray
+  (*planchette de chargement*) with the case behind it, the breech handwheel on the right winding the rods
+  forward to drive the round home and lock the screw; fired by a short lanyard; the breech opened by the
+  recoil. It gives no crew size and no posts.
 - **Where the shell and the cases stand**: the shell at the right rear, the cases at the left.
 - **The position**: sandbags round the front and a roof of thatch and branches on poles, after the
   photographs at Ribécourt (1915) and "Un Rimailho en action"; its size.
@@ -66,6 +79,7 @@ Keys are those of [french-artillery-sources.md](french-artillery-sources.md); th
 ## Not done
 
 - No tour of its own; the field gun's laying steps are shown, as for the de Bange.
-- Shrapnel (W-RIM lists it) is not modelled.
+- Shrapnel (W-RIM lists it) is not modelled. Gas shell (*obus spécial n° 5*) is, for the later part of 1916:
+  `docs/fr75-notes.md`, "Gas shell".
 - The traverse is drawn as a turn of the cradle on the carriage, not the carriage sliding on its axle.
 - The carriage does not shift on firing (the brake holds it); so its wheels turn only if it is moved.

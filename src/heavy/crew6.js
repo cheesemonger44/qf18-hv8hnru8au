@@ -18,6 +18,7 @@ import { sstep } from '../util.js';
 import { soldierGeometry, soldierMaterials } from '../soldier.js';
 import { H } from '../ground.js';
 import { MAP } from '../maps.js';
+import { NATION } from '../nation.js';
 import { T, ORDER, win, inWin, RAMMER_LEN } from './drill6.js';
 import { Det60, NAMES60 } from './crew60.js';
 import { NAMES155 } from './crewbange.js';
@@ -48,7 +49,8 @@ function kinds6(summer) {
     no7: { dress: shirt, skin: 0.65, build: 0.85, hair: 0.3, stubble: true, tilt: -0.1, gas: k.no4.gas },
     no8: { dress: shirt, skin: 0.35, build: 0.75, hair: 0.9, moustache: true, tilt: 0.02, roll: 0.04, gas: k.no4.gas },
     no9: { dress: 'tunic', skin: 0.5, build: 0.55, hair: 0.45, moustache: true, gas: k.no4.gas, bottle: true },
-    no10: { dress: 'tunic', skin: 0.4, build: 0.5, hair: 0.15, chevrons: true, gas: k.no4.gas },
+    // (the British No. 10, the coverer, is a bombardier; in a French detachment Servant 8 is a gunner)
+    no10: { dress: 'tunic', skin: 0.4, build: 0.5, hair: 0.15, chevrons: NATION.id !== 'french', gas: k.no4.gas },
   };
 }
 
@@ -396,7 +398,7 @@ export function buildHeavyCrews(scene, heavies, opts = {}) {
     group, dets, visible: true,
     setVisible(on) { crew.visible = on; group.visible = on; },
     // every man, with what he is called (for the labels in main.js)
-    men: dets.flatMap((d) => Object.keys(d.R).map((r) => { const N = d.p.TY.names || (d.p.type === 'gun60' ? NAMES60 : d.p.type === 'bange155' ? NAMES155 : NAMES6); return [d.R[r], [`${N[r][0]}`, `${d.p.bat.short} No. ${d.p.no} · ${N[r][1]}`]]; })),
+    men: dets.flatMap((d) => Object.keys(d.R).map((r) => { const N = d.p.TY.names || (d.p.type === 'gun60' ? NAMES60 : d.p.type === 'bange155' ? NAMES155 : NAMES6); return [d.R[r], [`${N[r][0]}`, `${d.p.TY.short} · ${NATION.piece(d.p.no, d.p.TY.piece === 'howitzer')} · ${N[r][1]}`]]; })),
     update(dt, t, camera) {
       if (!crew.visible) return;
       crew.frame = (crew.frame || 0) + 1;

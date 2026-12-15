@@ -31,7 +31,7 @@ export const NAMES60 = {
 };
 const ROLES = Object.keys(NAMES60);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const UP = V(0, 1, 0);
+const UP = V(0, 1, 0), _w = V(0, 0, 0);
 const BOARD = Symbol('board');   // (stand on whatever the loader stands on there: cf.boardAt, else this.board)
 // where each man waits (x, z, facing x, z), in the gun's frame (x right, −z to the front, the axle at z = 0,
 // the breech face 1.16 m behind it); the shell at the left rear, the cartridges at the right rear
@@ -54,6 +54,12 @@ export class Det60 {
     men.forEach((m) => this.group.add(m.mesh));
     this.t = 0;
     drill.say = (role, text) => { this.spoke = { role, t: this.t }; this.onSay && this.onSay(this.R[role], text, 2.0); };
+    // what a man stands on, where the gun gives him a floor (cf.boardAt: the height above the ground at a point
+    // in the gun's frame): his feet step up onto it and down again (a man's own floor is otherwise the ground)
+    if (cf.boardAt) for (const m of men) m.gy = (x, z) => {
+      const l = this.g.root.worldToLocal(_w.set(x, 0, z)), up = cf.boardAt(l.x, l.z);
+      return up > 0 ? this.g.root.localToWorld(_w.set(l.x, up, l.z)).y : H(x, z);
+    };
     for (const r of ROLES) { const m = this.R[r]; this.stand(m, ...this.posts[r]); m.cur.root = m.root.clone(); m.cur.yaw = m.yaw; }
   }
   // the battery's frame: the gun's, less how far the piece has run back (the men stay where they stand)

@@ -10,10 +10,13 @@
 //     inspected every night, a permanent wiring party in each company for its repair (p. 33).
 //   · German: from 1915 two belts about 30 yds wide and 15 yds apart, 3–5 ft high, double and triple
 //     thickness wire (Wynne, 1976, via Wikipedia, Capture of Contalmaison).
-// The strands are drawn by distance: within about 50 m as wire with its barbs; out to 800 m as lines on
-// real pickets; beyond that as the grey haze a belt is from far off (the old texture), so that strands
-// far thinner than a pixel do not shimmer. Each belt is built in 300 m chunks as the camera comes near, its
-// close-up wire in 30 m tiles.
+// How it is drawn: a strand of wire is far finer than a pixel beyond a few metres (two twisted wires, about
+// 5 mm across). Each strand, picket and barb is drawn at least a pixel wide and made fainter in proportion
+// (the share of the pixel it would cover), so that a belt builds up, strand over strand, into the brownish
+// haze it was from far off instead of a solid stripe of one-pixel black lines, and nothing thin shimmers.
+// Within about 20 m the strands are wire with their barbs; out to 800 m lines on real pickets; beyond, a
+// faint band (the old texture) that fades in as the lines fade out, so that nothing pops in. Each belt is
+// built in 300 m chunks as the camera comes near, its close-up wire in 30 m tiles.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { H } from './ground.js';
@@ -21,7 +24,35 @@ import { strip, wireTexture } from './trenches.js';
 import { dimmed } from './sky.js';
 
 const IN = 0.0254, FT = 0.3048;
-const TILE = 30, NEAR = 50, MID = 800, DROP = 900;
+const TILE = 30, NEAR = 45, MID = 800, DROP = 900;
+// the distances (m) over which the close-up wire gives way to lines, the lines and pickets fade out, and the
+// far band fades in; the last two as seen by the naked eye (de: the distance over the lens's magnification,
+// so that through field glasses the wire stays wire as far again)
+const XNEAR = [12, 20], XFAR = [560, 790], XHAZE = [260, 620];
+const DE = 'd / (projectionMatrix[1][1] * 0.3839)';   // (tan 21°: half the 42° lens of the orbit camera)
+// the render target's height in pixels, for the size of a pixel at a distance, and the camera looking (both
+// set as each is drawn)
+const U = { uH: { value: 1000 } }, VIEW = { pos: null, cam: null };
+const track = (o) => { o.onBeforeRender = (r, s, c) => { const t = r.getRenderTarget(); U.uH.value = t ? t.height : r.domElement.height; if (c.position === VIEW.pos) VIEW.cam = c; }; return o; };
+const sm = ([a, b], d = 'd') => `smoothstep(${a.toFixed(1)}, ${b.toFixed(1)}, ${d})`;
+// A material made "fine": vCov, about the share of a pixel covered (lifted a little, to the power ¾, as the
+// eye sees it), multiplies its alpha. Meshes carry ctr (a point on the axis of the strand or picket each
+// vertex belongs to, and its radius) and are widened about it to a pixel, gain times as dense as drawn;
+// lines (width: GLSL, the wire's apparent width in m, of px, a pixel's size there) are a pixel wide
+// already. fade: GLSL, of the distance d (or de, above).
+function fine(mat, { width = null, gain = '1.0', fade = '1.0' } = {}) {
+  mat.transparent = true;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uH = U.uH;
+    const px = 'd * 2.0 / (projectionMatrix[1][1] * uH)', de = `float de = ${DE};`;
+    sh.vertexShader = `uniform float uH; varying float vCov;${width ? '' : ' attribute vec4 ctr;'}\n` + sh.vertexShader.replace('#include <begin_vertex>', width
+      ? `vec3 transformed = vec3(position); { float d = length((modelViewMatrix * vec4(position, 1.0)).xyz), px = ${px}; ${de} vCov = pow(min(1.0, (${width}) / px), 0.75) * ${fade}; }`
+      : `vec3 transformed = vec3(position); { float d = length((modelViewMatrix * vec4(ctr.xyz, 1.0)).xyz), s = max(1.0, ${px} / (2.0 * ctr.w)); ${de} transformed = ctr.xyz + (position - ctr.xyz) * s; vCov = pow(min(1.0, (${gain}) / s), 0.75) * ${fade}; }`);
+    sh.fragmentShader = 'varying float vCov;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.a *= vCov;');
+  };
+  mat.customProgramCacheKey = () => `wire|${width}|${gain}|${fade}`;
+  return mat;
+}
 // a hash of integers to [0, 1)
 const hash = (a, b = 0, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647 + 1013904223) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return ((h >>> 0) % 1000003) / 1000003; };
 
@@ -32,25 +63,41 @@ export function buildWire(scene, specs) {
   scene.add(group);
   // The wire's finish (Masefield, The Old Front Line, 1917): "The wire used in front of our lines was generally
   // galvanized, and remained grey after months of exposure. The enemy wire, not being galvanized, rusted to a
-  // black colour, and shows up black at a great distance." So ours a dull zinc grey, theirs black with rust;
-  // new wire of either brighter. (Dark values: the sky lights the wire strongly.) Each strand a shade apart.
+  // black colour, and shows up black at a great distance." So ours a dull zinc grey; theirs rusted, a dark
+  // red-brown close to (the colour of rusted iron: ASSUMED), its belts dark as a mass far off; new wire of
+  // either brighter. Each strand a shade apart.
   const FINISH = {
-    british: { old: new THREE.Color(0.11, 0.112, 0.11), fresh: new THREE.Color(0.2, 0.205, 0.2) },
-    german: { old: new THREE.Color(0.02, 0.018, 0.016), fresh: new THREE.Color(0.06, 0.06, 0.058) },
-    thin: { old: new THREE.Color(0.05, 0.04, 0.032), fresh: new THREE.Color(0.1, 0.1, 0.095) },
+    british: { old: new THREE.Color(0.16, 0.162, 0.158), fresh: new THREE.Color(0.26, 0.265, 0.26) },
+    german: { old: new THREE.Color(0.08, 0.06, 0.048), fresh: new THREE.Color(0.15, 0.14, 0.13) },
+    thin: { old: new THREE.Color(0.11, 0.085, 0.065), fresh: new THREE.Color(0.17, 0.165, 0.16) },
   };
   const strandCol = (B, s) => { const f = FINISH[B.style] || FINISH.british, c = (s.fresh ? f.fresh : f.old).clone(), k = 0.8 + 0.4 * ((s.pts.length * 7 + Math.floor(s.pts[0].x * 13)) % 10) / 10; return c.multiplyScalar(k); };
-  const WOOD = new THREE.Color(0.04, 0.03, 0.02), IRON = new THREE.Color(0.016, 0.011, 0.008);   // (dark: the sky lights their sides strongly)
-  const lineMat = dimmed(new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8 }));   // (lit as the ground is: src/sky.js)
-  const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
-  const wireMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.5 });
-  // the haze, for far off
-  const hazeOf = (color) => new THREE.MeshStandardMaterial({ map: wireTexture(), color, roughness: 0.7, metalness: 0.4, side: THREE.DoubleSide,
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-  const HAZE = { british: hazeOf(0xd8d8d4), german: hazeOf(0x2a2826), thin: hazeOf(0x8a8278) };
+  // weathered timber, and rusted iron pickets (ASSUMED shades)
+  const WOOD = new THREE.Color(0.075, 0.06, 0.045), IRON = new THREE.Color(0.07, 0.042, 0.028);
+  // the lines: close to, a 5 mm strand with its barbs (9 mm, ASSUMED); farther off, a belt holds many more
+  // strands than are drawn ("double and triple thickness": Wynne), so as they merge each line stands for
+  // more, up to 3 cm where a pixel is 22 cm across, about 220 m off (ASSUMED, matched by eye; field glasses
+  // see finer). Unlit, so dimmed as the ground is at night (src/sky.js); not writing depth, so that strand
+  // over strand they add up.
+  const WIDTH = 'mix(0.009, 0.03, smoothstep(0.015, 0.22, px))';
+  const lineMat = dimmed(fine(new THREE.LineBasicMaterial({ vertexColors: true, depthWrite: false }), { width: WIDTH, fade: `${sm(XNEAR)} * (1.0 - ${sm(XFAR, 'de')})` }));
+  const solidMat = fine(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }), { fade: `(1.0 - ${sm(XFAR, 'de')})` });
+  const wireMat = fine(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.15, side: THREE.DoubleSide, forceSinglePass: true }), { gain: '1.8', fade: `(1.0 - ${sm(XNEAR)})` });
+  // the band, for far off: fading in as the lines fade out
+  const hazeOf = (color, opacity) => {
+    const m = new THREE.MeshStandardMaterial({ map: wireTexture(), color, opacity, roughness: 1, metalness: 0, side: THREE.DoubleSide, forceSinglePass: true,
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'varying float vD;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vD = -mvPosition.z / (projectionMatrix[1][1] * 0.3839);');
+      sh.fragmentShader = 'varying float vD;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\n  gl_FragColor.a *= ${sm(XHAZE, 'vD')};`);
+    };
+    m.customProgramCacheKey = () => 'wirehaze';
+    return m;
+  };
+  const HAZE = { british: hazeOf(0xb8b8b2, 0.35), german: hazeOf(0x5a4232, 0.45), thin: hazeOf(0x847a6e, 0.3) };
 
-  // The belts in chunks of 300 m, each with its haze (one draw call), and in tiles of 30 m within a chunk:
-  // a chunk near the camera has all its tiles built and its haze hidden.
+  // The belts in chunks of 300 m, each with its band (one draw call), and in tiles of 30 m within a chunk:
+  // a chunk near the camera has all its tiles built.
   const tiles = [], chunks = [];
   for (const [bi, b] of specs.entries()) {
     const B = prepare(b, bi);
@@ -61,8 +108,8 @@ export function buildWire(scene, specs) {
       const pts = []; for (let xx = cx0; xx <= cx1 + 0.01; xx += 6) pts.push([Math.min(xx, cx1), b.zf(Math.min(xx, cx1)) + b.off]);
       const d = b.depth / 2, h = b.height || 0.9;
       const geos = [[[-d, 0.05], [-d * 0.35, h * 0.85], [0, h]], [[0, h], [d * 0.35, h * 0.85], [d, 0.05]], [[0, 0.02], [0, h * 0.95]]].map((prof) => strip(pts, prof, { uLen: 4 }));
-      ch.haze = new THREE.Mesh(mergeGeometries(geos, false), HAZE[b.style] || HAZE.british);
-      ch.haze.matrixAutoUpdate = false; ch.haze.receiveShadow = true;
+      ch.haze = track(new THREE.Mesh(mergeGeometries(geos, false), HAZE[b.style] || HAZE.british));
+      ch.haze.matrixAutoUpdate = false; ch.haze.receiveShadow = true; ch.haze.renderOrder = -1;
       group.add(ch.haze);
       for (let x = cx0; x < cx1; x += TILE) {
         const t = { B, x0: x, x1: Math.min(cx1, x + TILE), obj: null, near: null, chunk: ch };
@@ -104,6 +151,17 @@ export function buildWire(scene, specs) {
       const k = Math.floor((x - b.x0) / 22), r = hash(seed, k, 7);
       return r < P.cut ? 'cut' : r < P.cut + P.patched ? 'patched' : 'ok';
     };
+    // the bursts that cut a stretch: one or two in each, somewhere across the belt; how far a point (x, the
+    // offset across the belt) is from the nearest, as a share of its reach (3 to 6 m: ASSUMED)
+    const burst = (x, across) => {
+      const k = Math.floor((x - b.x0) / 22);
+      let best = 9;
+      for (let j = 0; j < (hash(seed, k, 14) < 0.5 ? 1 : 2); j++) {
+        const bx = b.x0 + (k + 0.15 + 0.7 * hash(seed, k, 11 + j * 4)) * 22, bz = (hash(seed, k, 12 + j * 4) - 0.5) * b.depth, rr = 3 + 3 * hash(seed, k, 13 + j * 4);
+        best = Math.min(best, Math.hypot(x - bx, across - bz) / rr);
+      }
+      return best;
+    };
     // picket i in row r: where it stands, what it is, what has happened to it
     const post = (i, r) => {
       const stag = r % 2 ? every * 0.5 : 0;
@@ -112,14 +170,21 @@ export function buildWire(scene, specs) {
       const st = stretchAt(x), h = hash(seed, i, r * 3 + 3);
       let cond = 'ok';
       if (st === 'lane') cond = 'gone';
-      else if (st === 'cut') cond = h < 0.16 ? 'gone' : h < 0.38 ? 'down' : h < 0.66 ? 'lean' : 'ok';
+      else if (st === 'cut') {
+        // the shells' work: round each burst a hole torn through the belt, pickets gone or flat, more leaning
+        // round it; elsewhere in the stretch, some leaning or down (ASSUMED sizes and shares)
+        const bd = burst(x, rows[r]);
+        cond = bd < 0.55 ? (h < 0.7 ? 'gone' : 'down') : bd < 1 ? (h < 0.35 ? 'down' : h < 0.8 ? 'lean' : 'ok') : h < 0.06 ? 'gone' : h < 0.16 ? 'down' : h < 0.4 ? 'lean' : 'ok';
+      }
       else if (st === 'gap') {
         // a lane through the wire for patrols, slanting so it cannot be seen straight through (NIOTW fig. 33)
         const lane = (b.gaps || []).find((g) => Math.abs(x - g) < 9);
         const across = (rows[r] - rows[0]) / (rows[rows.length - 1] - rows[0] || 1);
         if (Math.abs(x - (lane + (across - 0.5) * 8)) < 1.8) cond = 'gone';
       } else if (h < 0.06) cond = 'lean';
-      const iron = hash(seed, i, r * 3 + 4) < (style === 'german' ? 0.8 : 0.6);
+      // theirs on iron supports "either crossed like the letter X, or upright ... shaped at one end like
+      // corkscrews" (Masefield): three in four upright screw pickets, the rest crossed (ASSUMED shares)
+      const iron = hash(seed, i, r * 3 + 4) < (style === 'german' ? 0.75 : 0.6), cross = style === 'german' && !iron;
       const fresh = st === 'patched' && hash(seed, i, r * 3 + 5) < 0.6;
       const tall = kinds[r] === 'long' ? postH * (0.92 + 0.16 * hash(seed, i, r * 3 + 6)) : 0.28;
       const g = H(x, z);
@@ -127,7 +192,7 @@ export function buildWire(scene, specs) {
       const la = cond === 'lean' ? 0.25 + 0.4 * hash(seed, i, r * 3 + 7) : cond === 'down' ? 1.45 : 0.04 * (hash(seed, i, r * 3 + 8) - 0.5);
       const ld = hash(seed, i, r * 3 + 9) * Math.PI * 2;
       const top = new THREE.Vector3(x + Math.sin(la) * Math.cos(ld) * tall, g + Math.cos(la) * tall + (cond === 'down' ? 0.05 : 0), z + Math.sin(la) * Math.sin(ld) * tall);
-      return { x, z, g, cond, iron, fresh, tall, la, ld, top, st, kind: kinds[r] };
+      return { x, z, g, cond, iron, cross, fresh, tall, la, ld, top, st, kind: kinds[r], along: Math.atan2(b.zf(x + 1) - b.zf(x), 1) };
     };
     // a point a fraction up a picket (along its lean)
     const up = (p, f) => new THREE.Vector3(p.x + (p.top.x - p.x) * f, p.g + (p.top.y - p.g) * f, p.z + (p.top.z - p.z) * f);
@@ -144,7 +209,8 @@ export function buildWire(scene, specs) {
     const i0 = B.iOf(t.x0), i1 = B.iOf(t.x1);
     // a strand from a to b: taut (a little sag), slack (lying on the ground between), or broken (two ends
     // fallen and curled on the ground)
-    const taut = (a, c, sag = 0.03) => { const pts = []; for (let k = 0; k <= 6; k++) { const f = k / 6, p = a.clone().lerp(c, f); p.y -= Math.sin(Math.PI * f) * sag; pts.push(p); } return pts; };
+    // (never quite straight: a little kinked where it was strained and knocked, ASSUMED)
+    const taut = (a, c, sag = 0.03) => { const pts = []; for (let k = 0; k <= 6; k++) { const f = k / 6, p = a.clone().lerp(c, f), w = k % 6 ? 1 : 0; p.y -= Math.sin(Math.PI * f) * sag + w * R() * 0.025; p.x += w * (R() - 0.5) * 0.04; p.z += w * (R() - 0.5) * 0.04; pts.push(p); } return pts; };
     const onGround = (p, lift = 0.04) => p.setY(H(p.x, p.z) + lift);
     const slack = (a, c) => {
       const pts = [a.clone()], n = 8, side = (R() - 0.5) * 1.2;
@@ -186,7 +252,7 @@ export function buildWire(scene, specs) {
       const cut = pa.st === 'cut' || pb.st === 'cut';
       if (cut && R() < 0.35) { broken(a, c); return; }
       if (pa.cond === 'down' || pb.cond === 'down' || (cut && R() < 0.3)) { strands.push({ pts: slack(a, c), fresh }); return; }
-      strands.push({ pts: taut(a, c, 0.02 + R() * 0.04 + (cut ? 0.1 : 0)), fresh });
+      strands.push({ pts: taut(a, c, 0.02 + R() * R() * 0.12 + (cut ? 0.08 + R() * 0.15 : 0)), fresh });
     };
 
     // pickets and their wires
@@ -196,7 +262,7 @@ export function buildWire(scene, specs) {
         const p = post(i, r);
         if (p.x < t.x0 || p.x >= t.x1) continue;
         // the picket
-        if (p.cond !== 'gone') solids.push(picket(p));
+        if (p.cond !== 'gone') solids.push(picket(p, B));
         else if (p.st !== 'lane' && R() < 0.4) solids.push(stump(p));
         // its wires to the next picket along the row, and across to the next row
         const q = post(i + 1, r);
@@ -213,7 +279,7 @@ export function buildWire(scene, specs) {
             } else { span(p, n1, 0.95, 0.08); span(p, n1, 0.08, 0.95); span(p, n1, 0.15, 0.15); span(p, n0, 0.9, 0.1); }
           }
         } else if (B.style === 'german') {
-          for (const f of [0.15, 0.45, 0.75, 0.95]) span(p, q, f, f);
+          for (const f of [0.12, 0.3, 0.48, 0.66, 0.82, 0.96]) span(p, q, f, f);
           if (r + 1 < nr) {
             for (const j of r % 2 ? [i, i + 1] : [i - 1, i]) {
               const n1 = post(j, r + 1);
@@ -228,7 +294,7 @@ export function buildWire(scene, specs) {
     }
     // loose wire thrown over the top: the German belts double and triple (Wynne); ours here and there
     // (NIOTW fig. 26, "trip, fence and loose wire")
-    for (let k = 0; k < (B.style === 'german' ? 6 : B.style === 'british' ? 2 : 0); k++) {
+    for (let k = 0; k < (B.style === 'german' ? 14 : B.style === 'british' ? 3 : 0); k++) {
       const x = t.x0 + R() * (t.x1 - t.x0), z = b.zf(x) + b.off + (R() - 0.5) * b.depth * (b.side || 1);
       strands.push({ pts: coil(x, z, 1.8 + R() * 2, 0.35 + R() * 0.3, (b.height || 0.9) * (0.6 + R() * 0.4), R), fresh: false });
     }
@@ -284,41 +350,55 @@ export function buildWire(scene, specs) {
     }
     return pts;
   }
-  // a loose coil or heap of wire
+  // a loose coil or heap of wire: loops of every size, thrown on anyhow
   function coil(x, z, len, r, h, R2, heap = false) {
-    const pts = [], n = 40;
+    const pts = [], n = 56;
+    let a = R2() * 6.3, rr = r, yy = 0;
     for (let k = 0; k <= n; k++) {
-      const f = k / n, a = f * Math.PI * 2 * (3 + R2() * 0.2), xx = x - len / 2 + f * len, zz = z + Math.cos(a) * r + (R2() - 0.5) * 0.2;
-      pts.push(new THREE.Vector3(xx + (R2() - 0.5) * 0.2, H(xx, zz) + (heap ? 0.1 : h) + Math.sin(a) * r * (heap ? 0.4 : 0.8), zz));
+      const f = k / n, xx = x - len / 2 + f * len + (R2() - 0.5) * 0.3;
+      a += 0.55 + R2() * 0.6; rr = Math.min(r * 1.5, Math.max(r * 0.4, rr + (R2() - 0.5) * r * 0.5)); yy += (R2() - 0.5) * 0.08;
+      const zz = z + Math.cos(a) * rr + (R2() - 0.5) * 0.15;
+      pts.push(new THREE.Vector3(xx, Math.max(H(xx, zz) + 0.04, H(xx, zz) + (heap ? 0.12 : h) + yy + Math.sin(a) * rr * (heap ? 0.45 : 0.8)), zz));
     }
     return pts;
   }
   // a picket: an angle-iron screw picket or a wooden stake, standing, leaning or lying (posts 5 ft 10½ in
   // with about 4 ft 3 in above the ground, short pickets 2 ft 8 in: NIOTW fig. 24)
-  function picket(p) {
+  function picket(p, B) {
     const base = new THREE.Vector3(p.x, p.g - 0.25, p.z), top = p.top.clone();
     if (p.cond === 'down') { base.set(p.x, p.g + 0.05, p.z); top.y = Math.max(top.y, H(top.x, top.z) + 0.05); }
+    if (p.cross) {
+      // two stakes crossed like an X, set along the row (their size ASSUMED)
+      const al = new THREE.Vector3(Math.cos(p.along), 0, Math.sin(p.along)).multiplyScalar(0.35);
+      return mergeGeometries([bar(base.clone().add(al), top.clone().sub(al), 0.04, WOOD), bar(base.clone().sub(al), top.clone().add(al), 0.04, WOOD)], false);
+    }
+    if (p.iron && p.kind === 'long' && B.style === 'german') return bar(base, top, 0.02, IRON);   // (a round iron screw picket)
     if (p.iron) {
       // an angle-iron: two flanges
       const dir = top.clone().sub(base).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
       if (side.lengthSq() < 0.1) side.set(1, 0, 0);
       const fwd = new THREE.Vector3().crossVectors(dir, side).normalize();
-      const g1 = bar(base.clone().addScaledVector(side, 0.012), top.clone().addScaledVector(side, 0.012), 0.022, IRON, 0.006, side);
-      const g2 = bar(base.clone().addScaledVector(fwd, 0.012), top.clone().addScaledVector(fwd, 0.012), 0.022, IRON, 0.006, fwd);
+      const g1 = bar(base.clone().addScaledVector(side, 0.012), top.clone().addScaledVector(side, 0.012), 0.022, IRON, 0.006);
+      const g2 = bar(base.clone().addScaledVector(fwd, 0.012), top.clone().addScaledVector(fwd, 0.012), 0.022, IRON, 0.006);
       return mergeGeometries([g1, g2], false);
     }
     return bar(base, top, 0.055, WOOD);
   }
   function stump(p) { return bar(new THREE.Vector3(p.x, p.g - 0.1, p.z), new THREE.Vector3(p.x + 0.02, p.g + 0.15 + 0.2 * hash(p.x | 0, p.z | 0), p.z), 0.05, p.iron ? IRON : WOOD); }
-  // a square bar from a to b (w wide, d deep), coloured
-  function bar(a, b2, w, c, d = w, face = null) {
-    const L = a.distanceTo(b2), g = new THREE.BoxGeometry(face ? w : w, L, d).toNonIndexed();
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b2.clone().sub(a).normalize());
+  // a square bar from a to b (w wide, d deep), coloured; each corner's point on the axis, for widening
+  function bar(a, b2, w, c, d = w) {
+    const L = a.distanceTo(b2), dir = b2.clone().sub(a).normalize(), g = new THREE.BoxGeometry(w, L, d).toNonIndexed();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     g.applyMatrix4(new THREE.Matrix4().compose(a.clone().lerp(b2, 0.5), q, new THREE.Vector3(1, 1, 1)));
     g.deleteAttribute('uv');
-    const n = g.attributes.position.count, col = new Float32Array(n * 3), k = 0.85 + 0.3 * hash((a.x * 10) | 0, (a.z * 10) | 0);
-    for (let i = 0; i < n; i++) { col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k; }
+    const P = g.attributes.position, n = P.count, col = new Float32Array(n * 3), ctr = new Float32Array(n * 4), k = 0.85 + 0.3 * hash((a.x * 10) | 0, (a.z * 10) | 0), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k;
+      v.fromBufferAttribute(P, i); const t = Math.min(L, Math.max(0, v.sub(a).dot(dir)));
+      ctr[i * 4] = a.x + dir.x * t; ctr[i * 4 + 1] = a.y + dir.y * t; ctr[i * 4 + 2] = a.z + dir.z * t; ctr[i * 4 + 3] = Math.max(w, d) / 2;
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('ctr', new THREE.BufferAttribute(ctr, 4));
     return g;
   }
 
@@ -337,24 +417,28 @@ export function buildWire(scene, specs) {
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     lg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const lines = new THREE.LineSegments(lg, lineMat); lines.matrixAutoUpdate = false;
+    const lines = track(new THREE.LineSegments(lg, lineMat)); lines.matrixAutoUpdate = false;
     obj.add(lines);
     if (solids.length) {
-      const m = new THREE.Mesh(mergeGeometries(solids, false), solidMat);
+      const m = track(new THREE.Mesh(mergeGeometries(solids, false), solidMat));
       m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false;
       obj.add(m);
     }
     return obj;
   }
-  // close to: each strand as twisted wire (two strands of about 2½ mm, drawn a little thicker so that it
-  // can be seen: about 9 mm across, ASSUMED) with its barbs every 5 in or so
+  // close to: each strand as twisted wire, two wires of about 2½ mm, "as thick as ... two twisted rope yarns"
+  // (Masefield), drawn 5 mm across, with its barbs, each point about ½ in long (ASSUMED)
   function buildNear(t) {
     const { strands } = t.cache || (t.cache = layout(t));
-    const pos = [], col = [], r = 0.005;
-    const tmp = new THREE.Vector3(), nA = new THREE.Vector3(), nB = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    const pushTri = (a, b2, c, cc) => { pos.push(a.x, a.y, a.z, b2.x, b2.y, b2.z, c.x, c.y, c.z); for (let k = 0; k < 3; k++) col.push(cc.r, cc.g, cc.b); };
-    // (their wire "some sixteen barbs to the foot", Masefield: drawn every 2½ in., ours every 5 in.)
-    const barbStep = t.B.style === 'german' ? 0.065 : 0.12;
+    const pos = [], col = [], ctr = [], r = 0.0025, rb0 = 0.013;
+    const tmp = new THREE.Vector3(), nA = new THREE.Vector3(), nB = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+    // a triangle, coloured, its corners widened about the axis point o (radius w)
+    const pushTri = (a, b2, c, cc, oa, ob, oc, w) => {
+      pos.push(a.x, a.y, a.z, b2.x, b2.y, b2.z, c.x, c.y, c.z);
+      for (const o of [oa, ob, oc]) { col.push(cc.r, cc.g, cc.b); ctr.push(o.x, o.y, o.z, w); }
+    };
+    // (their wire "some sixteen barbs to the foot", Masefield: drawn every 3 in., ours every 5 in.)
+    const barbStep = t.B.style === 'german' ? 0.08 : 0.12;
     for (const s of strands) {
       const c = strandCol(t.B, s);
       let barbAt = 0.06, along = 0;
@@ -362,18 +446,17 @@ export function buildWire(scene, specs) {
         const a = s.pts[k], b2 = s.pts[k + 1], d = tmp.subVectors(b2, a), L = d.length();
         if (L < 1e-4) continue;
         d.normalize();
-        nA.crossVectors(d, Math.abs(d.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : up).normalize();
+        nA.crossVectors(d, Math.abs(d.y) > 0.9 ? X : up).normalize();
         nB.crossVectors(d, nA).normalize();
-        // a triangular prism along the segment
+        // a triangular prism along the segment (wound to face outward)
         const ring = (p) => [0, 1, 2].map((j) => { const an = j / 3 * Math.PI * 2; return p.clone().addScaledVector(nA, Math.cos(an) * r).addScaledVector(nB, Math.sin(an) * r); });
         const ra = ring(a), rb = ring(b2);
-        for (let j = 0; j < 3; j++) { const j2 = (j + 1) % 3; pushTri(ra[j], rb[j], rb[j2], c); pushTri(ra[j], rb[j2], ra[j2], c); }
-        // the barbs: four points sticking out, a tiny cross
+        for (let j = 0; j < 3; j++) { const j2 = (j + 1) % 3; pushTri(ra[j], rb[j2], rb[j], c, a, b2, b2, r); pushTri(ra[j], ra[j2], rb[j2], c, a, a, b2, r); }
+        // the barbs: points sticking out, one flat triangle each, turned a quarter each time (the material shows
+        // both faces)
         while (barbAt < along + L) {
-          const p = a.clone().addScaledVector(d, barbAt - along), q1 = nA.clone().multiplyScalar(0.02), q2 = nB.clone().multiplyScalar(0.02);
-          const tw = d.clone().multiplyScalar(0.004);
-          pushTri(p.clone().add(q1), p.clone().sub(q1), p.clone().add(tw), c);
-          pushTri(p.clone().add(q2), p.clone().sub(q2), p.clone().sub(tw), c);
+          const p = a.clone().addScaledVector(d, barbAt - along), n = (barbAt / barbStep) & 1, q1 = (n ? nA : nB).clone().multiplyScalar(rb0), q2 = (n ? nB : nA).clone().multiplyScalar(rb0 * 0.8);
+          pushTri(p.clone().add(q1), p.clone().sub(q1), p.clone().add(q2).addScaledVector(d, 0.004), c, p, p, p, rb0);
           barbAt += barbStep + ((k * 7 + barbAt * 31) % 1) * 0.02;
         }
         along += L;
@@ -382,36 +465,45 @@ export function buildWire(scene, specs) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('ctr', new THREE.Float32BufferAttribute(ctr, 4));
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, wireMat);
-    m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false;
-    // (both faces: the barbs are flat)
-    m.material.side = THREE.DoubleSide;
+    // (casting no shadow: a strand's would be lost in the shadow map's texels and only flicker)
+    const m = track(new THREE.Mesh(g, wireMat));
+    m.receiveShadow = true; m.matrixAutoUpdate = false;
     return m;
   }
 
   // ---------------- each frame (every few): bring the tiles near the camera up to their level ----------------
   let frame = 0, built = 0;
+  const frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
   const update = (cam) => {
     if (frame++ % 6) return;
-    let budget = 5;   // (tiles built in one frame at most, so that walking along a belt never stalls)
-    // a chunk is near when the camera is within MID of any part of it
-    for (const ch of chunks) { const d = ch.c.distanceTo(cam); ch.near = d - ch.half < MID; ch.far = d - ch.half > DROP; }
+    // a chunk is near when the camera is within MID of any part of it; those within 250 m are built at once
+    // (the camera has come straight to them), the rest two at a time, nearest first, fading in from far off
+    // (through field glasses, those in view count as nearer by the magnification)
+    VIEW.pos = cam;
+    let k = 1;
+    const C = VIEW.cam && VIEW.cam.position === cam ? VIEW.cam : null;
+    if (C && C.fov < 40) { k = Math.tan(C.fov * Math.PI / 360) / 0.3839; frustum.setFromProjectionMatrix(_m.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse)); }
+    for (const ch of chunks) {
+      ch.d = ch.c.distanceTo(cam) - ch.half;
+      if (k < 1 && frustum.intersectsSphere(_s.set(ch.c, ch.half + 30))) ch.d *= k;
+      ch.near = ch.d < MID; ch.far = ch.d > DROP;
+      ch.haze.visible = ch.d > XHAZE[0] - 60;   // (nearer, it would be drawn wholly clear, at a cost)
+    }
     let chunkBudget = 2;
-    for (const ch of chunks.filter((c) => c.near && !c.obj).sort((a, b2) => a.c.distanceTo(cam) - b2.c.distanceTo(cam))) {
-      if (chunkBudget-- <= 0) break;
+    for (const ch of chunks.filter((c) => c.near && !c.obj).sort((a, b2) => a.d - b2.d)) {
+      if (ch.d > 250 && chunkBudget-- <= 0) break;
       ch.obj = buildMid(ch); group.add(ch.obj); built++;
     }
-    for (const ch of chunks) {
-      if (ch.far && ch.obj) { group.remove(ch.obj); ch.obj.traverse((o) => o.geometry && o.geometry.dispose()); ch.obj = null; for (const t of ch.tiles) t.cache = null; }
-      ch.haze.visible = !ch.obj;
-    }
-    // close to: each tile's wire as wire
+    for (const ch of chunks) if (ch.far && ch.obj) { group.remove(ch.obj); ch.obj.traverse((o) => o.geometry && o.geometry.dispose()); ch.obj = null; for (const t of ch.tiles) t.cache = null; }
+    // close to: each tile's wire as wire, built well before it is near enough to show (XNEAR)
+    let budget = 6;
     const sorted = tiles.filter((t) => t.chunk.obj || t.near).map((t) => [t.c.distanceTo(cam), t]).sort((a, b2) => a[0] - b2[0]);
     for (const [d, t] of sorted) {
-      const wantNear = d < NEAR + TILE * 0.7;
-      if (wantNear && t.chunk.obj && !t.near && budget > 0) { t.near = buildNear(t); group.add(t.near); budget--; }
-      if (!wantNear && t.near && d > NEAR + TILE) { group.remove(t.near); t.near.geometry.dispose(); t.near = null; }
+      const wantNear = d < NEAR;
+      if (wantNear && t.chunk.obj && !t.near && (budget-- > 0 || d < 35)) { t.near = buildNear(t); group.add(t.near); }
+      if (!wantNear && t.near && d > NEAR + 15) { group.remove(t.near); t.near.geometry.dispose(); t.near = null; }
     }
   };
   return { group, update, tiles, chunks, stats: () => ({ chunks: chunks.length, mid: chunks.filter((c) => c.obj).length, near: tiles.filter((t) => t.near).length, built }) };

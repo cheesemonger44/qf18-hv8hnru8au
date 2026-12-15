@@ -138,7 +138,7 @@ calibre went over to amatol was not found; a primary source (the Ministry of Mun
   active batteries easy to see ([warmuseum.ca](https://www.warmuseum.ca/firstworldwar/objects-and-photos/photographs/battles-and-fighting-photographs/vimy-ridge-from-the-air/)).
   Each gun's mark is a fan on its battery's line of fire, scorched close in and the grass beaten flat and
   bleached further out; half made at the start (the guns have been in action some days), darker as the gun
-  fires. Its size (18-pr 15 m, 4.5-in 10 m, 6-in 14 m, 60-pr 24 m), shape, colour and rate of darkening are
+  fires. Its size (18-pr and 75 15 m, 4.5-in 9 m, 6-in 12 m, Rimailho 13 m, 60-pr 24 m, de Bange 27 m), shape, colour and rate of darkening are
   ASSUMED: no source measures one.
 - **Footpaths.** A position could not be hidden "without the position being given away in the air
   photograph by tracks and gun pits" (Heming, after the war, quoted by the Australian War Memorial,
@@ -147,6 +147,62 @@ calibre went over to amatol was not found; a primary source (the Ministry of Mun
   to the stores (ammunition carried up by hand at night), the command post to the track, out to the latrine,
   and beside the duckboards. Where each runs, and how worn, is ASSUMED. The grass is thinned along them and
   in the blast fans.
+
+### Building up as the guns fire, the empties, and the sandbags (15 Dec 2026)
+
+The user asked for "scorched ground in front of muzzles, worn tracks, spent casing and boxes", and for the
+sandbags round the firing positions to "look more natural".
+
+- **What is chosen:** a position that has been **in action for some days**. Its footpaths are worn in from the
+  start (they do not grow), its old blast marks are there, weathered, and its heaps of empties have begun. What
+  builds up as the guns fire in the session: a **fresh, sootier blast mark** over each gun's old one, and the
+  **heaps of fired cases and packing** by each gun.
+- **Blast marks (src/wear.js).** The old mark is drawn stronger than before (it hardly showed through the grass),
+  the ground scoured bare close in front of the muzzle and the grass beaten flat further out (the grass is laid
+  round your gun when you take it over, so the bare patch spreads only then). Over it a fresh mark, blacker and
+  closer in, darkens with the rounds fired: most of the way after about 70 rounds of an 18-pr or a 75, 30 of a
+  6-in, a 60-pr or a de Bange; the 4.5-in's rounds count for less at a low charge. The howitzers' marks are
+  shorter and wider, burnt hardest close in: their blast, fired high over the parapet, strikes the ground short
+  and steep. All the sizes and rates are **ASSUMED**; no source measures a blast mark (Ives, above, only says
+  they showed in the air photographs).
+- **Footpaths (src/wear.js).** Drawn darker, and two more kinds added: from pit to pit behind the guns, and from
+  the right of the line to the command post; pit to pit at the heavy batteries. Where they run is **ASSUMED**.
+  The wagons come no nearer than their track and the dump beside it (src/batterystore.js), as before.
+- **The empties (src/empties.js).** At each quick-firing gun a heap of fired brass cases (18-pr, 4.5-in, 75, and
+  the Rimailho's short case), thrown down at the left rear to be collected for return, growing by one with each
+  round; beside it the packing thrown down as the rounds were taken out: for the 18-pr and 4.5-in their cane
+  baskets (one a round: "The battery positions", above) and some wooden boxes of four (the box at the ammunition
+  point, src/gun.js; the share of rounds that came in boxes **ASSUMED**, one box for every four rounds fired); for
+  the 75 wooden boxes (**ASSUMED**, one for every three rounds: the French packing of 1916 has not been found;
+  searches of 14 Dec 2026 turned up only collectors' cases and German 77 mm wicker baskets for three; the Défense
+  digital library lists *Tableaux de la composition et du chargement de la batterie de 75 mle 1897*, Oct 1917,
+  and a 1918 note on the marks on 75 cartridges, not read); for the Rimailho wicker baskets for two shells (as
+  the long 155's, FS-155L in docs/french-artillery-sources.md: **ASSUMED** the same for the Rimailho) and its
+  cases' boxes. The B.L. heavies leave no cases (bag charges): only their emptied cartridge boxes and powder
+  cases, one for every two (6-in), six (60-pr) or four (de Bange) rounds (**ASSUMED**). Each heap starts with
+  what a few days' firing has left since it was last cleared (40 cases, 24 baskets, 5 boxes) and grows to at
+  most 260 cases, 150 baskets and 36 boxes a gun (**ASSUMED**), as a cone of loose things spreading and rising
+  as it grows. Heaps of fired cases are in the photographs of 1916 cited above (AWM, Pozières; IWM, Fricourt);
+  the great heaps of 75 cases at Verdun are general knowledge from the photographs, not a particular one cited.
+  The spent cases the drill throws out still lie where they fall behind each gun (src/brigade.js) until the
+  oldest are taken up.
+- **The sandbags (src/sandbags.js).** The parapets' inner faces, the 6-in howitzers' walls and the low
+  free-standing walls round the de Bange and the Rimailho are now laid bag by bag, in courses of stretchers and
+  headers by turns (general revetting practice), each bag a pillow of hessian about 20 × 11 × 5 in. filled
+  "only three-fourths full and well beaten" (NIOTW p. 28; size **ASSUMED**, as src/trenchlife.js). To look
+  natural: three shapes (plump; slumped and spread, sagging in the middle, one end drooping; burst, one end
+  emptied flat); each bag its own size and lean; the courses wavering and sagging along the wall, more the higher
+  they are, and leaning in or out; the top course broken, about one bag in six gone and one in five of the rest
+  pushed askew; about one in twelve new and paler (the wall patched); the others weathered, some greyed or
+  rotting dark, stained with the soil of the place (chalk on the downs and the farmland, the clay of Verdun, the
+  dust of the dry hills), most low down where the mud splashed; earth run out at the foot of the burst ones and
+  crumbled along the foot of the wall; tufts of grass at the foot and on the earth of the parapet behind. That
+  sandbags "do not stand the weather so well" (NIOTW p. 28) and that the old line's sandbags rotted to rags,
+  "Nature has already begun to change those heaps to her own colours" (MASEFIELD, docs/battlefield-notes.md),
+  are the sources for the weathering; the shares, sizes and colours are **ASSUMED**. The earth face behind is set
+  back 14 cm so the bags' inner face stands where the old face did: the pits' footprint is unchanged. Recesses
+  for ready-use rounds are left in the side walls. Each battery's bags are drawn within 240 m of the camera;
+  beyond, the old textured face stands for them.
 
 ## Craters by size and age (src/front.js, src/craters.js, src/main.js)
 

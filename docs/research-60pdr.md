@@ -436,6 +436,12 @@ Thumbnails in `photos/`. Colour (paint) of the gun: **NOT FOUND**; photographs s
   from 59.5 in ahead of the axle back to the rear collar at 26–31 in behind it. The crosshead on the breech ring
   carries the three rods, which draw out of the cylinders as the gun recoils (55 in, constant). The springs are
   drawn as two helices in each case (inner and outer banks, 1921 p. 16), seen in the cutaway.
+  Checked 14 Dec 2026: the rods were 70 in long and came 1 in out of the cylinders at full recoil, leaving the
+  gun joined to its recoil system by nothing; and the springs were compressed from their rear ends. Now each
+  running-out rod runs forward to a head at the front of its springs and draws them back against the case's
+  rear end, and the buffer's rod to a piston just behind the buffer's front gland; at full recoil the heads
+  stop 29 in and the piston 7 in short of the cylinders' rear ends. **ASSUMED:** the heads' and the piston's sizes, and that the rods take
+  the springs at their front ends (the usual arrangement of a spring press; not read in the handbooks).
 - The gun stands 2.2 in left of the carriage's centre (Plate III plan: 1.5–2.9 in), the carriage body pivoted
   there; track 62 in (the table; the plan's 58.4 in is unresolved).
 - Trail from Plate III: 38.7 in high at the front, falling about 15° to the ground 96 in behind the axle, a sole

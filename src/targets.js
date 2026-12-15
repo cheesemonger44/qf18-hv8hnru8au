@@ -16,7 +16,7 @@ import { mulberry } from './util.js';
 // group: how they are listed in the Target box
 const FRONT = 'Their front system', BEHIND = 'Behind their front', DEEP = 'Their second line and beyond';
 export const TARGETS = [
-  { id: 'wire', group: FRONT, name: `${ENEMY} wire`, sub: MAP.dry ? 'the belt in front of their front line' : 'the belt in front of their front line: not galvanised, rusted black, it shows up black a long way off', x: 60, z: zGerman(60) + 26, ammo: 'shrapnel', look: 70 },
+  { id: 'wire', group: FRONT, name: `${ENEMY} wire`, sub: MAP.dry ? 'the belt in front of their front line' : 'the belt in front of their front line: not galvanised but rusted, brown close to, a dark band a long way off', x: 60, z: zGerman(60) + 26, ammo: 'shrapnel', look: 70 },
   { id: 'front', group: FRONT, name: `${ENEMY} front-line trench`, sub: 'infantry in the fire bays', x: -240, z: zGerman(-240), ammo: 'shrapnel', look: 70 },
   { id: 'mg', group: FRONT, name: 'Machine-gun post', sub: MAP.dry ? 'a stone sangar roofed with timber, in their front line' : 'a concrete emplacement in their front line', x: MAP.mgX, z: zGerman(MAP.mgX), ammo: 'he', look: 55 },
   { id: 'support', group: FRONT, name: 'Support trench', sub: '200 yds behind their front line', x: -120, z: zSupport(-120), ammo: 'he', look: 70 },
