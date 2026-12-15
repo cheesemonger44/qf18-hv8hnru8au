@@ -146,7 +146,9 @@ export function buildFields(sites = []) {
     const r1 = hh(bi * 131 + k2, bj, 10), r2 = hh(bi * 131 + k2, bj, 11);
     const nf = 1 - THREE.MathUtils.smoothstep(Math.abs(cz - FRONTZ), 1200, 3500);
     const wood = MAP.dry ? r2 > 0.95 : hh(bi, bj, 6) < WOODP && !(Math.abs(cx) < 420 && cz < -200 && cz > -5400);
-    let t = wood ? FIELD.WOOD : MAP.abandoned || r2 < 0.1 + 0.55 * nf ? FIELD.FALLOW : r1 < 0.07 ? FIELD.PASTURE : r1 < 0.3 ? FIELD.MEADOW : r1 < 0.66 ? FIELD.STUBBLE : FIELD.PLOUGHED;
+    // (no wood on the river or the canal or their banks: the strip is water meadow there)
+    const wet = !!MAP.valley && MAP.valley.inWater(x, z, 25);
+    let t = wet ? FIELD.MEADOW : wood ? FIELD.WOOD : MAP.abandoned || r2 < 0.1 + 0.55 * nf ? FIELD.FALLOW : r1 < 0.07 ? FIELD.PASTURE : r1 < 0.3 ? FIELD.MEADOW : r1 < 0.66 ? FIELD.STUBBLE : FIELD.PLOUGHED;
     // the strip's own hashes (its crop and how ripe: see fieldColour), how far to its edge and the block's
     let g = hh(bi * 131 + k2, bj, 12), g2 = hh(bi * 131 + k2, bj, 16), g3 = hh(bi * 131 + k2, bj, 17);
     const across = v - vlo;
@@ -625,13 +627,13 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
   // near the front the trees are shell-stripped: bare trunks with a few broken limbs, or stumps
   // (snags); the nearer the front, the more of them, until in a wood there that is all that is left
   const snags = [];
-  const plant = (t) => { const ru = ruinAt(t.x, t.z); if (ru > 0 && rand() < ru * 1.1) snags.push({ x: t.x, z: t.z, s: t.s, stump: rand() < 0.25 + ru * 0.3 }); else trees.push(t); };
+  const plant = (t) => { if (MAP.valley && MAP.valley.inWater(t.x, t.z, 8)) return; const ru = ruinAt(t.x, t.z); if (ru > 0 && rand() < ru * 1.1) snags.push({ x: t.x, z: t.z, s: t.s, stump: rand() < 0.25 + ru * 0.3 }); else trees.push(t); };
   const nearOrigin = (x, z) => Math.hypot(x, z - 0) < 170;
   const nearVillage = (x, z) => Math.hypot(x - VILLAGE.x, (z - VILLAGE.y) * 1.3) < 330;
   const nearFarm = (x, z) => Math.hypot(x - FARM.x, z - FARM.y) < 70;
   const onRoad = (x, z) => (Math.abs(x - trackX(z)) < 5 && z < HEAD.z && z > VILLAGE.y) || nearRoad(x, z) < 1.5;
   const nearSite = (x, z) => sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r);
-  const blocked = (x, z) => nearOrigin(x, z) || nearSite(x, z) || nearVillage(x, z) || nearFarm(x, z) || onRoad(x, z) || inWorks(x, z);
+  const blocked = (x, z) => (!!MAP.valley && MAP.valley.inWater(x, z, 8)) || nearOrigin(x, z) || nearSite(x, z) || nearVillage(x, z) || nearFarm(x, z) || onRoad(x, z) || inWorks(x, z);
   // a clear view from the guns to the village: no trees in a narrow wedge along that bearing
   const inVillageSight = (x, z) => (z < -60 && z > VILLAGE.y + 300 && Math.abs(x - z * (VILLAGE.x / VILLAGE.y)) < 18 + (-z) * 0.012) || inCorridor(x, z);
 
@@ -1050,7 +1052,7 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
       for (let k = 0; k < 10 + rand() * 14; k++) roofs.push([cx + (rand() - 0.5) * 220, cz + (rand() - 0.5) * 160, rand() * 6.28]);
       for (let k = 0; k < 12; k++) { const a = rand() * 6.28, r = 120 + rand() * 120; crowns2.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, 5 + rand() * 3]); }
     }
-    for (let i = crowns2.length - 1; i >= 0; i--) if (inFarBelt(crowns2[i][0], crowns2[i][1])) crowns2.splice(i, 1);   // (the front beyond the map's ends: src/front.js)
+    for (let i = crowns2.length - 1; i >= 0; i--) if (inFarBelt(crowns2[i][0], crowns2[i][1]) || (MAP.valley && MAP.valley.inWater(crowns2[i][0], crowns2[i][1], 10))) crowns2.splice(i, 1);   // (the front beyond the map's ends: src/front.js)
     const farMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
     const place = (list, geo, set) => {
       const im = new THREE.InstancedMesh(geo, farMat, list.length);
@@ -1143,6 +1145,7 @@ export function buildLandscape(scene, fields, sites = [], opts = {}) {
       }
     }
     const blob0 = new THREE.IcosahedronGeometry(1, 0); jitter(blob0, 0.15, 5);   // (20 faces: enough at a kilometre and more)
+    if (MAP.valley) for (const L of [crowns3, stumps, poplars]) for (let i = L.length - 1; i >= 0; i--) if (MAP.valley.inWater(L[i][0], L[i][1], 10)) L.splice(i, 1);
     const inner = crowns3.filter(([x, z]) => out(x, z) < 1500), outer = crowns3.filter(([x, z]) => out(x, z) >= 1500);
     for (const [list, geo] of [[inner, blob], [outer, blob0]]) place(list, geo, ([x, z, r]) => {
       q.setFromAxisAngle(Y, rand() * 6.28); s.set(r, r * (0.8 + rand() * 0.3), r);

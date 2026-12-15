@@ -377,3 +377,9 @@ the summer of 1916, but it is not a plan of Verdun.
 - The river now winds across its floor (MAP.valley.meander: bends about 3.3 km and 1.3 km long, and small
   ones), while the canal beside it stays straight, as the Canal de l'Est was cut. The bends fade out through
   the town, whose quays and bridges are laid on the river's old line. The course is ASSUMED, not the real one.
+- Nothing stands in the water: woods give way to water meadow within 25 m of the river and the canal, and no
+  tree, far or near, and no shell hole is placed in them (MAP.valley.inWater; a shell into the water splashes
+  but leaves no hole).
+- The poplars along the canal are shattered where the front crosses the valley: in the belt nearly all gone,
+  the rest bare trunks snapped off at 2–8 m; in the wrecked ground either side thinned and many broken.
+  ASSUMED, as the woods there.

@@ -16,6 +16,7 @@ import { H } from './ground.js';
 import { waterMaterial } from './water.js';
 import { mulberry } from './util.js';
 import { buildTown } from './town.js';
+import { ruinAt, beltAt, inFarBelt } from './front.js';
 
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o });
 
@@ -44,12 +45,16 @@ function buildValley(RV) {
   ballast.receiveShadow = true; group.add(ballast);
   for (const s of [-0.72, 0.72]) group.add(new THREE.Mesh(strip(RV, RV.rail + s, 0.1, (x, z) => H(x, z) + 0.5, -9000, 9000, 20), mat(0x3a3836, { metalness: 0.6, roughness: 0.4 })));
   // poplars along both banks of the canal, about 12 m apart
-  const pts = [];
+  // (where the front crosses the valley they are shattered as the woods are: in the belt nearly all gone, the
+  // rest bare trunks snapped off; in the wrecked ground either side of it thinned and many of them broken)
+  const pts = [], snags = [];
   const rand = mulberry(1916);
   for (const s of [-1, 1]) for (let z = -7000; z < 7000; z += 11 + rand() * 3) {
     const x = RV.x(z) + RV.canal + s * (RV.canalW / 2 + 7);
     if (rand() < 0.08) continue;   // (gaps where trees were felled or shelled)
     if (MAP.town && Math.abs(z - MAP.town.z) < 640) continue;   // (none in the town: its quays, src/town.js)
+    const hit = Math.max(beltAt(x, z), inFarBelt(x, z) ? 0.8 : 0, 0.85 * ruinAt(x, z));
+    if (hit > 0.05) { if (rand() < hit * 0.75) continue; if (rand() < hit * 1.2) { snags.push([x, z, 0.8 + 0.4 * rand()]); continue; } }
     pts.push([x, z, 0.8 + 0.4 * rand()]);
   }
   const crown = new THREE.SphereGeometry(1, 8, 6).scale(2.4, 11, 2.4).translate(0, 15, 0);
@@ -58,6 +63,12 @@ function buildValley(RV) {
     const im = new THREE.InstancedMesh(geo, m, pts.length);
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), S = new THREE.Vector3();
     pts.forEach(([x, z, k], i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(x, H(x, z) - 0.2, z), q, S.set(k, k, k))));
+    im.castShadow = true; im.receiveShadow = true; group.add(im);
+  }
+  if (snags.length) {   // the shattered ones: a trunk snapped off at 2–8 m, leaning, its bark stripped grey
+    const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.3, 1, 5).translate(0, 0.5, 0), mat(0x5e5850), snags.length);
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), S = new THREE.Vector3();
+    snags.forEach(([x, z, k], i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(x, H(x, z) - 0.2, z), q.setFromEuler(e.set((rand() - 0.5) * 0.4, rand() * 6.28, (rand() - 0.5) * 0.4)), S.set(k, 2 + rand() * 6, k))));
     im.castShadow = true; im.receiveShadow = true; group.add(im);
   }
   return group;

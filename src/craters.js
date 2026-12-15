@@ -335,6 +335,7 @@ export function buildCraters(scene, ground, { chalk = false, cap = 0 } = {}) {
   };
   craters.add = (pos, size, opts = {}) => {
     if (!size) return;
+    if (MAP.valley && MAP.valley.inWater(pos.x, pos.z, 3)) return;   // (in the Meuse or the canal: no hole, only the splash)
     let i;
     if (opts.old) { if (old >= OLD) return; i = old++; } else { i = OLD + (n % (CAP - OLD)); n++; }
     if (live[i]) { unlink(i); uncell(i); }
