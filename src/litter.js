@@ -4,6 +4,14 @@
 // fire by a dug-out door, ration boxes, picks and shovels, filled sandbags kept for repairs, and the
 // latrine behind its screen of sacking.
 //
+// Behind each field battery, the camp that grew up round it over the weeks: two curved corrugated-iron
+// shelters half buried and earthed over at the flanks for the men off duty, one with a tarpaulin lean-to at
+// its end; a tarpaulin over the command post's door; and the stores of a position: a stack of timber for
+// revetting, rolls of barbed wire and coils of telephone cable, a spare wheel, bales of empty sandbags, a
+// handcart for the rounds, and a rubbish heap of broken boxes and tins. (Corrugated-iron "elephant"
+// shelters, and the stores, are in the photographs of battery positions of 1916–17; which, how many and where
+// ASSUMED: docs/ground-notes.md, "A position lived in".)
+//
 // What each thing is comes from the photographs and memoirs (docs/ground-notes.md); how many and where are
 // ASSUMED. No order forbidding cooking smoke at a position seen from the air has been found, though
 // concealment orders of the time are full of the like; here the fire is out by day, its ashes cold.
@@ -13,6 +21,8 @@ import { H } from './ground.js';
 import { MAP } from './maps.js';
 import { BATTERIES, GUN_INTERVAL, GUNS_PER_BATTERY } from './positions.js';
 import { lcg } from './util.js';
+import { commandPost } from './opsites.js';
+import { REAR } from './emplacements.js';
 
 
 export function buildLitter(scene, { heavies, latrines = [] }) {
@@ -101,6 +111,71 @@ export function buildLitter(scene, { heavies, latrines = [] }) {
     const p0 = bat.pieces[1] || bat.pieces[0];
     cookPlace(frame(p0.x, p0.z, p0.yaw), p0.yaw, -8, 10);
     bagStack(frame(p0.x, p0.z, p0.yaw), p0.yaw, 4, 12);
+  }
+  // a curved corrugated-iron shelter, half sunk, its axis along u: the iron in bands, sandbagged ends with a
+  // dark door in one, earth heaped along both flanks
+  const IRON = C(0x3c3a36), EARTH = MAP.dry ? C(0x7c6c52) : MAP.summer ? C(0x7a6a50) : C(0x4e4032), RUST = C(0x5a3a24);
+  const shelter = (at, u, w, len = 3.2, R = 1.05) => {
+    const [x, y, z] = at(u, w), g = new THREE.CylinderGeometry(R, R, len, 28, 1, true, Math.PI, Math.PI).rotateZ(-Math.PI / 2).toNonIndexed();
+    g.translate(x, y - 0.35, z);
+    const p = g.attributes.position, n = p.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const ang = Math.atan2(p.getY(i) - y + 0.35, p.getZ(i) - z), k = 0.8 + 0.2 * Math.round((Math.sin(ang * 28) + 1) / 2), rs = 0.35 * Math.max(0, Math.sin(p.getX(i) * 2.3 + ang * 3)); a.set([(IRON.r * (1 - rs) + RUST.r * rs) * k, (IRON.g * (1 - rs) + RUST.g * rs) * k, (IRON.b * (1 - rs) + RUST.b * rs) * k], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv');
+    parts.push(g);
+    for (const sd of [-1, 1]) {
+      put(box(0.4, R * 0.95, R * 1.7), BAG, x + sd * (len / 2 + 0.15), y + R * 0.4 - 0.35, z);
+      put(new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(len / 2 + 0.3, 0.6, 0.7), EARTH, x, y - 0.05, z + sd * (R + 0.15));
+    }
+    put(box(0.04, 0.8, 0.7), BLACK, x + len / 2 + 0.36, y + 0.4, z);
+  };
+  // a tarpaulin lean-to on two poles
+  const leanTo = (at, u, w) => {
+    const [x, y, z] = at(u, w);
+    put(box(1.7, 0.02, 1.9), C(0x4a4636), x, y + 1.05, z, 0, 0, 0.45);
+    for (const dz of [-0.85, 0.85]) put(new THREE.CylinderGeometry(0.035, 0.04, 0.75, 5), WOOD, x + 0.75, y + 0.37, z + dz);
+  };
+  const timberStack = (at, u, w) => {
+    const [x, y, z] = at(u, w);
+    for (let l = 0; l < 4; l++) for (let k = 0; k < 6; k++) put(box(2.6, 0.06, 0.22), WOOD, x + (rand() - 0.5) * 0.1, y + 0.03 + l * 0.065, z - 0.7 + k * 0.26, (rand() - 0.5) * 0.04);
+    for (const dz of [-0.75, 0.75]) put(box(0.12, 0.1, 0.12), WOOD, x - 1.1, y + 0.3, z + dz);
+  };
+  const wireStore = (at, u, w) => {
+    const [x, y, z] = at(u, w);
+    for (let k = 0; k < 4; k++) put(new THREE.CylinderGeometry(0.24, 0.24, 0.5, 10), RUST, x + k * 0.55, y + 0.24, z + (rand() - 0.5) * 0.2, 0, 0, Math.PI / 2);
+    for (let k = 0; k < 8; k++) put(box(1.3, 0.025, 0.025), RUST, x + 0.9, y + 0.03 + (k % 3) * 0.03, z + 0.55 + k * 0.03, (rand() - 0.5) * 0.08);   // screw pickets
+    for (let k = 0; k < 3; k++) put(new THREE.TorusGeometry(0.22, 0.04, 5, 14).rotateX(Math.PI / 2), BLACK, x - 0.8, y + 0.04 + k * 0.07, z + 1.1 + (rand() - 0.5) * 0.08);   // telephone cable
+  };
+  const spareWheel = (at, u, w, R = 0.67) => {
+    const [x, y, z] = at(u, w);
+    // (leaning back against the shelter)
+    put(new THREE.TorusGeometry(R - 0.04, 0.045, 6, 28), WOOD, x, y + R * 0.95, z, 0, -0.25);
+    put(new THREE.CylinderGeometry(0.11, 0.11, 0.3, 10), STEEL, x, y + R * 0.95, z, 0, Math.PI / 2 - 0.25);
+    for (let k = 0; k < 6; k++) put(box(0.04, R * 1.8, 0.04), WOOD, x, y + R * 0.95, z, 0, -0.25, k * Math.PI / 6);
+  };
+  const handcart = (at, u, w) => {
+    const [x, y, z] = at(u, w), yaw = 0.6;
+    put(box(1.2, 0.06, 0.7), WOOD, x, y + 0.42, z, yaw);
+    for (const sd of [-1, 1]) {
+      put(box(1.2, 0.18, 0.04), WOOD, x - Math.sin(yaw) * sd * 0.35, y + 0.52, z - Math.cos(yaw) * sd * 0.35, yaw);
+      put(new THREE.TorusGeometry(0.36, 0.03, 5, 18), STEEL, x - Math.sin(yaw) * sd * 0.42, y + 0.36, z - Math.cos(yaw) * sd * 0.42, yaw);
+      put(box(0.9, 0.04, 0.04), WOOD, x + Math.cos(yaw) * 0.95 - Math.sin(yaw) * sd * 0.28, y + 0.36, z - Math.sin(yaw) * 0.95 - Math.cos(yaw) * sd * 0.28, yaw, 0, 0.35);
+    }
+  };
+  const rubbish = (at, u, w) => {
+    for (let k = 0; k < 7; k++) { const [x, y, z] = at(u + (rand() - 0.5) * 2.4, w + (rand() - 0.5) * 1.8); put(box(0.5 + rand() * 0.3, 0.05, 0.3), WOOD, x, y + 0.05 + rand() * 0.15, z, rand() * 3, (rand() - 0.5) * 0.6, (rand() - 0.5) * 0.6); }
+    for (let k = 0; k < 9; k++) { const [x, y, z] = at(u + (rand() - 0.5) * 2.2, w + (rand() - 0.5) * 1.6); put(new THREE.CylinderGeometry(0.06, 0.06, 0.11, 7), rand() < 0.5 ? TIN : STEEL, x, y + 0.05, z, 0, rand() < 0.5 ? Math.PI / 2 : 0); }
+    put(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.2, 0.25, 0.9), EARTH, ...at(u, w));
+  };
+  for (const [b, bat] of Object.entries(BATTERIES)) {
+    const at = frame(bat.x, bat.z, 0);
+    for (const [u, w] of REAR.shelters) shelter(at, u, w);
+    leanTo(at, ...REAR.lean); spareWheel(at, ...REAR.wheel); timberStack(at, ...REAR.timber); wireStore(at, ...REAR.wire);
+    for (let k = 0; k < 3; k++) { const [x, y, z] = at(REAR.bales[0] - 0.6 + k * 0.65, REAR.bales[1] + (rand() - 0.5) * 0.2); put(box(0.6, 0.3, 0.42), SACK, x, y + 0.15, z, (rand() - 0.5) * 0.3); }
+    handcart(at, ...REAR.cart); rubbish(at, ...REAR.rubbish);
+    // a tarpaulin over the command post's door (src/ops.js cpPost: the door at 0.9, 1.21 from its centre)
+    const c = commandPost(b);
+    put(box(1.5, 0.02, 1.3), C(0x4a4636), c.x + 0.9, c.y + 1.2, c.z + 1.75, 0, 0.32);
+    for (const dx of [0.25, 1.55]) put(new THREE.CylinderGeometry(0.03, 0.035, 1.0, 5), WOOD, c.x + dx, c.y + 0.5, c.z + 2.35);
   }
   for (const l of latrines) latrine(l.x, l.z, l.yaw);
 

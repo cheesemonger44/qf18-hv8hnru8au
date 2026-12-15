@@ -366,3 +366,24 @@ Each gun's muzzle and the last 0.55 m of its barrel are dulled to soot black, fa
 tyre and felloe carry dried mud, patchy round the rim, from the outer 40% of its radius. Both **ASSUMED**
 in extent and colour. Worked out per pixel from where it lies on the part, so a long barrel with only
 two rings of points still shades smoothly. Oil at the slides was left out: too small to see.
+
+## A position lived in (src/emplacements.js REAR, niche, spoilHeap; src/litter.js; 15 Dec 2026)
+
+- **Ammunition niches.** By 1916 a battery's wagons went back to the wagon lines and its rounds came up at
+  night into niches and small stores by the guns. Here each field gun has a niche at its right rear,
+  outside the parapet: sandbag walls 1.3 × 1.9 m, 0.95 m high, roofed with corrugated iron under earth, its
+  mouth to the pit and two rows of rounds in it bases out. The French 75's caisson, which stood tipped up
+  at the gun's left (the drill for coming into action in the open), now stands back behind the pit, its
+  doors towards it. Sizes and placing **ASSUMED**.
+- **Churned ground.** The worn patch round each pit is wider (21 m) and churned: muddy or dusty patches,
+  the ruts of the gun run in from behind, heaps of spoil where men dug, and four half-filled shell holes
+  among each battery's guns besides the older ones about it. **ASSUMED** in extent.
+- **The camp behind.** Two curved corrugated-iron shelters half buried and earthed along the flanks
+  ("elephant" shelters, standard by 1916–17 and in the photographs of positions), one with a tarpaulin
+  lean-to; a tarpaulin over the command post's door; a timber stack for revetting, barbed wire on rolls with
+  screw pickets, coils of telephone cable, a spare wheel, bales of empty sandbags, a handcart for carrying
+  rounds and a rubbish heap of broken boxes and tins. What each is: the photographs and general knowledge
+  of the period, not checked against a particular source here. How many, where, and their sizes are
+  **ASSUMED**. The shell holes seeded about the position are kept off them (REAR). Not added: camouflage
+  screens (the nets were taken out of the demonstration at the user's wish) and anything for the heavy
+  batteries, which keep their own litter.

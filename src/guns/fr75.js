@@ -18,10 +18,12 @@ export default {
 
   build: (m) => build75(m),
   // the ready-use rounds on the ground at the gun's right, as the 18-pr's (the drill takes them from there), and
-  // the caisson tipped up on its left as a shield (src/fr75.js; docs/fr75-drill.md, point 4)
+  // the caisson behind the pit, its rounds going into the niche (src/emplacements.js): tipped up beside the
+  // gun was the drill for coming into action in the open (docs/fr75-drill.md, point 4); a position held for
+  // weeks kept its rounds in niches, and the caisson stood back
   buildAmmoPoint: (m, tex) => {
     const ap = buildAmmoPoint(m, tex, [{ text: 'CARTOUCHES', size: 24 }, { text: 'DE 75', size: 30 }, { text: 'OBUS A BALLES', size: 20 }]);
-    const c = buildCaisson75(m); c.position.set(-2.6, 0, 0.3); c.rotation.y = 0.12; ap.group.add(c);
+    const c = buildCaisson75(m); c.position.set(-3.2, 0, 7.4); c.rotation.y = Math.PI + 0.2; ap.group.add(c);
     return ap;
   },
   loading: 'fixed',                  // shell and brass case in one round (FS-75)

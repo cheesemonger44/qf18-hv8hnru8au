@@ -12,6 +12,13 @@
 //     counter-battery fire about the position (the empty cases and their baskets or boxes: src/empties.js)
 //   · the parapet's inner face sandbagged, bag by bag, settled and weathered (src/sandbags.js); the earth
 //     behind them grown over
+//   · an ammunition niche at each gun's right rear, outside the parapet: a sandbagged recess roofed with
+//     corrugated iron and earth, its mouth to the pit, the rounds stacked in it bases out. By 1916 the
+//     wagons went back to the wagon lines and the rounds came up at night into niches and stores by the guns
+//     (as in the photographs of positions held for weeks; how big and where ASSUMED)
+//   · the ground round the pits churned: trodden to mud or dust, rutted where the guns were run in and out,
+//     heaps of spoil where men dug, and the shell holes of the past days' counter-battery fire near the
+//     guns, some half filled in (ASSUMED in extent)
 //   · aiming posts: two posts for each gun, one beyond the other, red and white, which the layer used to
 //     lay for line and to relay on after each round, the gun shifting as it fired
 // The earthworks are fixed to the ground; the gun turns inside them.
@@ -24,6 +31,10 @@ import { strip, faceWay, merge, mergeAll, sandbagTexture, spoilTexture, duckboar
 import { mulberry } from './util.js';
 import { bagLayer } from './sandbags.js';
 
+// the camp behind each field battery (src/litter.js), in its frame (u right, w back from the guns' line),
+// kept clear of the shell holes seeded here
+export const REAR = { shelters: [[-48, 17], [-4, 16.5]], lean: [-1.2, 16.5], wheel: [-6.4, 15.3], timber: [-40, 14], wire: [7, 20.5], bales: [-44, 12], cart: [-20.5, 12.6], rubbish: [-56, 25] };
+const clearOfRear = (bat, x, z, r = 4.5) => !Object.values(REAR).some((v) => (Array.isArray(v[0]) ? v : [v]).some(([u, w]) => Math.hypot(x - bat.x - u, z - bat.z - w) < r));
 // every gun's place, and the line its battery is laid on (0: straight ahead, −z)
 export const GUN_SPOTS = Object.entries(BATTERIES).flatMap(([b, bat]) => Array.from({ length: GUNS_PER_BATTERY }, (_, i) => ({ b, no: i + 1, x: bat.x - i * GUN_INTERVAL, z: bat.z, how: bat.type === 'how45' })));
 const R = 4.4, ARC = THREE.MathUtils.degToRad(75), BACK = 1.7;   // the parapet's inner face: radius, arc either side, how far back the sides run
@@ -38,6 +49,7 @@ export function onEmplacement(x, z) {
     const r = Math.hypot(dx, dz), a = Math.atan2(dx, -dz);
     if (dz < BACK + 0.5 && r > R - 0.2 && r < R + 2.6 && Math.abs(a) < Math.PI * 0.75) return true;   // the parapet
     if (Math.abs(dx) < 1.9 && Math.abs(dz - 0.1) < 1.4) return true;                                   // the platform
+    if (Math.abs(dx - 5.9) < 1.2 && Math.abs(dz - 2.7) < 1.4) return true;                             // the ammunition niche
   }
   return false;
 }
@@ -73,6 +85,15 @@ function wornTexture(summer) {
       g.beginPath(); g.ellipse(x, y, 4 + rand() * 10, 3 + rand() * 7, rand() * 3, 0, 6.3); g.fill();
     }
     if (!summer) for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(40,44,46,${0.25 + rand() * 0.3})`; g.beginPath(); g.ellipse(128 + (rand() - 0.5) * 140, 128 + (rand() - 0.5) * 140, 4 + rand() * 12, 2 + rand() * 6, rand() * 3, 0, 6.3); g.fill(); }   // puddles
+    // churned patches, puddled in spring
+    for (let i = 0; i < 70; i++) {
+      const x = 40 + rand() * 176, y = 40 + rand() * 176, k = 0.6 + rand() * 0.3;
+      g.fillStyle = summer ? `rgba(${118 * k | 0},${100 * k | 0},${72 * k | 0},0.35)` : `rgba(${34 * k | 0},${27 * k | 0},${20 * k | 0},0.5)`;
+      g.beginPath(); g.ellipse(x, y, 3 + rand() * 9, 2 + rand() * 5, rand() * 3, 0, 6.3); g.fill();
+    }
+    // the ruts where the gun was run in from behind, a wheel's track apart (1.5 m: 18 px)
+    g.strokeStyle = summer ? 'rgba(70,56,38,0.45)' : 'rgba(20,15,10,0.6)'; g.lineWidth = 4;
+    for (const off of [-9, 9]) { g.beginPath(); g.moveTo(128 + off, 120); g.bezierCurveTo(128 + off + 6, 170, 128 + off - 10, 210, 128 + off + 4, 256); g.stroke(); }
     // wheel and boot marks
     g.strokeStyle = summer ? 'rgba(80,66,46,0.35)' : 'rgba(24,18,12,0.45)'; g.lineWidth = 3;
     for (let i = 0; i < 30; i++) { g.beginPath(); const x = 60 + rand() * 136, y = 60 + rand() * 136; g.moveTo(x, y); g.quadraticCurveTo(x + (rand() - 0.5) * 60, y + 30, x + (rand() - 0.5) * 40, y + 60); g.stroke(); }
@@ -99,6 +120,41 @@ export function buildEmplacements(scene) {
     g.setAttribute('color', new THREE.BufferAttribute(a, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     plainG.push(g);
+  };
+  const cylAt = (r, len, x, y, z, c, ry = 0, rx = 0, seg = 8) => {
+    const g = new THREE.CylinderGeometry(r, r, len, seg).toNonIndexed();
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')), new THREE.Vector3(1, 1, 1)));
+    const n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    plainG.push(g);
+  };
+  // a heap of spoil: earth thrown out where men dug, low and lumpy
+  const spoilHeap = (x, z, w, d, h, ry) => {
+    const g = H(x, z), m = new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+    const p = m.attributes.position;
+    for (let i = 0; i < p.count; i++) { const k = 0.8 + 0.35 * rand(); p.setXYZ(i, p.getX(i) * (0.9 + 0.2 * rand()), p.getY(i) * k, p.getZ(i) * (0.9 + 0.2 * rand())); }
+    m.scale(w / 2, h, d / 2).rotateY(ry).translate(x, g - 0.05, z);
+    m.clearGroups(); m.addGroup(0, m.index.count, 1);
+    texBox(m, g); m.computeVertexNormals();
+    geos.push(m);
+  };
+  // an ammunition niche: sandbag walls, a roof of corrugated iron under earth, its mouth facing -u (to the
+  // pit), the rounds in it stacked bases out
+  const IRON = col(0.16, 0.155, 0.15), BRASS = col(0.55, 0.42, 0.18);
+  const niche = (x, z) => {
+    const g = H(x, z), w = 1.3, d = 1.9, hgt = 0.95;
+    const walls = new THREE.BoxGeometry(w, hgt, d).translate(x, g + hgt / 2 - 0.08, z);
+    walls.groups.forEach((gr) => { gr.materialIndex = 0; });
+    texBox(walls, g); geos.push(walls);
+    boxAt(w + 0.35, 0.04, d + 0.3, x, g + hgt - 0.02, z, IRON, 0, 0.06);
+    const mound = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(w / 2 + 0.25, 0.42, d / 2 + 0.25).translate(x, g + hgt - 0.05, z);
+    mound.clearGroups(); mound.addGroup(0, mound.index.count, 1); texBox(mound, g); geos.push(mound);
+    // the mouth, and the rounds' bases in it: two rows of six (each a round in its case)
+    boxAt(0.04, 0.6, 1.3, x - w / 2 - 0.01, g + 0.38, z, DARK);
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 6; k++) cylAt(0.042, 0.03, x - w / 2 - 0.03, g + 0.2 + r * 0.22, z - 0.5 + k * 0.2, BRASS, Math.PI / 2, Math.PI / 2);
+    for (const sd of [-1, 1]) boxAt(0.1, 0.8, 0.1, x - w / 2 - 0.04, g + 0.38, z + sd * 0.7, TIMBER);
   };
   // a sandbagged dug-out: walls of bags, a mound of earth over a timber roof, a dark way in
   const dugout = (x, z, w, d, hgt) => {
@@ -163,8 +219,13 @@ export function buildEmplacements(scene) {
     // a broken box or two (the empty cases' heap and the empties: src/empties.js)
     boxAt(0.55, 0.28, 0.4, s.x - 3.5, gy + 0.14, s.z + 3.6, CRATE, 0.4);
     boxAt(0.55, 0.06, 0.4, s.x - 2.4, gy + 0.03, s.z + 3.9, CRATE, -0.7);
-    // the worn ground
-    wornGeo.push(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2).translate(s.x, gy + 0.01, s.z + 1.2));
+    // the ammunition niche, at the right rear outside the parapet
+    niche(s.x + 5.9, s.z + 2.7);
+    // spoil heaps where men dug (the pit's floor levelled, the niche, a drain)
+    spoilHeap(s.x - 6.4, s.z + 4.4 + rand() * 1.2, 1.6 + rand(), 1.1 + rand() * 0.6, 0.3 + rand() * 0.15, rand() * 3);
+    if (rand() < 0.6) spoilHeap(s.x + 7.6, s.z - 1.0 - rand() * 2, 1.2 + rand() * 0.8, 0.9 + rand() * 0.4, 0.25 + rand() * 0.1, rand() * 3);
+    // the worn ground: wider than the pit, churned and rutted where the gun was run in from behind
+    wornGeo.push(new THREE.PlaneGeometry(21, 21).rotateX(-Math.PI / 2).translate(s.x, gy + 0.01, s.z + 2.6));
     // the camouflage net (below)
   }
   // between the guns of each battery: a dug-out for the detachments and a store for ammunition; and the
@@ -239,8 +300,14 @@ export function buildEmplacements(scene) {
         for (let i = 0; i < 9; i++) {
           const x = bat.x - 1.5 * GUN_INTERVAL + (r2() - 0.5) * 110, z = bat.z + (r2() - 0.5) * 120;
           // (not on an emplacement, a dug-out, the duckboards or a command post)
-          if (GUN_SPOTS.some((s) => Math.hypot(x - s.x, z - s.z) < 9) || Math.abs(z - bat.z - 9.5) < 3 || Math.hypot(x - bat.x - 26, z - bat.z - 16) < 8) continue;
+          if (GUN_SPOTS.some((s) => Math.hypot(x - s.x, z - s.z) < 9) || Math.abs(z - bat.z - 9.5) < 3 || Math.hypot(x - bat.x - 26, z - bat.z - 16) < 8 || !clearOfRear(bat, x, z, 6)) continue;
           craters.add(new THREE.Vector3(x, H(x, z), z), r2() < 0.7 ? { r: 1.4, d: 0.7 } : { r: 2.6, d: 1.4 }, { age: 0.15 + 0.6 * r2() });   // (from the past week or two)
+        }
+        // and a few close among the guns, half filled in by the detachments (shallower, older)
+        for (let i = 0; i < 4; i++) {
+          const x = bat.x - r2() * 3 * GUN_INTERVAL + (r2() - 0.5) * 8, z = bat.z - 9 + r2() * 30;
+          if (GUN_SPOTS.some((s) => Math.hypot(x - s.x, z - s.z) < 8.5) || Math.abs(z - bat.z - 9.5) < 2.5 || Math.abs(z - bat.z - 2.5) < 2.5 || Math.abs(z - bat.z - 7.5) < 2 || !clearOfRear(bat, x, z)) continue;
+          craters.add(new THREE.Vector3(x, H(x, z), z), { r: 1.2 + r2() * 0.8, d: 0.35 }, { age: 0.5 + 0.3 * r2() });
         }
       }
     },
