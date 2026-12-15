@@ -1031,7 +1031,8 @@ export class Audio {
     const k = rain ? rain.k : 0;
     if (!this.rainBus) { if (k <= 0) return; this.#rainSetup(); }
     if (!this.rainBus.slots) return;   // (still being made)
-    const R = this.rainBus, set = (g, v, tc = 0.8) => g.gain.setTargetAtTime(v, now, tc);
+    // (all of it a little under the levels first set, 0.8: about 2 dB quieter, by ear, 15 Dec 2026)
+    const R = this.rainBus, set = (g, v, tc = 0.8) => g.gain.setTargetAtTime(v * 0.8, now, tc);
     const near = k > 0 ? 1 / (1 + Math.max(0, rain.above - 2.5) / 5) : 0;
     const heavy = Math.min(1, Math.max(0, (k - 0.6) / 0.35)), on = k > 0 ? 1 : 0;
     const water = k > 0 ? Math.min(1, rain.water) : 0;
